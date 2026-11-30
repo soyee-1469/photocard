@@ -62,6 +62,7 @@ const SEED = (typeof STOCK_PRODUCTS !== "undefined" ? STOCK_PRODUCTS : []).map((
     price: item.price,
     cards: (item.cards || []).map((entry) => ({
       no: entry.no,
+      code: entry.code || "", // 재고표 제품번호(P003). 실물 봉투 라벨과 같다.
       member: entry.member === "Group" ? "단체" : entry.member || "",
       front: entry.front?.startsWith("/") ? entry.front : `/assets/photocards/${entry.front}`,
       back: entry.back?.startsWith("/") ? entry.back : `/assets/photocards/${entry.back}`,

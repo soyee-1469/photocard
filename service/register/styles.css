@@ -1203,3 +1203,10 @@ main > .ohold { display: flex; align-items: center; justify-content: space-betwe
 .fr-out { color: var(--danger); font-weight: 700; font-size: 11px; }
 .fr-lines input.fr-got { width: 64px; text-align: right; }
 .fr-warn .text-btn { color: var(--danger); text-decoration: underline; padding: 0 4px; }
+
+/* 카드 행 버튼: 상세 편집 · 빼기 */
+.compose-table th:nth-child(6), .compose-table td.row-actions { width: 176px; }
+.compose-table .row-actions { white-space: nowrap; }
+.compose-table td.row-actions .text-btn { width: auto; }
+.compose-table .row-actions .text-btn + .text-btn { margin-left: 6px; }
+.compose-table select[data-card-field="member"] { width: 100%; max-width: 220px; }

@@ -178,8 +178,19 @@ function managementCode(item, card, list) {
   return `${category}-${album}-${seq}`;
 }
 
+// 재고표 제품번호(P003). 실물 카드 봉투 라벨과 같은 번호라 관리번호·주문 카드번호로 쓴다.
+// 코드에 없으면 스캔 파일 이름(P003_CORTIS_..._1앞.jpg)에서 꺼낸다.
+function cardPCode(card) {
+  if (/^P\d+$/.test(String(card?.code || ""))) return card.code;
+  return String(card?.front || "").match(/(?:^|\/)(P\d{3,})_/)?.[1] || "";
+}
+
 function assignCardCodes(packList, list = categories) {
   const used = new Set();
+  packList.forEach((item) => item.cards.forEach((card) => {
+    const pcode = cardPCode(card);
+    if (pcode) card.code = pcode;
+  }));
   packList.forEach((item) => item.cards.forEach((card) => {
     if (card.code) used.add(card.code);
   }));
@@ -677,8 +688,8 @@ function composeRows(pack) {
         <td class="faces">${faceThumb(card.front)}${faceThumb(card.back)}</td>
         <td><select data-card="${index}" data-card-field="member">${memberOptions(pack.artistId, card.member)}</select></td>
         <td><select data-card="${index}" data-card-field="rarity">${RARITIES.map((rarity) => `<option value="${rarity}" ${rarity === card.rarity ? "selected" : ""}>${RARITY_LABEL[rarity]}</option>`).join("")}</select></td>
-        <td><input data-card="${index}" data-card-field="stock" type="number" min="0" value="${escapeAttr(String(card.stock))}" placeholder="수량" /></td>
-        <td><button class="text-btn" type="button" data-remove-card="${index}">빼기</button></td>
+        <td><input data-card="${index}" data-card-field="stock" type="number" min="0" value="${escapeAttr(String(card.stock))}" placeholder="남은 장수" /></td>
+        <td class="row-actions"><button class="text-btn" type="button" data-edit-card="${pack.id}:${index}">상세 편집</button><button class="text-btn" type="button" data-remove-card="${index}">빼기</button></td>
       </tr>`).join("");
 }
 
@@ -693,7 +704,7 @@ function renderPackCards(item) {
     <p class="hint">이 상품에 들어가는 카드예요. 재고를 비워 두면 아직 수량을 안 넣은 것이고, 0이면 추첨에서 빠져요. 남은 재고 합계는 숫자를 넣은 카드만 더해요.</p>
     <table class="compose-table">
       <thead>
-        <tr><th>관리번호</th><th>면</th><th>멤버</th><th>등급</th><th>재고</th><th></th></tr>
+        <tr><th>관리번호</th><th>면</th><th>멤버</th><th>등급</th><th title="입고량이 아니라 지금 남은 장수예요">현재 재고</th><th></th></tr>
       </thead>
       <tbody>${rows || `<tr><td class="empty" colspan="6">등록된 카드가 없어요.</td></tr>`}</tbody>
     </table>`;
@@ -1038,7 +1049,7 @@ function purchaseDetail(order) {
   const cards = lines.map((card) => `
     <tr>
       <td>${escapeAttr(card.ids.join(", "))}</td>
-      <td>${escapeAttr(card.artist)} ${escapeAttr(card.album)} ${escapeAttr(card.no)}</td>
+      <td>${cardPCode(card) ? `<b class="mono">${escapeAttr(cardPCode(card))}</b> ` : ""}${escapeAttr(card.artist)} ${escapeAttr(card.album)}${cardPCode(card) ? "" : ` ${escapeAttr(card.no)}`}</td>
       <td>${escapeAttr(card.member || "없음")}</td>
       <td>${card.count}</td>
     </tr>`).join("");
@@ -1063,7 +1074,7 @@ function purchaseDetail(order) {
 function orderLines(order) {
   const groups = new Map();
   (order.cards || []).forEach((card) => {
-    const key = [card.artist, card.album, card.no, card.member].join("|");
+    const key = [card.artist, card.album, cardPCode(card) || card.no, card.member].join("|");
     const found = groups.get(key);
     if (found) {
       found.count += 1;
@@ -1274,7 +1285,7 @@ function excelWorkbook(list) {
       order.tracking || "",
     ]),
   ];
-  const cardSheet = [["주문번호", "userCardId", "아티스트", "앨범", "행사", "카드번호", "멤버", "수량", "획득일"]];
+  const cardSheet = [["주문번호", "userCardId", "아티스트", "앨범", "행사", "카드번호(P)", "멤버", "수량", "획득일"]];
   list.forEach((order) => {
     (order.cards || []).forEach((card) => {
       cardSheet.push([
@@ -1283,7 +1294,7 @@ function excelWorkbook(list) {
         card.artist || "",
         card.album || "",
         cardEventName(card),
-        card.no || "",
+        cardPCode(card) || card.no || "",
         card.member || "",
         "1",
         card.purchasedOn || "",
@@ -1480,7 +1491,7 @@ function renderOrders() {
   const tools = `
     <button class="text-btn" id="excel-visible" type="button" ${rows.length ? "" : "disabled"}>목록 엑셀 <b>${rows.length}</b></button>
     <button class="text-btn" id="tracking-download" type="button" ${tracks.list.length ? "" : "disabled"} title="${tracks.fromPick ? "체크한 주문 중 신규·준비 상태" : "지금 보이는 목록의 신규·준비 상태"}">송장 양식 <b>${tracks.list.length}</b>${tracks.fromPick ? "<small>선택</small>" : ""}</button>
-    <label class="text-btn upload-btn">송장 업로드<input id="tracking-upload" type="file" accept=".csv,.txt,.xls,text/csv" /></label>`;
+    <label class="text-btn upload-btn">송장 업로드<input id="tracking-upload" type="file" accept=".csv,.tsv,.txt,text/csv" title="송장 양식(CSV)에 송장번호를 채워 CSV로 올려요" /></label>`;
   const selection = picked.length ? `
     <div class="osel">
       <strong>현재 목록에서 ${picked.length}건 선택</strong>
@@ -1636,7 +1647,7 @@ function orderDetail(order) {
   const cards = lines.map((card) => `
     <tr>
       <td>${escapeAttr(card.ids.join(", "))}</td>
-      <td>${escapeAttr(card.artist)} ${escapeAttr(card.album)} ${escapeAttr(card.no)}</td>
+      <td>${cardPCode(card) ? `<b class="mono">${escapeAttr(cardPCode(card))}</b> ` : ""}${escapeAttr(card.artist)} ${escapeAttr(card.album)}${cardPCode(card) ? "" : ` ${escapeAttr(card.no)}`}</td>
       <td>${escapeAttr(card.member || "—")}</td>
       <td>${card.count}</td>
     </tr>`).join("");
@@ -1783,7 +1794,7 @@ function saveNotices() {
 }
 
 function stockShortCount() {
-  return packs.reduce((sum, item) => sum + item.cards.filter((card) => card.stock !== "" && Number(card.stock) === 0).length, 0);
+  return activePacks().reduce((sum, item) => sum + item.cards.filter((card) => card.stock !== "" && Number(card.stock) === 0).length, 0);
 }
 
 function categoryById(id) {
@@ -1931,7 +1942,7 @@ function renderDash() {
     ["배송중", ordersOf("shipped"), "shipped"],
     ["문제 주문", orders.filter(hasException).length, "exception"],
     ["품절 상품", count("out"), ""],
-    ["재고 부족 카드", stockShortCount(), ""],
+    ["재고 0장 카드", stockShortCount(), ""],
   ];
   document.getElementById("main").innerHTML = `
     <p class="hint">오늘 처리할 운영만 모았어요. 주문 숫자를 누르면 그 단계 목록으로 가요.</p>
@@ -2138,8 +2149,9 @@ function renderCardList() {
         <h3>포토카드 ${pack.cards.length}종</h3>
         <button class="save" id="add-card" type="button">+ 카드 등록</button>
       </div>
+      <p class="hint">재고 칸은 입고량이 아니라 지금 남은 장수예요. 카드가 더 들어오면 더한 숫자로 고쳐요. 앞·뒷면 사진은 <b>상세 편집</b>에서 올려요.</p>
       <table class="compose-table">
-        <thead><tr><th>관리번호</th><th>면</th><th>멤버</th><th>등급</th><th>재고</th><th></th></tr></thead>
+        <thead><tr><th>관리번호</th><th>면</th><th>멤버</th><th>등급</th><th title="입고량이 아니라 지금 남은 장수예요">현재 재고</th><th></th></tr></thead>
         <tbody>${cards || `<tr><td class="empty" colspan="6">등록된 카드가 없어요.</td></tr>`}</tbody>
       </table>` : `<p class="empty">행사를 열면 카드를 등록할 수 있어요.</p>`}`;
 }
@@ -2455,6 +2467,11 @@ document.body.addEventListener("click", (event) => {
     if (screen === "orders") {
       orderView = "ship";
       orderFilter = menu.dataset.filter || menuFilter(asked) || "all";
+      // 메뉴·대시보드로 들어오면 이전 조회 조건을 지워 대시보드 숫자와 목록 건수를 맞춘다.
+      regionFilter = "all";
+      countryFilter = "";
+      dateFrom = "";
+      dateTo = "";
       shipPanel = false;
       uploadPreview = null;
       selectedOrderIds = new Set();
@@ -2575,6 +2592,20 @@ document.body.addEventListener("click", (event) => {
       weight: 1,
     });
     packTab = "cards";
+    if (screen === "cards") {
+      // 새 카드는 앞·뒷면을 올려야 하므로 바로 상세 편집을 연다.
+      cardKey = `${item.id}:${item.cards.length - 1}`;
+      cardView = "edit";
+      toast("새 카드를 만들었어요. 앞·뒷면 사진을 올려 주세요.");
+    }
+    render();
+    return;
+  }
+  const editCard = event.target.closest("[data-edit-card]");
+  if (editCard) {
+    cardKey = editCard.dataset.editCard;
+    currentId = cardKey.split(":")[0];
+    cardView = "edit";
     render();
     return;
   }
@@ -3044,8 +3075,22 @@ document.body.addEventListener("change", (event) => {
   }
   if (target.id === "tracking-upload" && target.files?.[0]) {
     const file = target.files[0];
+    target.value = "";
+    if (/\.(xlsx?|xlsm)$/i.test(file.name)) {
+      toast("엑셀 파일은 읽을 수 없어요. 엑셀에서 'CSV UTF-8'로 저장해서 올려 주세요.");
+      return;
+    }
     file.text().then((text) => {
-      uploadPreview = reviewTracking(parseTrackingText(text));
+      if (text.includes("\u0000") || text.startsWith("PK")) {
+        toast("읽을 수 없는 파일이에요. 송장 양식(CSV)에 채워서 올려 주세요.");
+        return;
+      }
+      const rows = parseTrackingText(text);
+      if (!rows.length) {
+        toast("파일에 송장 줄이 없어요. 송장 양식을 받아 채워 주세요.");
+        return;
+      }
+      uploadPreview = reviewTracking(rows);
       uploadIncludeOutside = false;
       shipPanel = false;
       render();

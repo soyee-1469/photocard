@@ -502,7 +502,7 @@ function orderCards(cardIds) {
   return cardIds.map((id) => {
     const card = state.owned.find((item) => item.id === id);
     return card
-      ? { id: card.id, artist: card.artist, album: card.album, no: card.no, member: card.member || "" }
+      ? { id: card.id, artist: card.artist, album: card.album, no: card.no, code: card.code || "", front: card.front || "", member: card.member || "" }
       : { id, artist: "", album: "", no: "", member: "" };
   });
 }
@@ -566,6 +566,8 @@ function seedPurchases(owned) {
         artist: card.artist,
         album: card.album,
         no: card.no,
+        code: card.code || "",
+        front: card.front || "",
         member: card.member || "",
       })),
     };
@@ -715,6 +717,7 @@ function sheetNotes(item) {
 function normCard(card) {
   return {
     no: card.no,
+    code: card.code || "",
     front: card.front || "",
     back: card.back || "",
     member: card.member || "",
@@ -3357,6 +3360,7 @@ function draw(item, count) {
       artist: item.artist,
       album: item.album,
       no: card.no,
+      code: card.code || "",
       front: card.front,
       member: card.member,
       rarity: card.rarity,
@@ -3383,6 +3387,7 @@ function draw(item, count) {
       artist: card.artist,
       album: card.album,
       no: card.no,
+      code: card.code || "",
       member: card.member || "",
       front: card.front || "",
       back: card.back || "",
