@@ -2,7 +2,7 @@ const ARTISTS = [
   { id: "cortis", name: "CORTIS", kind: "group", members: [] },
   { id: "seventeen", name: "SEVENTEEN", kind: "group", members: [] },
   { id: "twice", name: "TWICE", kind: "group", members: [] },
-  { id: "blackpink", name: "BLACKPINK", kind: "group", members: ["지수", "제니", "로제", "리사"] },
+  { id: "blackpink", name: "BLACKPINK", kind: "group", members: [] },
   { id: "bts", name: "BTS", kind: "group", members: [] },
 ];
 
@@ -34,6 +34,7 @@ const VERSIONS = [
 ];
 
 const RARITIES = ["NORMAL", "RARE", "SPECIAL"];
+const RARITY_LABEL = { NORMAL: "일반 (Normal)", RARE: "희귀 (Rare)", SPECIAL: "스페셜 (Special)" };
 
 function pack(partial) {
   return {
@@ -61,7 +62,7 @@ const SEED = (typeof STOCK_PRODUCTS !== "undefined" ? STOCK_PRODUCTS : []).map((
     price: item.price,
     cards: (item.cards || []).map((entry) => ({
       no: entry.no,
-      member: entry.member || "",
+      member: entry.member === "Group" ? "단체" : entry.member || "",
       front: entry.front?.startsWith("/") ? entry.front : `/assets/photocards/${entry.front}`,
       back: entry.back?.startsWith("/") ? entry.back : `/assets/photocards/${entry.back}`,
       version: "unset",
@@ -72,3 +73,12 @@ const SEED = (typeof STOCK_PRODUCTS !== "undefined" ? STOCK_PRODUCTS : []).map((
     })),
   }),
 );
+
+// 멤버 목록은 스캔 카드에 적힌 멤버 이름(영문)으로 채운다. 이름이 다르면 카드관리 멤버 칸이 '미확인'으로 보인다.
+SEED.forEach((item) => {
+  const artist = ARTISTS.find((entry) => entry.id === item.artistId);
+  if (!artist) return;
+  item.cards.forEach((card) => {
+    if (card.member && card.member !== "단체" && !artist.members.includes(card.member)) artist.members.push(card.member);
+  });
+});

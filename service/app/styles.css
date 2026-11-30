@@ -4160,3 +4160,8 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .ex-form .ex-notice { margin-top: 18px; }
 /* 지갑 계열 화면(지갑·지갑 관리·교환·교환 완료·채우기·받기)의 큰 버튼 높이는 60px로 통일 */
 #app .light-buy > .primary, #app .ex-buy > .primary, #app .ex-confirm, #app .ex-none .primary, #app .ex-done-more { height: 60px; min-height: 60px; padding-top: 0; padding-bottom: 0; }
+
+/* 투명 정사각 커버: 같은 캔버스·같은 축척·바닥 맞춤(2026-11-30). 바탕·모서리·옆면 없이 앨범 모양 그대로 그림자만. */
+.cover3d.is-cut img { background: transparent; border-radius: 0; }
+.flow-item .cover3d.is-cut img { width: 118px; height: 118px; max-width: none; max-height: none; }
+.detail-hero.flow-hero .flow-item .cover3d.is-cut img { width: 150px; height: 150px; }

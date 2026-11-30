@@ -1184,7 +1184,14 @@ function listPrice(amount) {
 }
 
 // 커버 한 장을 두께 있는 상자로. 앞면 이미지 + 좌우 옆면(회전하면 카메라를 향한 쪽만 보인다).
+// 투명 정사각 커버(PNG·WebP): 같은 캔버스에 같은 축척으로 그리고 바닥을 맞춘 이미지(2026-11-30 결정).
+// 앨범 크기 차이는 이미지 안에서 나므로 검은 바탕과 옆면 두께를 붙이지 않는다. 그림자는 앨범 모양을 따른다.
+function isCutCover(src) {
+  return /\.(png|webp)(\?|$)/i.test(String(src || ""));
+}
+
 function coverBox(src) {
+  if (isCutCover(src)) return `<span class="cover3d is-cut"><img src="${src}" alt="" draggable="false" /></span>`;
   return `<span class="cover3d"><img src="${src}" alt="" draggable="false" /><i class="cover-edge l"></i><i class="cover-edge r"></i></span>`;
 }
 

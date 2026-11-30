@@ -1100,3 +1100,106 @@ button.save:disabled { opacity: 0.4; }
 .opanel .check { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13px; }
 .opanel .check input { width: auto; }
 .upload-ok.is-off { opacity: 0.45; }
+
+/* ===== 가맹 목업 (franchise.js, 2026-11-30) ===== */
+.fr-role { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.fr-role label { flex-direction: row; align-items: center; gap: 8px; font-size: 12px; white-space: nowrap; }
+.fr-role label small { color: var(--muted); }
+.fr-role select { width: 190px; }
+.fr-who { padding: 4px 10px; border-radius: 999px; background: #fff; color: #111; font-size: 12px; font-weight: 700; }
+.fr-who.is-store { background: #2f6fe0; color: #fff; }
+[data-role][hidden] { display: none !important; }
+
+.fr-table td.num, .fr-lines td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.fr-table th:first-child, .fr-table td:first-child { width: auto; }
+.order-table.fr-table tbody tr.is-exc td { color: var(--danger); }
+.fr-table .dim, .fr-lines .dim, .fr-detail .dim { color: var(--muted); }
+.fr-grid th, .fr-grid td { text-align: right; }
+.fr-grid th:first-child, .fr-grid td:first-child, .fr-grid th:last-child, .fr-grid td:last-child { text-align: left; }
+.fr-low { color: var(--danger) !important; font-weight: 700; }
+.fr-low-key { color: var(--danger); font-weight: 700; }
+.fr-bad { color: var(--danger); }
+.stat b.fr-small { font-size: 18px; line-height: 1.3; }
+.fr-warn { color: var(--danger); }
+.fr-table tfoot td { border-top: 1px solid var(--line); font-weight: 700; padding: 10px 6px; }
+.fr-paid.on { background: rgba(47, 179, 106, 0.18); border-color: transparent; color: #8fe0ad; }
+
+.fr-detail { display: grid; gap: 0; }
+.fr-detail h4 { margin: 18px 0 8px; font-size: 13px; }
+.fr-detail h4 small { margin-left: 4px; color: var(--muted); font-weight: 500; }
+.fr-detail dl { display: grid; margin: 14px 0 0; }
+.fr-detail dl > div { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.fr-detail dt { color: var(--muted); }
+.fr-detail dd { margin: 0; overflow-wrap: anywhere; }
+.fr-detail .hint { margin-top: 8px; }
+.fr-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.fr-form .span-2 { grid-column: 1 / -1; }
+.fr-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.fr-checks .check { min-height: 32px; }
+.fr-temp { margin: 14px 0 0; padding: 12px; border: 1px dashed var(--line); border-radius: 10px; font-size: 13px; }
+.fr-temp small { color: var(--muted); }
+.fr-detail .ochips { margin-top: 14px; }
+
+.fr-lines { table-layout: fixed; }
+.fr-lines th, .fr-lines td { padding: 8px 6px; font-size: 13px; }
+.fr-moves th:nth-child(1), .fr-moves td:nth-child(1) { width: 92px; }
+.fr-moves th:nth-child(3), .fr-moves td:nth-child(3) { width: 84px; }
+
+.fr-receipt { display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px; gap: 8px; align-items: end; }
+.fr-receipt span { padding-bottom: 10px; }
+.fr-design { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+.fr-design-head { display: flex; align-items: center; gap: 10px; }
+.fr-design-head strong { flex: 1; }
+.fr-sum { font-size: 12px; font-weight: 700; }
+.fr-sum.ok { color: #8fe0ad; }
+.fr-sum.bad { color: var(--danger); }
+.fr-design-list { max-height: 240px; overflow: auto; }
+.fr-design-list table { table-layout: fixed; }
+.fr-design-list th, .fr-design-list td { padding: 6px; font-size: 12px; }
+.fr-design-list th:last-child, .fr-design-list td:last-child { width: 76px; }
+.fr-design-list input { height: 32px; padding: 0 8px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+
+.fr-order-form input { max-width: 180px; height: 36px; }
+.fr-total { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border-radius: 12px; background: var(--surface); }
+.fr-total b { font-size: 16px; }
+.fr-supply td { vertical-align: middle; }
+.fr-supply input[type="date"] { max-width: 180px; }
+main > .ohold { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; }
+.order-table.fr-table { table-layout: auto; }
+.oseg button { border: 0; background: transparent; }
+.oseg button.on { background: #fff; color: #111; }
+#fr-lang-wrap select { width: 130px; }
+.fr-groups th:nth-child(3), .fr-groups td:nth-child(3) { width: 96px; }
+.fr-groups th:nth-child(4), .fr-groups td:nth-child(4) { width: 160px; }
+.fr-groups th:last-child, .fr-groups td:last-child { width: 80px; }
+#fr-lang-wrap[hidden] { display: none; }
+
+/* 가맹 발주하기: 그룹 사진 카드 */
+.fr-face { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: #1f1f23 center / cover no-repeat; color: var(--muted); font-size: 12px; font-weight: 700; }
+.fr-face.sm { width: 22px; height: 22px; font-size: 9px; }
+.fr-checks .check { gap: 6px; }
+.fr-face-pick { position: relative; display: inline-flex; cursor: pointer; }
+.fr-face-pick:hover .fr-face { outline: 2px solid var(--pink); }
+.fr-groups th:first-child, .fr-groups td:first-child { width: 64px; }
+.fr-pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--gap); }
+.fr-pick { display: grid; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.fr-pick.on { border-color: var(--pink); box-shadow: 0 0 0 1px var(--pink); }
+.fr-pick-photo { display: grid; place-items: center; width: 100%; aspect-ratio: 1 / 1; border-radius: 0; background: #1f1f23 center / cover no-repeat; color: var(--muted); font-size: 28px; font-weight: 800; }
+.fr-pick-body { display: grid; gap: 4px; padding: 12px; }
+.fr-pick-body strong { font-size: 16px; }
+.fr-pick-price { font-size: 15px; font-weight: 700; }
+.fr-pick-body .dim, .fr-pick-body .fr-low { font-size: 12px; }
+.fr-stepper { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; gap: 6px; margin-top: 8px; }
+.fr-stepper .text-btn { padding: 0; }
+.fr-stepper input { text-align: center; }
+.fr-total { position: sticky; bottom: 0; z-index: 1; }
+.fr-groups th:nth-child(3), .fr-groups td:nth-child(3) { width: auto; }
+.fr-groups th:nth-child(4), .fr-groups td:nth-child(4) { width: 120px; }
+.fr-groups th:nth-child(5), .fr-groups td:nth-child(5) { width: 96px; }
+.fr-groups th:nth-child(6), .fr-groups td:nth-child(6) { width: 160px; }
+
+/* 품절·입고 확인 */
+.fr-out { color: var(--danger); font-weight: 700; font-size: 11px; }
+.fr-lines input.fr-got { width: 64px; text-align: right; }
+.fr-warn .text-btn { color: var(--danger); text-decoration: underline; padding: 0 4px; }

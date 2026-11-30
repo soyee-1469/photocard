@@ -121,6 +121,21 @@ function attachCategories(data) {
     category.profileImage = category.profileImage || data.artistEmblems?.[category.id] || "";
     if (category.profileImage) data.artistEmblems[category.id] = category.profileImage;
   });
+  // 카드에 적힌 멤버가 가수 멤버 목록에 없으면 목록에 더한다. 빠지면 멤버 칸이 '미확인'으로 보인다.
+  data.packs.forEach((pack) => {
+    const category = data.categories.find((item) => item.id === pack.artistId);
+    if (!category || category.kind === "solo") return;
+    (pack.cards || []).forEach((card) => {
+      if (card.member === "Group") card.member = "단체";
+      const name = String(card.member || "").trim();
+      if (!name || name === "단체") return;
+      const names = listedNames(category.members);
+      if (names.includes(name)) return;
+      const blank = category.members.findIndex((value) => !listedNames([value]).length);
+      if (blank >= 0) category.members[blank] = name;
+      else category.members.push(name);
+    });
+  });
   data.packs.forEach((pack) => {
     const category = data.categories.find((item) => item.id === pack.artistId);
     const name = String(pack.album || "").trim();
@@ -661,7 +676,7 @@ function composeRows(pack) {
         <td>${escapeAttr(card.code || card.no)}</td>
         <td class="faces">${faceThumb(card.front)}${faceThumb(card.back)}</td>
         <td><select data-card="${index}" data-card-field="member">${memberOptions(pack.artistId, card.member)}</select></td>
-        <td><select data-card="${index}" data-card-field="rarity">${RARITIES.map((rarity) => `<option ${rarity === card.rarity ? "selected" : ""}>${rarity}</option>`).join("")}</select></td>
+        <td><select data-card="${index}" data-card-field="rarity">${RARITIES.map((rarity) => `<option value="${rarity}" ${rarity === card.rarity ? "selected" : ""}>${RARITY_LABEL[rarity]}</option>`).join("")}</select></td>
         <td><input data-card="${index}" data-card-field="stock" type="number" min="0" value="${escapeAttr(String(card.stock))}" placeholder="수량" /></td>
         <td><button class="text-btn" type="button" data-remove-card="${index}">빼기</button></td>
       </tr>`).join("");
@@ -1923,6 +1938,7 @@ function renderDash() {
     <div class="stats">${stats.map(([label, value, filter]) => filter
       ? `<button type="button" class="stat is-link" data-menu="orders" data-filter="${filter}"><span>${label}</span><b>${value}</b></button>`
       : `<div class="stat"><span>${label}</span><b>${value}</b></div>`).join("")}</div>
+    ${frDashBlock()}
     <div class="shortcuts">
       <button class="text-btn" type="button" data-menu="category">가수 등록</button>
       <button class="text-btn" type="button" data-menu="cards">카드 등록</button>
@@ -1968,38 +1984,66 @@ function albumCoverOf(artistId, name) {
   return album?.cover || "";
 }
 
+// 새 행사는 늘 빈 상품으로 만든다. 지금 고른 행사의 이름을 바꾸는 건 renameEventPack이 따로 한다.
 function openEventPack() {
   ensureCardPick();
   if (!cardAlbum) {
     toast("앨범을 먼저 등록해 주세요.");
     return;
   }
+  const ko = document.getElementById("new-event-ko")?.value.trim() || "";
+  const en = document.getElementById("new-event-en")?.value.trim() || "";
+  const key = en || ko;
+  if (!key) {
+    toast("새 행사 이름을 적어 주세요.");
+    return;
+  }
+  const same = eventPacks().find((item) => [item.eventName, item.eventNameKo, item.eventNameEn].filter(Boolean).includes(key) || (ko && item.eventNameKo === ko));
+  if (same) {
+    cardEvent = same.eventName || "";
+    toast("같은 이름의 행사가 있어서 그 행사를 열었어요.");
+    render();
+    return;
+  }
+  const pack = blankPack();
+  pack.artistId = cardArtistId;
+  pack.album = cardAlbum;
+  pack.eventName = key;
+  pack.eventNameKo = ko;
+  pack.eventNameEn = en;
+  pack.eventType = "pob";
+  pack.cover = albumCoverOf(cardArtistId, cardAlbum);
+  pack.kind = categoryById(cardArtistId)?.kind || pack.kind;
+  pack.saved = true;
+  pack.cards = [];
+  packs.push(pack);
+  currentId = pack.id;
+  cardEvent = pack.eventName;
+  cardView = "list";
+  toast("새 행사를 만들었어요. 이 행사 카드를 등록해 주세요.");
+  render();
+}
+
+// 고른 행사의 이름만 바꾼다. 앨범 기본 판매(album)는 이름을 비워 '행사 없음'으로 되돌릴 수 있다.
+function renameEventPack() {
+  const pack = eventPacks().find((item) => (item.eventName || "") === cardEvent);
+  if (!pack) return;
   const ko = document.getElementById("card-event-ko")?.value.trim() || "";
   const en = document.getElementById("card-event-en")?.value.trim() || "";
-  let pack = eventPacks().find((item) => (item.eventName || "") === cardEvent) || null;
-  if (!pack) {
-    const key = en || ko;
-    pack = eventPacks().find((item) => (item.eventName || "") === key) || null;
-    if (!pack) {
-      pack = blankPack();
-      pack.artistId = cardArtistId;
-      pack.album = cardAlbum;
-      pack.eventName = key;
-      pack.eventType = key ? "pob" : "album";
-      pack.cover = albumCoverOf(cardArtistId, cardAlbum);
-      pack.kind = categoryById(cardArtistId)?.kind || pack.kind;
-      pack.saved = true;
-      pack.cards = [];
-      packs.push(pack);
-    }
+  const key = en || ko;
+  if (!key && pack.eventType !== "album") {
+    toast("행사 이름을 적어 주세요.");
+    return;
+  }
+  if (eventPacks().some((item) => item !== pack && (item.eventName || "") === key)) {
+    toast(key ? "같은 이름의 행사가 이미 있어요." : "이 앨범에 '행사 없음'이 이미 있어요.");
+    return;
   }
   pack.eventNameKo = ko;
   pack.eventNameEn = en;
-  if (!pack.eventName) pack.eventName = en || ko;
-  pack.cover = albumCoverOf(cardArtistId, cardAlbum) || pack.cover;
-  currentId = pack.id;
-  cardEvent = pack.eventName || "";
-  cardView = "list";
+  pack.eventName = key;
+  cardEvent = key;
+  toast("행사 이름을 고쳤어요.");
   render();
 }
 
@@ -2066,14 +2110,26 @@ function renderCardList() {
     <section class="policy-block">
       <h3>행사</h3>
       <div class="filters">${eventButtons}</div>
+      ${pack ? `
+      <p class="hint">고른 행사: <b>${escapeAttr(eventText(pack) || "행사 없음")}</b> · 카드 ${pack.cards.length}종${pack.eventType === "album" ? " · 앨범 기본 판매라 이름을 비우면 '행사 없음'으로 돌아가요." : ""}</p>
       <div class="album-row">
         <label>행사명 KO
-          <input id="card-event-ko" value="${escapeAttr(pack?.eventNameKo || "")}" placeholder="없으면 비움" />
+          <input id="card-event-ko" value="${escapeAttr(pack.eventNameKo || "")}" placeholder="없으면 비움" />
         </label>
         <label>행사명 EN
-          <input id="card-event-en" value="${escapeAttr(pack?.eventNameEn || pack?.eventName || "")}" placeholder="MAKESTAR" />
+          <input id="card-event-en" value="${escapeAttr(pack.eventNameEn || pack.eventName || "")}" placeholder="MAKESTAR" />
         </label>
-        <button class="save" id="open-event" type="button">등록</button>
+        <button class="text-btn" id="rename-event" type="button">이름 고치기</button>
+      </div>` : ""}
+      <h4>새 행사 등록 <small>카드 없이 새로 만들어요. 이 행사 카드만 따로 등록해요.</small></h4>
+      <div class="album-row">
+        <label>행사명 KO
+          <input id="new-event-ko" value="" placeholder="예: 메이크스타 특전" />
+        </label>
+        <label>행사명 EN
+          <input id="new-event-en" value="" placeholder="MAKESTAR" />
+        </label>
+        <button class="save" id="open-event" type="button">새 행사 등록</button>
       </div>
     </section>
     ${pack ? `
@@ -2133,8 +2189,8 @@ function renderCards() {
       <label>버전
         <select data-card="${entry.index}" data-card-field="version">${VERSIONS.map((version) => `<option value="${version.id}" ${version.id === card.version ? "selected" : ""}>${version.label}</option>`).join("")}</select>
       </label>
-      <label>희귀도
-        <select data-card="${entry.index}" data-card-field="rarity">${RARITIES.map((rarity) => `<option ${rarity === card.rarity ? "selected" : ""}>${rarity}</option>`).join("")}</select>
+      <label>카드 등급
+        <select data-card="${entry.index}" data-card-field="rarity">${RARITIES.map((rarity) => `<option value="${rarity}" ${rarity === card.rarity ? "selected" : ""}>${RARITY_LABEL[rarity]}</option>`).join("")}</select>
         <span class="field-help">실물 마감이 아니라 서비스 안 분류예요.</span>
       </label>
       <label>재고
@@ -2295,7 +2351,7 @@ function paintHeader() {
     policy: "배송정책",
     notice: "공지관리",
   };
-  if (title) title.textContent = names[screen] || "포토카드 관리자";
+  if (title) title.textContent = names[screen] || frTitle(screen) || "포토카드 관리자";
   const showExample = screen === "pack" && (packView === "create" || (packView === "detail" && packTab === "info"));
   if (example) example.hidden = !showExample;
 }
@@ -2305,15 +2361,18 @@ function paintNav() {
     button.classList.toggle("on", button.dataset.menu === screen);
   });
   const layout = document.getElementById("layout");
-  const orderScreen = screen === "orders";
-  layout.classList.toggle("is-wide", screen === "dash" || screen === "policy" || screen === "banner" || screen === "pack" || (screen === "cards" && cardView === "list"));
+  // 가맹 화면(franchise.js) 중 오른쪽 상세가 있는 화면은 주문관리와 같은 배치를 쓴다.
+  const orderScreen = screen === "orders" || frHasPanel(screen);
+  layout.classList.toggle("is-wide", screen === "dash" || screen === "policy" || screen === "banner" || screen === "pack" || (screen === "cards" && cardView === "list") || (frOwns(screen) && !frHasPanel(screen)));
   layout.classList.toggle("is-orders", orderScreen);
   const detail = document.getElementById("detail");
   detail.hidden = !orderScreen;
   if (!orderScreen) detail.innerHTML = "";
+  frPaintRole();
 }
 
 function render() {
+  frGuardScreen();
   assignCardCodes(packs, categories);
   paintHeader();
   paintNav();
@@ -2325,6 +2384,7 @@ function render() {
   else if (screen === "cards") renderCards();
   else if (screen === "policy") renderPolicy();
   else if (screen === "notice") renderNotice();
+  else if (frOwns(screen)) frRender();
   else renderMain();
 }
 
@@ -2489,6 +2549,10 @@ document.body.addEventListener("click", (event) => {
   }
   if (event.target.id === "open-event") {
     openEventPack();
+    return;
+  }
+  if (event.target.id === "rename-event") {
+    renameEventPack();
     return;
   }
   const pickEvent = event.target.closest("[data-pick-event]");
@@ -3220,7 +3284,7 @@ document.body.addEventListener("change", (event) => {
     const card = item.cards[Number(target.dataset.card)];
     const field = target.dataset.cardField;
     card[field] = field === "weight" ? Number(target.value) : target.value;
-    if (field === "stock") card.stock = target.value === "" ? "" : Number(target.value);
+    if (field === "stock") card.stock = target.value === "" ? "" : Math.max(0, Math.floor(Number(target.value) || 0));
     render();
   }
 });
@@ -3242,7 +3306,7 @@ if (orders.some((order) => order.status === "ready")) {
 }
 currentId = packs[0].id;
 
-const adminMenus = ["dash", "category", "pack", "cards", "banner", "orders", "ship", "track", "policy", "notice"];
+const adminMenus = ["dash", "category", "pack", "cards", "banner", "orders", "ship", "track", "policy", "notice", ...FR_HQ_SCREENS, ...FR_MY_SCREENS];
 const askedMenu = new URLSearchParams(location.search).get("menu");
 if (adminMenus.includes(askedMenu)) openMenu(askedMenu);
 window.addEventListener("message", (event) => {
