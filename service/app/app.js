@@ -1313,18 +1313,25 @@ function rareTile(item) {
     + (labels.length > 1 ? `<span class="rare-chip more">+${labels.length - 1}</span>` : "");
   return `
     <button type="button" class="rare-tile${word ? " sold" : ""}" data-open="${esc(item.id)}" data-hero="rare">
-      ${word ? `<span class="rare-stamp">${word === "품절" ? "SOLD OUT" : esc(word)}</span>` : ""}
+      ${word ? `<span class="rare-stamp">${esc(word)}</span>` : ""}
       ${rareFan(item, !word && rareLeft(item) <= RARE_LOW ? `<span class="rare-hot">마감 임박</span>` : "")}
       <strong class="rare-name">${esc(item.artist)}</strong>
-      <span class="rare-row"><b>${listPrice(item.price)}</b><em>${word || ""}</em></span>
+      <span class="rare-row"><b>${listPrice(item.price)}</b></span>
       <span class="rare-chips">${chips}</span>
     </button>`;
+}
+
+// 관리자에서 '미노출'로 둔 상품은 홈·목록에서 뺀다. 관리자 저장본이 없으면 노출.
+function shownOnHome(id) {
+  const pack = registerPack(id);
+  if (!pack) return true;
+  return !pack.deletedAt && Boolean(pack.home);
 }
 
 function homeRareItems(query) {
   return catalog()
     .filter((item) => RARE_LIST.some((rare) => rare.id === item.id))
-    .filter((item) => saleOf(item) !== "draft")
+    .filter((item) => shownOnHome(item.id) && saleOf(item) !== "draft")
     .filter((item) => !query || `${item.artist} ${item.artistId} ${rareBadgeLabels(item).join(" ")}`.toLowerCase().includes(query));
 }
 
@@ -1385,7 +1392,7 @@ function rareListPage() {
 }
 
 function homeShelfGroups(query) {
-  return SHELF_GROUPS.filter((group) => {
+  return SHELF_GROUPS.filter((group) => shownOnHome(group.id)).filter((group) => {
     if (!query) return true;
     const hay = `${group.artist} ${group.artistId} ${group.kinds}종`.toLowerCase();
     return hay.includes(query);
