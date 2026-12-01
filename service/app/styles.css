@@ -4328,3 +4328,13 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
   line-height: 1.3;
   pointer-events: none;
 }
+/* RARE 띠와 마감 임박 띠는 가로 길이를 같게 맞춘다. */
+.rare-fan > .grade-band,
+.rare-fan > .rare-hot {
+  box-sizing: border-box;
+  width: 60px;
+  padding-left: 0;
+  padding-right: 0;
+  text-align: center;
+}
+.rare-fan > .rare-hot { border-radius: 0 0 0 8px; }
