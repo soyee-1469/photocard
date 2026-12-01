@@ -1254,6 +1254,15 @@ function artistRandomTile(group) {
 
 // ── 레어 특전 섹션(2026-12-01 시안 1) ──
 // 가수마다 실제 특전 뒷면 3장을 부채꼴로 겹친다. 앞면은 구매 전 비공개 규칙 그대로 쓰지 않는다.
+function isRare(item) {
+  return Boolean(item) && RARE_LIST.some((rare) => rare.id === item.id);
+}
+
+// 상품 이미지 등급 띠(2026-12-01): 일반 랜덤은 NORMAL, 레어 랜덤은 RARE.
+function gradeBand(rare) {
+  return `<span class="grade-band ${rare ? "rare" : "normal"}" aria-label="${rare ? "레어" : "일반"} 상품">${rare ? "RARE" : "NORMAL"}</span>`;
+}
+
 function rareUnit(id) {
   return (typeof ALBUM_UNITS !== "undefined" ? ALBUM_UNITS : []).find((unit) => unit.id === id) || {};
 }
@@ -1285,8 +1294,12 @@ function rareBadgeLabels(item) {
 
 function rareFan(item) {
   // 빛은 카드마다 따로 지나간다(카드 모양·기울기를 따라가게). 사각형 하나로 덮지 않는다.
-  return `<span class="rare-fan" aria-hidden="true">${rareBacks(item).map((back) => `<span class="rare-card"><img src="${esc(photo(back))}" alt="" /></span>`).join("")}</span>`;
+  // 띠는 카드 뒤에 둔다(.rare-card:nth-child 순서가 밀리지 않게).
+  return `<span class="rare-fan">${rareBacks(item).map((back) => `<span class="rare-card" aria-hidden="true"><img src="${esc(photo(back))}" alt="" /></span>`).join("")}${gradeBand(true)}</span>`;
 }
+
+// 레어는 남은 장수를 보여 주지 않는다(구성 숫자 없애기, 2026-12-01). 이 수 이하로 남으면 '마감 임박'만.
+const RARE_LOW = 5;
 
 function rareLeft(item) {
   return (item.cards || []).reduce((sum, card) => sum + (Number(card.stock) > 0 ? Number(card.stock) : 0), 0);
@@ -1303,7 +1316,7 @@ function rareTile(item) {
       ${word ? `<span class="rare-stamp">${word === "품절" ? "SOLD OUT" : esc(word)}</span>` : ""}
       ${rareFan(item)}
       <strong class="rare-name">${esc(item.artist)}</strong>
-      <span class="rare-row"><b>${listPrice(item.price)}</b><em>${word || `남은 ${rareLeft(item)}장`}</em></span>
+      <span class="rare-row"><b>${listPrice(item.price)}</b><em>${word || (rareLeft(item) <= RARE_LOW ? "마감 임박" : "")}</em></span>
       <span class="rare-chips">${chips}</span>
     </button>`;
 }
@@ -1364,7 +1377,7 @@ function startRareRail() {
 function rareListPage() {
   const items = homeRareItems("");
   return `
-    ${topBar("레어 특전")}
+    ${topBar("Rare 랜덤")}
     <div class="scroll">
       <p class="rare-sub rare-list-sub">한 번에 한 장, 특전 카드만 나와요 · ${items.length}개 상품</p>
       ${items.length ? `<div class="rare-grid">${items.map(rareTile).join("")}</div>` : `<p class="empty">판매 중인 레어 특전이 없어요.</p>`}
@@ -1400,6 +1413,7 @@ function flowStage(group) {
   const items = covers.map((src) => `<span class="flow-item">${coverBox(src)}</span>`).join("");
   return `
     <span class="flow-stage on-shelf" data-open="${esc(group.id)}" data-hero="sflow">
+      ${gradeBand(false)}
       <span class="flow-scene" data-flow>${items}</span>
       <span class="shelf-ledge" aria-hidden="true"></span>
       <img class="flow-mystery" src="${CARD_FRONT_FX}" alt="" />
@@ -1614,14 +1628,14 @@ function home() {
       ${rareRail ? `
       <section class="home-section rare-section">
         <div class="rare-head">
-          <h2>레어 특전 <span class="rare-badge">RARE</span></h2>
+          <h2>Rare 랜덤</h2>
           <button type="button" class="rare-all" data-nav="rare-list">전체보기 <span aria-hidden="true">›</span></button>
         </div>
         <p class="rare-sub">한 번에 한 장, 특전 카드만 나와요</p>
         ${rareRail}
       </section>` : ""}
       <section class="home-section album-section flow-section sflow-section">
-        <h2>일반</h2>
+        <h2>Normal 랜덤</h2>
         ${groups.length ? `<div class="flow rows">${homeShelfFlowRows(query)}</div>` : `<p class="empty">찾는 상품이 없어요.</p>`}
       </section>`;
   const header = state.searchOpen
@@ -2905,7 +2919,7 @@ function cardGroups(cards) {
   return groups;
 }
 
-function cardSlot(card) {
+function cardSlot(card, hideNo = false) {
   const sold = isCardSoldOut(card);
   const imgs = [
     card.front ? `<span class="face front"><img src="${photo(card.front)}" alt="" /></span>` : "",
@@ -2915,18 +2929,19 @@ function cardSlot(card) {
   return `
       <div class="slot pair${sold ? " is-soldout" : ""}">
         <div class="pair-imgs">${imgs}</div>
-        <small>${esc(card.no)}${who ? ` · ${esc(who)}` : ""} ${rarityBadge(card)}</small>
+        <small>${hideNo ? esc(who) : `${esc(card.no)}${who ? ` · ${esc(who)}` : ""}`} ${rarityBadge(card)}</small>
       </div>`;
 }
 
 // 상세 구성: 유닛(앨범/특전)별 섹션. 헤더에 앨범명·특전 표기·종수.
-function unitGroupHtml(group) {
+// rare: 레어 상품은 종수·카드 번호를 숨긴다(구성 숫자 없애기). 어떤 특전·멤버인지는 그대로 보여 준다.
+function unitGroupHtml(group, rare = false) {
   const unit = group.unit;
-  const slots = group.cards.map(cardSlot).join("");
+  const slots = group.cards.map((card) => cardSlot(card, rare)).join("");
   if (!unit) return `<div class="slots">${slots}</div>`;
   const badge = unit.badge ? `<em class="unit-badge">${esc(unit.badge)}</em>` : "";
   const have = group.cards.length;
-  const sub = [unit.eventName, officialNote(unit, have) || `${have}종`].filter(Boolean).join(" · ");
+  const sub = rare ? unit.eventName || "" : [unit.eventName, officialNote(unit, have) || `${have}종`].filter(Boolean).join(" · ");
   return `
       <div class="unit-group">
         <header class="unit-head">
@@ -2940,7 +2955,8 @@ function unitGroupHtml(group) {
 }
 
 function detail(item) {
-  const composition = cardGroups(item.cards).map(unitGroupHtml).join("");
+  const rare = isRare(item);
+  const composition = cardGroups(item.cards).map((group) => unitGroupHtml(group, rare)).join("");
   // TP가 모자라도 버튼은 열어 둔다. 결제 시트가 부족분과 [TP 교환하기]를 보여 준다.
   // 품절만 남은 상품은 뽑기 버튼을 막는다(행 전체 품절 표시는 하지 않음).
   const canOne = drawableCards(item).length > 0;
@@ -2963,7 +2979,7 @@ function detail(item) {
       </div>`;
   } else if (state.detailHero === "sflow" && group) {
     hero = `<div class="detail-hero flow-hero sflow-hero">${flowStage(group)}</div>`;
-  } else if (RARE_LIST.some((rare) => rare.id === item.id)) {
+  } else if (rare) {
     hero = `<div class="detail-hero rare-hero">${rareFan(item)}</div>`;
   }
   return `
@@ -2986,7 +3002,7 @@ function detail(item) {
         ${albumNames(group).length ? `<p class="compose-line">${albumNames(group).map((name) => `<span>${esc(name)}</span>`).join("")}</p>` : ""}
         <p class="kind">${esc(summaryLine(item))}</p>
         <div class="detail-offer">
-          <p class="lead">${lineup(item.cards.length, drawableCards(item).length, minDrawableKinds(item))}</p>
+          <p class="lead">${rare ? (drawableCards(item).length ? "특전 카드 중 랜덤 1장" : "모두 나갔어요") : lineup(item.cards.length, drawableCards(item).length, minDrawableKinds(item))}</p>
           <p class="lead">${priceBlock(item.price)}</p>
         </div>
         <p class="pay-note">TP로 결제해요 · TOTT는 토마톡 지갑에서 TP로 바꿔요</p>
@@ -2995,7 +3011,7 @@ function detail(item) {
           <span>${icon("track")}${esc(perkLabels(item)[1])}</span>
         </div>
         <section class="section">
-          <h3>포토카드 구성 ${item.cards.length}종</h3>
+          <h3>${rare ? "포토카드 구성" : `포토카드 구성 ${item.cards.length}종`}</h3>
           ${composition}
         </section>
         <section class="section">
@@ -5872,7 +5888,7 @@ function demoScene(kind) {
     return `
       <div class="demo demo-pick" aria-hidden="true">
         <div class="demo-screen demo-list">
-          <span class="demo-list-head">일반</span>
+          <span class="demo-list-head">Normal 랜덤</span>
           <div class="demo-rows">${rows}</div>
         </div>
         <div class="demo-screen demo-deck">

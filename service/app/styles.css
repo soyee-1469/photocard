@@ -4289,3 +4289,21 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .rare-list-sub { padding: 14px 16px 0; }
 .rare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; row-gap: 32px; padding: 6px 16px 32px; }
 .rare-grid .rare-tile { flex: none; width: auto; min-width: 0; }
+
+/* 상품 이미지 등급 띠: 이미지 왼쪽 위에 붙는 짧은 띠(NORMAL 회색 / RARE 파랑·보라). */
+.grade-band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 6;
+  padding: 3px 10px 3px 8px;
+  border-radius: 6px 0 10px 0;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  pointer-events: none;
+}
+.grade-band.normal { background: #e9e6df; color: #1a1a1c; }
+.grade-band.rare { background: linear-gradient(100deg, #5b8def, #a77bf3); color: #fff; box-shadow: 0 2px 8px rgba(91, 141, 239, 0.35); }
+.flow-stage > .grade-band { top: 4px; left: auto; right: 0; border-radius: 0 6px 0 10px; }
