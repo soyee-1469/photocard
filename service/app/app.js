@@ -240,6 +240,7 @@ const state = {
   renameText: "",
   historyWallet: "",
   historyPicker: false,
+  noticeOpen: -1, // 공지사항 상세로 연 공지(보이는 목록의 순번). -1이면 목록.
   walletPick: false, // 교환·채우기·받기 화면의 사용 지갑 드롭다운
   historyOpen: null,
   exDate: "",
@@ -2470,20 +2471,47 @@ function noticeItems() {
   }];
 }
 
+// 앱에 보이는 공지: 노출 기간(시작~종료) 안의 것만, 상단 고정 먼저, 그다음 최신순.
+function visibleNotices() {
+  const today = new Date().toISOString().slice(0, 10);
+  return noticeItems()
+    .filter((item) => (!item.start || String(item.start).slice(0, 10) <= today) && (!item.end || String(item.end).slice(0, 10) >= today))
+    .sort((a, b) => Number(Boolean(b.pin)) - Number(Boolean(a.pin)) || String(b.start || "").localeCompare(String(a.start || "")));
+}
+
+function noticeDate(item) {
+  const date = String(item.start || "").slice(0, 10);
+  return date ? `<time datetime="${esc(date)}">${esc(date.replaceAll("-", "."))}</time>` : "";
+}
+
+// 공지사항: 목록은 제목·날짜만, 누르면 상세(본문)가 따로 열린다.
 function notices() {
-  const articles = noticeItems().map((item) => {
-    const date = String(item.start || "").slice(0, 10);
-    const time = date ? `<time datetime="${esc(date)}">${esc(date.replaceAll("-", "."))}</time>` : "";
+  const list = visibleNotices();
+  const open = list[state.noticeOpen];
+  if (open) {
     return `
-      <article class="notice">
-        <strong>${esc(item.title || "공지")}</strong>
-        <p>${esc(item.body || "").replaceAll("\n", "<br>")}</p>
-        ${time}
-      </article>`;
-  }).join("");
+    ${topBar("공지사항", { back: "notice-list", label: "목록" })}
+    <div class="scroll">
+      <article class="notice-detail">
+        ${open.category ? `<span class="notice-cat">${esc(open.category)}</span>` : ""}
+        <h2>${esc(open.title || "공지")}</h2>
+        ${noticeDate(open)}
+        <p>${esc(open.body || "").replaceAll("\n", "<br>")}</p>
+      </article>
+    </div>`;
+  }
+  const rows = list.map((item, index) => `
+      <button type="button" class="notice-row" data-notice-open="${index}">
+        <span class="notice-row-main">
+          ${item.pin ? `<span class="notice-pin">고정</span>` : ""}${item.category ? `<span class="notice-cat">${esc(item.category)}</span>` : ""}
+          <strong>${esc(item.title || "공지")}</strong>
+          ${noticeDate(item)}
+        </span>
+        <span class="notice-chev" aria-hidden="true">›</span>
+      </button>`).join("");
   return `
-    ${topBar(`공지사항`)}
-    <div class="scroll">${articles}</div>
+    ${topBar("공지사항")}
+    <div class="scroll">${rows || `<p class="empty">등록된 공지가 없어요.</p>`}</div>
   `;
 }
 
@@ -6059,6 +6087,13 @@ app.addEventListener("click", (event) => {
   const open = event.target.closest("[data-open]");
   if (open && (open.dataset.drag === "1" || open.querySelector("[data-flow]")?.dataset.drag === "1")) return;
   const back = event.target.closest("[data-back]");
+  const noticeOpen = event.target.closest("[data-notice-open]");
+  if (noticeOpen) {
+    state.noticeOpen = Number(noticeOpen.dataset.noticeOpen);
+    render();
+    document.querySelector(".scroll")?.scrollTo(0, 0);
+    return;
+  }
   const buy = event.target.closest("[data-buy]");
   const pay = event.target.closest("[data-pay]");
   const again = event.target.closest("[data-again]");
@@ -6418,6 +6453,7 @@ app.addEventListener("click", (event) => {
     } else if (name === "notice") {
       state.tab = "home";
       state.screen = "notice";
+      state.noticeOpen = -1;
     } else if (name === "inquiry") {
       state.tab = "home";
       state.screen = "inquiry";
@@ -6442,7 +6478,10 @@ app.addEventListener("click", (event) => {
     const to = back.dataset.back;
     state.sheet = null;
     state.postcodeOpen = false;
-    if (to === "exit") {
+    if (to === "notice-list") {
+      state.noticeOpen = -1;
+      state.screen = "notice";
+    } else if (to === "exit") {
       history.back();
       return;
     } else if (to === "track-list") {

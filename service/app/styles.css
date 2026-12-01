@@ -261,6 +261,18 @@ article.notice { margin: 8px 16px; padding: 16px; background: var(--surface); bo
 article.notice strong { display: block; margin-bottom: 6px; }
 article.notice p { margin: 0; color: var(--muted); font-size: 13px; }
 article.notice time { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; }
+/* 공지 목록(누르면 상세가 열린다) */
+.notice-row { display: flex; align-items: center; gap: 10px; width: calc(100% - 32px); margin: 8px 16px; padding: 14px 16px; border: 0; border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; text-align: left; }
+.notice-row-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.notice-row strong { flex-basis: 100%; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notice-row time { color: var(--muted); font-size: 12px; }
+.notice-chev { color: var(--muted); font-size: 20px; }
+.notice-cat, .notice-pin { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: #26262b; color: #c9c9cf; }
+.notice-pin { background: #3a1d1d; color: #ffb3b3; }
+.notice-detail { padding: 18px 20px 32px; }
+.notice-detail h2 { margin: 8px 0 6px; font-size: 19px; line-height: 1.35; }
+.notice-detail time { display: block; color: var(--muted); font-size: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.notice-detail p { margin: 16px 0 0; color: #d7d7dc; font-size: 14px; line-height: 1.65; }
 
 .icon-btn {
   width: 32px;
