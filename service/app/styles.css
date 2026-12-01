@@ -4308,3 +4308,7 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .grade-band.normal { background: #e9e6df; color: #1a1a1c; }
 .grade-band.rare { background: linear-gradient(100deg, #5b8def, #a77bf3); color: #fff; box-shadow: 0 2px 8px rgba(91, 141, 239, 0.35); }
 .flow-stage > .grade-band { top: 4px; }
+
+/* Normal 랜덤 제목 아래 안내 문구(레어와 같은 모양). 제목 아래 여백을 줄이고 문구 아래에서 띄운다. */
+.shelf-wrap.home-two .album-section h2:has(+ .normal-sub) { margin-bottom: 4px; }
+.normal-sub { margin-bottom: 4px; }

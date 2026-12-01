@@ -1636,6 +1636,7 @@ function home() {
       </section>` : ""}
       <section class="home-section album-section flow-section sflow-section">
         <h2>Normal 랜덤</h2>
+        <p class="rare-sub normal-sub">아티스트별 앨범 포토카드 중 랜덤으로 한 장씩 나와요</p>
         ${groups.length ? `<div class="flow rows">${homeShelfFlowRows(query)}</div>` : `<p class="empty">찾는 상품이 없어요.</p>`}
       </section>`;
   const header = state.searchOpen
