@@ -1315,7 +1315,9 @@ const RARE_LOW = 5;
 // 관리자에서 상품마다 '소량 재고' 기준을 바꿀 수 있다(없으면 RARE_LOW).
 function lowStockOf(item) {
   const value = Number(registerPack(item?.id)?.lowStock);
-  return Number.isFinite(value) && value > 0 ? value : RARE_LOW;
+  if (Number.isFinite(value) && value > 0) return value;
+  const base = Number(displaySetting().lowStock);
+  return Number.isFinite(base) && base > 0 ? base : RARE_LOW;
 }
 
 function rareLeft(item) {
@@ -1329,10 +1331,10 @@ function rareTile(item) {
   return `
     <button type="button" class="rare-tile${word ? " sold" : ""}" data-open="${esc(item.id)}" data-hero="rare">
       ${word ? `<span class="rare-stamp">${esc(word)}</span>` : ""}
-      ${rareFan(item, !word && rareLeft(item) <= lowStockOf(item) ? `<span class="rare-hot">소량 재고</span>` : "")}
+      ${rareFan(item, !word && rareLeft(item) <= lowStockOf(item) ? `<span class="rare-hot">${esc(displaySetting().lowStockLabel)}</span>` : "")}
       <strong class="rare-name">${esc(item.artist)}</strong>
       <span class="rare-row"><b>${listPrice(item.price)}</b></span>
-      <span class="rare-kinds">특전 ${new Set((item.cards || []).map((card) => card.unitId || card.code)).size || 1}종</span>
+      ${displaySetting().showRareKinds ? `<span class="rare-kinds">특전 ${new Set((item.cards || []).map((card) => card.unitId || card.code)).size || 1}종</span>` : ""}
     </button>`;
 }
 
@@ -1406,9 +1408,9 @@ function startRareRail() {
 function rareListPage() {
   const items = homeRareItems("");
   return `
-    ${topBar("레어 랜덤")}
+    ${topBar(esc(displaySetting().rareTitle))}
     <div class="scroll">
-      <p class="rare-sub rare-list-sub">특전 카드만 나와요 · ${items.length}개 상품</p>
+      <p class="rare-sub rare-list-sub">${esc([displaySetting().rareSub, `${items.length}개 상품`].filter(Boolean).join(" · "))}</p>
       ${items.length ? `<div class="rare-grid">${items.map(rareTile).join("")}</div>` : `<p class="empty">판매 중인 레어 특전이 없어요.</p>`}
     </div>`;
 }
@@ -1456,7 +1458,7 @@ function shelfFlowRow(group) {
         <strong class="shelf-artist">${esc(group.artist)}</strong>
         <span class="shelf-meta">${shelfMeta(group)}</span>
         <span class="shelf-price">${listPrice(group.price)}</span>
-        <span class="shelf-kinds">포토카드 ${(product(group.id)?.cards || []).length || group.kinds}종</span>
+        ${displaySetting().showNormalKinds ? `<span class="shelf-kinds">포토카드 ${(product(group.id)?.cards || []).length || group.kinds}종</span>` : ""}
       </button>
       ${flowStage(group)}
     </div>`;
@@ -1608,7 +1610,10 @@ function artistFilterBar() {
 
 // 가수 페이지(2026-12-01): 가수별 상품은 일반 / 레어 / 희귀 세 가지만 등록된다.
 // 상품마다 가로 배너 한 줄: 왼쪽 글(등급 · 가격 · 종류 수), 오른쪽 이미지(일반 선반 커버 / 레어 특전 부채꼴). 순서 일반 → 레어 → 희귀.
-const TIER_LABEL = { normal: "일반 랜덤", rare: "레어 랜덤", super: "희귀 랜덤" };
+function tierLabel(kind) {
+  const set = displaySetting();
+  return { normal: set.normalTitle, rare: set.rareTitle, super: set.superTitle }[kind] || "";
+}
 function artistProductCard(kind, item, group) {
   const rare = kind !== "normal";
   const word = saleWord(item);
@@ -1621,9 +1626,9 @@ function artistProductCard(kind, item, group) {
       <button type="button" class="artist-banner is-${kind}${word ? " sold" : ""}" data-open="${esc(item.id)}" data-hero="${rare ? "rare" : "sflow"}">
         <span class="artist-banner-copy">
           <em class="tier">${kind === "normal" ? "NORMAL" : kind === "rare" ? "RARE" : "SUPER RARE"}</em>
-          <b>${TIER_LABEL[kind]}</b>
+          <b>${esc(tierLabel(kind))}</b>
           <span class="price">${listPrice(item.price)}</span>
-          <small>${rare ? "특전 포토카드" : "포토카드"} ${kinds}종${low ? ` · <i class="low">소량 재고</i>` : ""}${word ? ` · ${esc(word)}` : ""}</small>
+          <small>${[displaySetting().showArtistKinds ? `${rare ? "특전 포토카드" : "포토카드"} ${kinds}종` : "", low ? `<i class="low">${esc(displaySetting().lowStockLabel)}</i>` : "", word ? esc(word) : ""].filter(Boolean).join(" · ")}</small>
         </span>
         <span class="artist-banner-art">${image}</span>
       </button>`;
@@ -1635,10 +1640,9 @@ function artistPage() {
   const rare = homeRareItems("").filter((item) => item.artistId === profile.id);
   const groups = homeShelfGroups("").filter((group) => group.artistId === profile.id);
   // 순서: 일반 → 레어 → 희귀(희귀 상품이 생기면 kind "super"로 붙인다).
-  const cards = [
-    ...groups.map((group) => artistProductCard("normal", product(group.id), group)),
-    ...rare.map((item) => artistProductCard("rare", item)),
-  ];
+  const normalCards = groups.map((group) => artistProductCard("normal", product(group.id), group));
+  const rareCards = rare.map((item) => artistProductCard("rare", item));
+  const cards = displaySetting().artistOrder === "rare-first" ? [...rareCards, ...normalCards] : [...normalCards, ...rareCards];
   return `
     <header class="bar">
       <button data-back="${state.profileFrom === "artists" ? "artists" : "home"}" aria-label="뒤로">←</button>
@@ -1659,6 +1663,11 @@ function artistPage() {
   `;
 }
 
+// 홈 섹션 순서(관리자 화면 설정): 기본은 레어 위, 일반 아래.
+function homeSectionsInOrder(rareSection, normalSection) {
+  return displaySetting().homeOrder === "normal-first" ? normalSection + rareSection : rareSection + normalSection;
+}
+
 function home() {
   const query = state.query.trim().toLowerCase();
   // 상단 이벤트 배너는 뺐다(2026-11-24). 중간 배너(midBanner)만 남긴다.
@@ -1671,21 +1680,20 @@ function home() {
     : "";
   const sections = state.searchOpen
     ? `<div class="home-sections">${rareRail}${albumRows}${rareRail || albumRows ? "" : `<p class="empty">찾는 상품이 없어요.</p>`}</div>`
-    : `
-      ${rareRail ? `
+    : homeSectionsInOrder(rareRail ? `
       <section class="home-section rare-section">
         <div class="rare-head">
-          <h2>레어 랜덤</h2>
+          <h2>${esc(displaySetting().rareTitle)}</h2>
           <button type="button" class="rare-all" data-nav="rare-list">전체보기 <span aria-hidden="true">›</span></button>
         </div>
-        <p class="rare-sub">특전 카드만 나와요</p>
+        ${displaySetting().rareSub ? `<p class="rare-sub">${esc(displaySetting().rareSub)}</p>` : ""}
         ${rareRail}
-      </section>` : ""}
+      </section>` : "", `
       <section class="home-section album-section flow-section sflow-section">
-        <h2>일반 랜덤</h2>
-        <p class="rare-sub normal-sub">아티스트별 포토카드 중 랜덤으로 한 장씩 나와요</p>
+        <h2>${esc(displaySetting().normalTitle)}</h2>
+        ${displaySetting().normalSub ? `<p class="rare-sub normal-sub">${esc(displaySetting().normalSub)}</p>` : ""}
         ${groups.length ? `<div class="flow rows">${homeShelfFlowRows(query)}</div>` : `<p class="empty">찾는 상품이 없어요.</p>`}
-      </section>`;
+      </section>`);
   const header = state.searchOpen
     ? `
     <header class="bar">
@@ -2960,12 +2968,12 @@ function cardGroups(cards) {
 }
 
 // 상세 구성의 카드별 품절 표시(2026-12-01): 일반 랜덤은 보이고, 레어는 숨긴다.
-// 레어는 마지막 한 장까지 팔리면 상품 전체가 품절로 보인다. 레어도 켜려면 SHOW_RARE_CARD_SOLDOUT을 true로.
-const SHOW_RARE_CARD_SOLDOUT = false;
+// 레어는 마지막 한 장까지 팔리면 상품 전체가 품절로 보인다. 관리자 '화면 설정'에서 일반·레어 각각 켜고 끈다.
 // rare: 레어 상품의 카드면 true(번호·카드별 품절을 숨긴다).
 function cardSlot(card, rare = false) {
   const hideNo = rare;
-  const sold = (!rare || SHOW_RARE_CARD_SOLDOUT) && isCardSoldOut(card);
+  const set = displaySetting();
+  const sold = (rare ? set.showRareCardSoldout : set.showNormalCardSoldout) && isCardSoldOut(card);
   const imgs = [
     card.front ? `<span class="face front"><img src="${photo(card.front)}" alt="" /></span>` : "",
     card.back ? `<span class="face"><img src="${photo(card.back)}" alt="" /></span>` : "",
@@ -3027,7 +3035,7 @@ function detail(item) {
   } else if (rare) {
     // 상세에서도 홈 카드와 같은 규칙으로 '소량 재고'(RARE 띠 아래) 또는 '품절'을 보여 준다.
     const word = saleWord(item);
-    const extra = word ? `<span class="rare-stamp">${esc(word)}</span>` : (rareLeft(item) <= lowStockOf(item) ? `<span class="rare-hot">소량 재고</span>` : "");
+    const extra = word ? `<span class="rare-stamp">${esc(word)}</span>` : (rareLeft(item) <= lowStockOf(item) ? `<span class="rare-hot">${esc(displaySetting().lowStockLabel)}</span>` : "");
     hero = `<div class="detail-hero rare-hero${word ? " sold" : ""}">${rareFan(item, extra)}</div>`;
   }
   return `

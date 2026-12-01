@@ -135,3 +135,8 @@ td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: t
 .units input[data-uf="eventName"] { min-width: 120px; }
 .units .chip { white-space: nowrap; }
 .box { overflow-x: auto; } /* 좁은 창에서는 표만 가로로 밀린다 */
+
+.switches { display: flex; flex-direction: column; gap: 10px; }
+.switch-row { display: flex; align-items: center; gap: 10px; color: #dcdce2; cursor: pointer; }
+.switch-row input { width: 18px; height: 18px; accent-color: var(--accent); }
+.grid small.muted { font-size: 11px; }

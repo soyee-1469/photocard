@@ -127,7 +127,7 @@ function renderProducts() {
         <td>${thumb ? `<img class="thumb ${item.line}" src="${esc(img(thumb))}" alt="" />` : `<span class="thumb empty"></span>`}</td>
         <td><b>${esc(artistLabel(item.artistId))}</b><small>${esc(productName(item))}</small></td>
         <td class="num">${Number(item.price || 0).toLocaleString("ko-KR")} TP</td>
-        <td class="num">${left}장${item.line === "rare" && left > 0 && left <= (Number(item.lowStock) || DEFAULT_LOW_STOCK) ? `<em class="tag warm">소량 재고</em>` : ""}${left === 0 ? `<em class="tag">품절</em>` : ""}</td>
+        <td class="num">${left}장${item.line === "rare" && left > 0 && left <= (Number(item.lowStock) || Number(displaySetting().lowStock) || DEFAULT_LOW_STOCK) ? `<em class="tag warm">소량 재고</em>` : ""}${left === 0 ? `<em class="tag">품절</em>` : ""}</td>
         <td>${esc(SALE_STATES.find((entry) => entry[0] === item.status)?.[1] || item.status)}</td>
         <td>${item.home ? "노출" : `<em class="tag">미노출</em>`}</td>
         <td class="num">${(row.view || 0).toLocaleString()}</td>
@@ -194,7 +194,7 @@ function renderEditor() {
         <label>가격 (TP)<input data-f="price" type="number" min="0" step="100" value="${Number(item.price || 0)}" /></label>
         <label>판매 상태<select data-f="status">${SALE_STATES.map(([id, label]) => `<option value="${id}" ${id === item.status ? "selected" : ""}>${label}</option>`).join("")}</select></label>
         <label>홈 노출<select data-f="home"><option value="1" ${item.home ? "selected" : ""}>노출</option><option value="0" ${item.home ? "" : "selected"}>미노출</option></select></label>
-        ${rare ? `<label>소량 재고 기준<span class="unit"><input data-f="lowStock" type="number" min="1" value="${Number(item.lowStock) || DEFAULT_LOW_STOCK}" /><em>장 이하</em></span></label>` : ""}
+        ${rare ? `<label>소량 재고 기준<span class="unit"><input data-f="lowStock" type="number" min="1" value="${Number(item.lowStock) || Number(displaySetting().lowStock) || DEFAULT_LOW_STOCK}" /><em>장 이하</em></span></label>` : ""}
       </div>
       <p class="hint">재고가 0이 되면 판매 상태와 상관없이 앱에 품절로 보여요.${rare ? " 레어는 남은 장수 대신 기준 이하일 때 '소량 재고'만 보여요." : ""}</p>
     </section>
@@ -354,10 +354,65 @@ function renderPopular() {
       <button type="button" class="text danger" data-clear-stats>집계 지우기</button></p>`;
 }
 
+// ── 화면 설정 ──
+// 손님 앱 홈·가수 페이지·상세의 문구와 표시 여부. 저장 키 DISPLAY_KEY(shared/common.js).
+let displayDraft = null;
+const DISPLAY_TEXTS = [
+  ["rareTitle", "레어 섹션 제목", "홈·전체보기·가수 페이지"],
+  ["rareSub", "레어 섹션 설명", "비우면 안 보여요"],
+  ["normalTitle", "일반 섹션 제목", "홈·가수 페이지"],
+  ["normalSub", "일반 섹션 설명", "비우면 안 보여요"],
+  ["superTitle", "희귀 상품 이름", "희귀 상품이 생기면 쓰여요"],
+  ["lowStockLabel", "적게 남았을 때 문구", "RARE 띠 아래"],
+];
+const DISPLAY_SWITCHES = [
+  ["showRareKinds", "레어 목록에 '특전 N종' 보이기"],
+  ["showNormalKinds", "일반 목록에 '포토카드 N종' 보이기"],
+  ["showArtistKinds", "가수 페이지 배너에 'N종' 보이기"],
+  ["showNormalCardSoldout", "일반 상세 구성에서 다 나간 카드에 '품절' 표시"],
+  ["showRareCardSoldout", "레어 상세 구성에서 다 나간 카드에 '품절' 표시"],
+];
+
+function renderDisplay() {
+  if (!displayDraft) displayDraft = displaySetting();
+  const d = displayDraft;
+  main.innerHTML = `
+    <header class="head">
+      <div>
+        <h1>화면 설정</h1>
+        <p class="sub">손님 앱의 문구와 표시 여부를 바꿔요. 저장하면 같은 브라우저의 손님 앱에 바로 반영돼요.</p>
+      </div>
+    </header>
+    <section class="box">
+      <h2>문구</h2>
+      <div class="grid">${DISPLAY_TEXTS.map(([key, label, help]) => `
+        <label>${label}<input data-display="${key}" value="${esc(d[key] ?? "")}" placeholder="${esc(DEFAULT_DISPLAY[key] || "")}" /><small class="muted">${help}</small></label>`).join("")}
+      </div>
+    </section>
+    <section class="box">
+      <h2>표시</h2>
+      <div class="switches">${DISPLAY_SWITCHES.map(([key, label]) => `
+        <label class="switch-row"><input type="checkbox" data-display-flag="${key}" ${d[key] ? "checked" : ""} /><span>${label}</span></label>`).join("")}
+      </div>
+      <div class="grid" style="margin-top:14px">
+        <label>레어 '${esc(d.lowStockLabel)}' 기본 기준<span class="unit"><input data-display="lowStock" type="number" min="1" value="${Number(d.lowStock) || 5}" /><em>장 이하</em></span><small class="muted">상품 설정에서 따로 정한 값이 있으면 그 값이 먼저예요.</small></label>
+        <label>홈 섹션 순서<select data-display="homeOrder"><option value="rare-first" ${d.homeOrder !== "normal-first" ? "selected" : ""}>레어 위 · 일반 아래</option><option value="normal-first" ${d.homeOrder === "normal-first" ? "selected" : ""}>일반 위 · 레어 아래</option></select></label>
+        <label>가수 페이지 순서<select data-display="artistOrder"><option value="normal-first" ${d.artistOrder !== "rare-first" ? "selected" : ""}>일반 → 레어</option><option value="rare-first" ${d.artistOrder === "rare-first" ? "selected" : ""}>레어 → 일반</option></select></label>
+      </div>
+    </section>
+    <p class="hint"><button type="button" class="text" data-display-reset>기본값으로 되돌리기</button></p>
+    <div class="savebar on">
+      <span>화면 설정은 '저장'을 눌러야 반영돼요.</span>
+      <button type="button" data-display-revert>되돌리기</button>
+      <button type="button" class="primary" data-display-save>저장</button>
+    </div>`;
+}
+
 // ── 화면 ──
 function render() {
   document.querySelectorAll("[data-page]").forEach((button) => button.classList.toggle("on", button.dataset.page === page));
-  if (page === "popular") renderPopular();
+  if (page === "display") renderDisplay();
+  else if (page === "popular") renderPopular();
   else if (editId) renderEditor();
   else renderProducts();
 }
@@ -369,6 +424,16 @@ document.addEventListener("click", async (event) => {
   if (target.dataset.page) {
     page = target.dataset.page;
     editId = "";
+    displayDraft = null;
+  } else if (target.hasAttribute("data-display-save")) {
+    localStorage.setItem(DISPLAY_KEY, JSON.stringify(displayDraft || displaySetting()));
+    toast("화면 설정을 저장했어요.");
+  } else if (target.hasAttribute("data-display-revert")) {
+    displayDraft = null;
+    toast("저장된 설정으로 되돌렸어요.");
+  } else if (target.hasAttribute("data-display-reset")) {
+    displayDraft = { ...DEFAULT_DISPLAY };
+    toast("기본값을 불러왔어요. 저장을 눌러야 반영돼요.");
   } else if (target.dataset.tab) {
     tab = target.dataset.tab;
   } else if (target.dataset.move) {
@@ -455,7 +520,13 @@ document.addEventListener("click", async (event) => {
 document.addEventListener("change", async (event) => {
   const el = event.target;
   const item = packById(editId);
-  if (el.matches("[data-period]")) {
+  if (el.dataset.display) {
+    displayDraft[el.dataset.display] = el.type === "number" ? Math.max(1, Number(el.value) || 1) : el.value;
+    if (el.dataset.display !== "lowStockLabel") return;
+  } else if (el.dataset.displayFlag) {
+    displayDraft[el.dataset.displayFlag] = el.checked;
+    return;
+  } else if (el.matches("[data-period]")) {
     period = el.value;
   } else if (el.matches("[data-rank]")) {
     rankBy = el.value;

@@ -4451,3 +4451,9 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .artist-banner .rare-card { width: 62px; top: 18px; }
 .artist-banner .rare-card:nth-child(1) { transform: translateX(-50%) rotate(-14deg) translateX(-32px) translateY(-14px) scale(0.86); }
 .artist-banner .rare-card:nth-child(3) { transform: translateX(-50%) rotate(14deg) translateX(32px) translateY(-14px) scale(0.86); }
+/* 레어 목록 썸네일(홈 레일·전체보기): 부채꼴을 20% 더 펼친다 */
+.rare-tile .rare-card:nth-child(1) { transform: translateX(-50%) rotate(-12deg) translateX(-10px) scale(0.9); }
+.rare-tile .rare-card:nth-child(3) { transform: translateX(-50%) rotate(12deg) translateX(10px) scale(0.9); }
+/* 상세 레어 부채꼴: 양옆 카드가 카드 폭의 20%만큼 더 보이게 */
+.detail-hero.rare-hero .rare-card:nth-child(1) { transform: translateX(-50%) rotate(-12deg) translateX(-20px) scale(0.9); }
+.detail-hero.rare-hero .rare-card:nth-child(3) { transform: translateX(-50%) rotate(12deg) translateX(20px) scale(0.9); }

@@ -161,3 +161,32 @@ function adminUnitOf(id) {
   }
   return null;
 }
+
+// ── 화면 설정(2026-12-01) ──
+// 새 관리자 '화면 설정'에서 바꾸는 홈·가수 페이지 문구와 표시 여부. 손님 앱은 displaySetting()으로 읽는다.
+const DISPLAY_KEY = "photocard-display-v1";
+const DEFAULT_DISPLAY = {
+  rareTitle: "레어 랜덤",
+  rareSub: "특전 카드만 나와요",
+  normalTitle: "일반 랜덤",
+  normalSub: "아티스트별 포토카드 중 랜덤으로 한 장씩 나와요",
+  superTitle: "희귀 랜덤",
+  lowStockLabel: "소량 재고",
+  lowStock: 5, // 레어 '소량 재고' 기본 기준(상품별 값이 있으면 그것이 먼저)
+  showRareKinds: true, // 레어 목록 '특전 N종'
+  showNormalKinds: true, // 일반 목록 '포토카드 N종'
+  showArtistKinds: true, // 가수 페이지 배너 'N종'
+  showNormalCardSoldout: true, // 일반 상세 구성의 카드별 품절
+  showRareCardSoldout: false, // 레어 상세 구성의 카드별 품절
+  homeOrder: "rare-first", // 홈 섹션 순서: rare-first | normal-first
+  artistOrder: "normal-first", // 가수 페이지 배너 순서: normal-first | rare-first
+};
+function displaySetting() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DISPLAY_KEY) || "null");
+    return { ...DEFAULT_DISPLAY, ...(saved && typeof saved === "object" ? saved : {}) };
+  } catch (error) {
+    console.warn(error);
+    return { ...DEFAULT_DISPLAY };
+  }
+}
