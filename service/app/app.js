@@ -2943,11 +2943,13 @@ function cardGroups(cards) {
   return groups;
 }
 
-// 상세 구성에서는 카드별 품절 표시를 하지 않는다(2026-12-01). 마지막 한 장까지 팔리면 상품 전체가 품절로 보인다.
-// 다시 켜려면 SHOW_CARD_SOLDOUT만 true로.
-const SHOW_CARD_SOLDOUT = false;
-function cardSlot(card, hideNo = false) {
-  const sold = SHOW_CARD_SOLDOUT && isCardSoldOut(card);
+// 상세 구성의 카드별 품절 표시(2026-12-01): 일반 랜덤은 보이고, 레어는 숨긴다.
+// 레어는 마지막 한 장까지 팔리면 상품 전체가 품절로 보인다. 레어도 켜려면 SHOW_RARE_CARD_SOLDOUT을 true로.
+const SHOW_RARE_CARD_SOLDOUT = false;
+// rare: 레어 상품의 카드면 true(번호·카드별 품절을 숨긴다).
+function cardSlot(card, rare = false) {
+  const hideNo = rare;
+  const sold = (!rare || SHOW_RARE_CARD_SOLDOUT) && isCardSoldOut(card);
   const imgs = [
     card.front ? `<span class="face front"><img src="${photo(card.front)}" alt="" /></span>` : "",
     card.back ? `<span class="face"><img src="${photo(card.back)}" alt="" /></span>` : "",
