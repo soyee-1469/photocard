@@ -809,6 +809,12 @@ function productName(item) {
 }
 
 // 구성 종수 기준으로 안내하고, 품절로 지금 뽑을 수 있는 종수가 줄었으면 그것도 같이 적는다.
+// 상품용 한 줄: 레어는 종수를 숨긴다(구성 숫자 없애기). 결제 시트·배너 등 상품 단위 문구는 이걸 쓴다.
+function lineupFor(item) {
+  if (!item) return "";
+  return isRare(item) ? "특전 카드 중 랜덤 1장" : lineup(item.cards.length);
+}
+
 function lineup(count, drawable, minKinds = MIN_DRAWABLE_KINDS) {
   const base = `${count}종 중 랜덤 1장`;
   if (drawable == null || drawable >= count) return base;
@@ -885,7 +891,7 @@ const FALLBACK_BANNERS = [
 function bannerLines(packId, line1, line2) {
   const item = product(packId);
   const fallback1 = item ? productName(item) : "";
-  const fallback2 = item ? lineup(item.cards.length) : "";
+  const fallback2 = lineupFor(item);
   return {
     line1: String(line1 || "").trim() || fallback1,
     line2: String(line2 || "").trim() || fallback2,
@@ -3391,6 +3397,11 @@ function cardWhoHtml(card) {
   return `${esc(card.member || "")}${badge ? ` · ${badge}` : ""}`;
 }
 
+// 결과 제목: 일반은 "앨범 번호", 레어는 번호 없이 "가수 특전"(구성 숫자 없애기).
+function resultTitle(item, card) {
+  return isRare(item) ? `${item.album} 특전` : `${item.album} ${card.no}`;
+}
+
 function revealSlide(card, index) {
   const back = revealBackSrc(card);
   const backFace = back
@@ -3437,13 +3448,13 @@ function result() {
         ${dots}
         ${progress ? `<p class="result-count" data-result-progress>${progress}</p>` : ""}
         ${artistMark(item)}
-        <h2 data-result-name>${esc(item.album)} ${esc(card.no)}</h2>
+        <h2 data-result-name>${esc(resultTitle(item, card))}</h2>
         <p class="result-grade" data-result-grade>${cardWhoHtml(card)}</p>
         <p class="result-status">보유 카드에서 확인 가능해요</p>
         <div class="result-actions">
-          <button class="primary" data-again="${againCount >= 2 ? againCount : 1}" ${left > 0 ? "" : "disabled"}>${againCount >= 2 ? `${againCount}장 한 번 더 뽑기` : "한 번 더 뽑기"}</button>
+          <button class="primary${left > 0 ? "" : " is-soldout"}" data-again="${againCount >= 2 ? againCount : 1}" ${left > 0 ? "" : "disabled"}>${left > 0 ? (againCount >= 2 ? `${againCount}장 한 번 더 뽑기` : "한 번 더 뽑기") : "모두 나갔어요"}</button>
           <div class="result-split">
-            ${many || otherCount >= 2 ? `<button class="ghost" data-again="${otherCount}" ${left > 0 ? "" : "disabled"}>${otherLabel}</button>` : ""}
+            ${left > 0 && (many || otherCount >= 2) ? `<button class="ghost" data-again="${otherCount}">${otherLabel}</button>` : ""}
             <button class="ghost" type="button" data-nav="home">다른 상품 보기</button>
           </div>
           <button class="result-close" type="button" data-result-close>닫기</button>
@@ -3473,7 +3484,7 @@ function armResultCarousel() {
       if (index === state.revealIndex) return;
       state.revealIndex = index;
       const card = state.reveal[index];
-      if (name) name.textContent = `${item.album} ${card.no}`;
+      if (name) name.textContent = resultTitle(item, card);
       if (grade) grade.innerHTML = cardWhoHtml(card);
       if (progress) progress.textContent = `${index + 1} / ${state.reveal.length}`;
       dots.forEach((dot, i) => dot.classList.toggle("on", i === index));
@@ -3532,7 +3543,7 @@ function sheet() {
         <span class="sheet-grab"></span>
         <div class="sheet-who">${artistMark(item)}</div>
         <h2>${esc(productName(item))}</h2>
-        <p class="sheet-lineup">${esc(lineup(item.cards.length))}</p>
+        <p class="sheet-lineup">${esc(lineupFor(item))}</p>
         ${payPicker}
         <div class="sheet-box">
           ${rows
@@ -3990,7 +4001,7 @@ function cardSpread() {
           ${backFace}
           <span class="spread-face front"><img class="guard" data-protect="${photo(card.front)}" data-mark="${esc(card.id || "TOMATOK")}" alt="" draggable="false" /><span class="prism" aria-hidden="true"></span></span>
         </div>
-        <small>${esc(card.no)}</small>
+        <small>${esc(isRare(product(state.productId)) ? card.member || "" : card.no)}</small>
       </div>`;
   }).join("");
   return `
