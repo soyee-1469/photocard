@@ -1535,7 +1535,7 @@ button:disabled { opacity: 0.4; }
   display: grid;
   grid-template-columns: repeat(2, 1fr); /* 앞·뒷면을 같이 보여주므로 2열 */
   column-gap: 16px;
-  row-gap: 12px;
+  row-gap: 28px; /* 카드 아래 글자와 다음 줄 사진이 붙어 보이지 않게 넓힌다(2026-12-01) */
   padding: 8px 16px 24px;
 }
 .owned .shot.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; border-radius: 0; overflow: visible; }
@@ -4194,7 +4194,7 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .rare-sub { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
 .rare-rail {
   display: flex;
-  gap: 12px;
+  gap: 18px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   margin: 0 -16px;
@@ -4211,17 +4211,16 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
-  padding: 12px;
+  padding: 0;
   border-radius: 16px;
-  /* 테두리는 레어 파랑 한 색. 위쪽만 살짝 밝게 비춰 카드가 떠 보이게 한다(무지개 그라데이션은 뺐다). */
-  border: 1px solid rgba(143, 193, 255, 0.32);
-  background: radial-gradient(120% 70% at 50% 0%, rgba(143, 193, 255, 0.14), transparent 70%), #151517;
-  box-shadow: 0 0 0 1px rgba(143, 193, 255, 0.04), 0 8px 24px rgba(31, 58, 99, 0.25);
+  /* 박스 테두리·배경 없이 부채꼴이 주인공이 되게 한다. 레어 느낌은 부채꼴 뒤 은은한 파란 빛으로(2026-12-01). */
+  border: 0;
+  background: none;
   color: #fff;
   font: inherit;
   text-align: left;
 }
-.rare-fan { position: relative; display: block; width: 100%; height: 150px; margin: 2px 0 6px; }
+.rare-fan { position: relative; display: block; width: 100%; height: 150px; margin: 2px 0 6px; border-radius: 16px; background: radial-gradient(60% 55% at 50% 55%, rgba(143, 193, 255, 0.16), transparent 70%); }
 .rare-card {
   position: absolute;
   top: 6px;
@@ -4288,5 +4287,5 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .rare-all span { font-size: 16px; margin-left: 2px; }
 /* 전체보기: 2열 목록 */
 .rare-list-sub { padding: 14px 16px 0; }
-.rare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 16px 28px; }
+.rare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; row-gap: 32px; padding: 6px 16px 32px; }
 .rare-grid .rare-tile { flex: none; width: auto; min-width: 0; }
