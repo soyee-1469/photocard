@@ -2978,7 +2978,10 @@ function detail(item) {
   } else if (state.detailHero === "sflow" && group) {
     hero = `<div class="detail-hero flow-hero sflow-hero">${flowStage(group)}</div>`;
   } else if (rare) {
-    hero = `<div class="detail-hero rare-hero">${rareFan(item)}</div>`;
+    // 상세에서도 홈 카드와 같은 규칙으로 '마감 임박'(RARE 띠 아래) 또는 '품절'을 보여 준다.
+    const word = saleWord(item);
+    const extra = word ? `<span class="rare-stamp">${esc(word)}</span>` : (rareLeft(item) <= RARE_LOW ? `<span class="rare-hot">마감 임박</span>` : "");
+    hero = `<div class="detail-hero rare-hero${word ? " sold" : ""}">${rareFan(item, extra)}</div>`;
   }
   return `
     <header class="bar">

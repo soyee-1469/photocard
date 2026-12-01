@@ -3884,19 +3884,20 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .unit-group + .unit-group { margin-top: 20px; }
 .unit-head { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
 .unit-copy { min-width: 0; }
-.unit-copy strong { display: block; font-size: 14px; line-height: 1.3; }
+/* 제목과 특전 뱃지를 한 줄 가운데에 맞춘다(뱃지가 위로 떠 보이지 않게). */
+.unit-copy strong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 14px; line-height: 1.3; }
 .unit-copy small { display: block; margin-top: 2px; font-size: 12px; color: #b9a995; }
 .unit-badge {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 1px 7px;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
   border-radius: 999px;
   background: #e23d3d;
   color: #fff;
   font-size: 11px;
   font-style: normal;
   font-weight: 600;
-  vertical-align: 2px;
+  line-height: 1.2;
 }
 
 /* 커버플로우 진열(선반형과 비교용). 가운데 정면·양옆은 돌아서며 작고 어둡게 */
@@ -4338,3 +4339,7 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
   text-align: center;
 }
 .rare-fan > .rare-hot { border-radius: 0 0 0 8px; }
+
+/* 상세 레어 이미지: 품절이면 홈 카드처럼 흐리게, 품절 띠는 큰 부채꼴 가운데쯤에. */
+.detail-hero.rare-hero.sold .rare-card { opacity: 0.45; filter: grayscale(1); }
+.detail-hero.rare-hero .rare-stamp { top: 96px; }
