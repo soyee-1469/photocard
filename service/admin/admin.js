@@ -371,6 +371,7 @@ const DISPLAY_SWITCHES = [
   ["showArtistKinds", "가수 페이지 배너에 'N종' 보이기"],
   ["showNormalCardSoldout", "일반 상세 구성에서 다 나간 카드에 '품절' 표시"],
   ["showRareCardSoldout", "레어 상세 구성에서 다 나간 카드에 '품절' 표시"],
+  ["rareAutoSlide", "홈 레어 목록 자동 넘김"],
 ];
 
 function renderDisplay() {
@@ -396,6 +397,8 @@ function renderDisplay() {
       </div>
       <div class="grid" style="margin-top:14px">
         <label>레어 '${esc(d.lowStockLabel)}' 기본 기준<span class="unit"><input data-display="lowStock" type="number" min="1" value="${Number(d.lowStock) || 5}" /><em>장 이하</em></span><small class="muted">상품 설정에서 따로 정한 값이 있으면 그 값이 먼저예요.</small></label>
+        <label>홈 레어 목록 최대 개수<span class="unit"><input data-display="rareHomeMax" type="number" min="1" max="30" value="${Number(d.rareHomeMax) || 10}" /><em>개</em></span><small class="muted">넘는 상품은 '전체보기'에서 보여요.</small></label>
+        <label>자동 넘김 간격<span class="unit"><input data-display="rareSlideSeconds" type="number" min="2" max="15" value="${Number(d.rareSlideSeconds) || 3}" /><em>초</em></span></label>
         <label>홈 섹션 순서<select data-display="homeOrder"><option value="rare-first" ${d.homeOrder !== "normal-first" ? "selected" : ""}>레어 위 · 일반 아래</option><option value="normal-first" ${d.homeOrder === "normal-first" ? "selected" : ""}>일반 위 · 레어 아래</option></select></label>
         <label>가수 페이지 순서<select data-display="artistOrder"><option value="normal-first" ${d.artistOrder !== "rare-first" ? "selected" : ""}>일반 → 레어</option><option value="rare-first" ${d.artistOrder === "rare-first" ? "selected" : ""}>레어 → 일반</option></select></label>
       </div>

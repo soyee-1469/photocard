@@ -1359,13 +1359,16 @@ function homeRareItems(query) {
     .filter((item) => !query || `${item.artist} ${item.artistId} ${rareBadgeLabels(item).join(" ")}`.toLowerCase().includes(query));
 }
 
+// 홈 레일은 관리자 화면 설정의 '홈 최대 개수'(기본 10)까지만. 나머지는 전체보기에서 본다.
 function homeRareRail(query) {
-  const items = homeRareItems(query);
+  const all = homeRareItems(query);
+  const max = Math.max(1, Number(displaySetting().rareHomeMax) || 10);
+  const items = query ? all : all.slice(0, max);
   if (!items.length) return "";
   return `<div class="rare-rail" data-rare-rail>${items.map(rareTile).join("")}</div>`;
 }
 
-// 레어 레일 자동 넘김: 3초마다 한 칸. 손으로 만지면 5초 쉬고, 끝에 닿으면 처음으로 돌아간다.
+// 레어 레일 자동 넘김: 화면 설정의 간격(기본 3초)마다 한 칸, 한 방향으로 계속. 손으로 만지면 5초 쉰다.
 // render가 DOM을 새로 그려도 state.rareIndex로 같은 칸에서 이어진다.
 let rareTimer = 0;
 let rareHoldUntil = 0;
@@ -1378,19 +1381,17 @@ function startRareRail() {
   clearInterval(rareTimer);
   const rail = document.querySelector("[data-rare-rail]");
   if (!rail) return;
-  const step = rareStep(rail);
-  if (step) rail.scrollLeft = (state.rareIndex || 0) * step;
+  const set = displaySetting();
   const hold = () => {
     rareHoldUntil = Date.now() + 5000;
   };
   rail.addEventListener("pointerdown", hold);
   rail.addEventListener("touchstart", hold, { passive: true });
   rail.addEventListener("wheel", hold, { passive: true });
-  rail.addEventListener("scroll", () => {
-    const size = rareStep(rail);
-    if (size) state.rareIndex = Math.round(rail.scrollLeft / size);
-  }, { passive: true });
-  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  if (!set.rareAutoSlide || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  const seconds = Math.max(2, Number(set.rareSlideSeconds) || 3);
+  // 한 방향으로 끝없이 넘긴다: 한 칸 부드럽게 넘긴 뒤, 지나간 첫 카드를 맨 뒤로 옮기고 그만큼 스크롤을 되돌린다(눈에 안 보이게).
+  // 예전에는 끝에서 처음으로 되감아 왔다 갔다 하는 것처럼 보였다.
   rareTimer = setInterval(() => {
     if (!rail.isConnected) {
       clearInterval(rareTimer);
@@ -1399,9 +1400,25 @@ function startRareRail() {
     if (Date.now() < rareHoldUntil || document.hidden) return;
     const size = rareStep(rail);
     if (!size || rail.scrollWidth <= rail.clientWidth + 4) return;
-    const atEnd = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 4;
-    rail.scrollTo({ left: atEnd ? 0 : rail.scrollLeft + size, behavior: "smooth" });
-  }, 3000);
+    // 넘김 애니메이션이 끝난 뒤(scrollend, 없으면 900ms 뒤) 지나간 카드를 뒤로 옮긴다.
+    let done = false;
+    const settle = () => {
+      if (done) return;
+      done = true;
+      rail.removeEventListener("scrollend", settle);
+      if (!rail.isConnected || Date.now() < rareHoldUntil) return;
+      const snap = rail.style.scrollSnapType;
+      rail.style.scrollSnapType = "none";
+      while (rail.scrollLeft >= size - 2 && rail.firstElementChild) {
+        rail.appendChild(rail.firstElementChild);
+        rail.scrollLeft -= size;
+      }
+      rail.style.scrollSnapType = snap;
+    };
+    rail.addEventListener("scrollend", settle);
+    window.setTimeout(settle, 900);
+    rail.scrollTo({ left: rail.scrollLeft + size, behavior: "smooth" });
+  }, seconds * 1000);
 }
 
 // 레어 특전 전체보기: 홈 레일과 같은 카드를 2열 목록으로 쭉 보여 준다.

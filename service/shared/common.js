@@ -178,6 +178,9 @@ const DEFAULT_DISPLAY = {
   showArtistKinds: true, // 가수 페이지 배너 'N종'
   showNormalCardSoldout: true, // 일반 상세 구성의 카드별 품절
   showRareCardSoldout: false, // 레어 상세 구성의 카드별 품절
+  rareHomeMax: 10, // 홈 레어 레일에 보이는 최대 개수(나머지는 전체보기)
+  rareAutoSlide: true, // 홈 레어 레일 자동 넘김
+  rareSlideSeconds: 3, // 자동 넘김 간격(초)
   homeOrder: "rare-first", // 홈 섹션 순서: rare-first | normal-first
   artistOrder: "normal-first", // 가수 페이지 배너 순서: normal-first | rare-first
 };
