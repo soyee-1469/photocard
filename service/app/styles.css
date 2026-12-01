@@ -4457,3 +4457,8 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 /* 상세 레어 부채꼴: 양옆 카드가 카드 폭의 20%만큼 더 보이게 */
 .detail-hero.rare-hero .rare-card:nth-child(1) { transform: translateX(-50%) rotate(-12deg) translateX(-20px) scale(0.9); }
 .detail-hero.rare-hero .rare-card:nth-child(3) { transform: translateX(-50%) rotate(12deg) translateX(20px) scale(0.9); }
+
+/* 찜 목록: 레어(카드 3장 썸네일 2열) · 일반(선반 줄) 섹션 */
+.wish-block { padding-top: 14px; }
+.wish-block h2 { margin: 0 16px 10px; color: #f4f1ea; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+.wish-block .rare-grid { padding-top: 0; }

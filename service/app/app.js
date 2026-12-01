@@ -2917,15 +2917,17 @@ function purchases() {
   `;
 }
 
-// 찜 목록: 홈의 일반(선반 캐러셀)과 같은 선반 캐러셀 줄. 선반 정보가 없는 상품(등록 전 데모)은 예전 줄로.
+// 찜 목록: 레어는 홈·전체보기와 같은 카드 3장 썸네일(2열), 일반은 홈과 같은 선반 캐러셀 줄.
+// 선반 정보가 없는 상품(등록 전 데모)은 예전 줄로.
 function wished() {
   const items = state.wished.map((id) => product(id)).filter(Boolean);
-  const rows = items.length
-    ? items.map((item) => {
-      const group = shelfGroupOf(item.id);
-      if (group) return shelfFlowRow(group);
-      const word = saleWord(item);
-      return `
+  const rareItems = items.filter((item) => isRare(item));
+  const normalItems = items.filter((item) => !isRare(item));
+  const normalRows = normalItems.map((item) => {
+    const group = shelfGroupOf(item.id);
+    if (group) return shelfFlowRow(group);
+    const word = saleWord(item);
+    return `
       <button class="row${word ? " sold" : ""}" data-open="${item.id}">
         <span class="thumb">
           <img src="${item.cover}" alt="" />
@@ -2936,11 +2938,23 @@ function wished() {
           <p class="name">${esc(productName(item))}</p>
         </span>
       </button>`;
-    }).join("")
+  }).join("");
+  const set = displaySetting();
+  const body = items.length
+    ? `${rareItems.length ? `
+      <section class="wish-block">
+        <h2>${esc(set.rareTitle)}</h2>
+        <div class="rare-grid">${rareItems.map(rareTile).join("")}</div>
+      </section>` : ""}
+      ${normalRows ? `
+      <section class="wish-block">
+        ${rareItems.length ? `<h2>${esc(set.normalTitle)}</h2>` : ""}
+        <div class="list flow rows">${normalRows}</div>
+      </section>` : ""}`
     : `<p class="empty">찜한 상품이 없어요.</p>`;
   return `
     ${topBar(`찜 목록`)}
-    <div class="scroll"><div class="list flow rows">${rows}</div></div>
+    <div class="scroll">${body}</div>
   `;
 }
 
@@ -3040,7 +3054,7 @@ function detail(item) {
   }
   return `
     <header class="bar">
-      <button data-back="${["artist", "artists", "rare-list"].includes(state.productFrom) ? state.productFrom : ""}" aria-label="뒤로">←</button>
+      <button data-back="${["artist", "artists", "rare-list", "wished"].includes(state.productFrom) ? state.productFrom : ""}" aria-label="뒤로">←</button>
       <h1>${esc(item.artist)}</h1>
       ${menuButton()}
     </header>
@@ -6665,6 +6679,9 @@ app.addEventListener("click", (event) => {
     } else if (to === "rare-list") {
       state.screen = "rare-list";
       state.tab = "home";
+    } else if (to === "wished") {
+      state.screen = "wished";
+      state.tab = "mypage";
     } else if (to === "exit") {
       history.back();
       return;
