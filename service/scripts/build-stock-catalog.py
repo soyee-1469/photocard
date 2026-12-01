@@ -41,6 +41,7 @@ UNIT_RULES = {
     "BLACKPINK": [
         ("GOYANG", dict(id="blackpink-deadline-goyang-md", name="DEADLINE WORLD TOUR IN GOYANG MD 특전", eventType="pob", badge="MD 특전", eventName="고양 콘서트", covers=[f"{COVERS}/BLACKPINK/08_BLACKPINK_DEADLINE_GOYANG_poster.jpg"])),
         ("드레스 전신", dict(id="blackpink-deadline-pob-dress", name="DEADLINE 특전 (드레스)", eventType="pob", badge="특전", eventName="판매처 미확인", covers=[])),
+        ("위드뮤 예판 특전", dict(id="blackpink-deadline-withmuu-pob", name="DEADLINE 예판 특전", eventType="pob", badge="예판특전", eventName="위드뮤", covers=[])),
         ("시기 셀카", dict(id="blackpink-deadline-pob-selfie", name="DEADLINE 특전 (셀카)", eventType="pob", badge="특전", eventName="판매처 미확인", covers=[])),
         ("DEADLINE", dict(id="blackpink-deadline", name="DEADLINE", eventType="album", badge="", eventName="", covers=[f"{COVERS}/BLACKPINK/07_BLACKPINK_DEADLINE_cover.jpg"])),
     ],

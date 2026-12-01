@@ -272,11 +272,11 @@ const ALBUM_UNITS = [
   },
   {
     "artistId": "blackpink",
-    "id": "blackpink-deadline-pob-selfie",
-    "name": "DEADLINE 특전 (셀카)",
+    "id": "blackpink-deadline-withmuu-pob",
+    "name": "DEADLINE 예판 특전",
     "eventType": "pob",
-    "badge": "특전",
-    "eventName": "판매처 미확인",
+    "badge": "예판특전",
+    "eventName": "위드뮤",
     "covers": [],
     "cardCount": 0
   },
@@ -2629,8 +2629,8 @@ const RARE_PRODUCTS = [
     "price": 11000,
     "albumIds": [
       "blackpink-deadline-goyang-md",
-      "blackpink-deadline-pob-dress",
-      "blackpink-deadline-pob-selfie"
+      "blackpink-deadline-withmuu-pob",
+      "blackpink-deadline-pob-dress"
     ],
     "cards": [
       {
@@ -2707,6 +2707,34 @@ const RARE_PRODUCTS = [
       },
       {
         "no": "05",
+        "member": "Jisoo",
+        "front": "P131_BLACKPINK_DEADLINE_WITHMUU-POB_Jisoo_특전_01_1앞.jpg",
+        "back": "P131_BLACKPINK_DEADLINE_WITHMUU-POB_Jisoo_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "blackpink-deadline-withmuu-pob",
+        "album": "DEADLINE 예판 특전",
+        "code": "P131",
+        "stockFiles": [
+          "P131_BLACKPINK_DEADLINE_WITHMUU-POB_Jisoo_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "06",
+        "member": "Rosé",
+        "front": "P132_BLACKPINK_DEADLINE_WITHMUU-POB_Rosé_특전_01_1앞.jpg",
+        "back": "P132_BLACKPINK_DEADLINE_WITHMUU-POB_Rosé_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "blackpink-deadline-withmuu-pob",
+        "album": "DEADLINE 예판 특전",
+        "code": "P132",
+        "stockFiles": [
+          "P132_BLACKPINK_DEADLINE_WITHMUU-POB_Rosé_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "07",
         "member": "Rosé",
         "front": "P127_BLACKPINK_DEADLINE_UNKNOWN_Rosé_특전_01_1앞.jpg",
         "back": "P127_BLACKPINK_DEADLINE_UNKNOWN_Rosé_특전_01_2뒤.jpg",
@@ -2720,7 +2748,7 @@ const RARE_PRODUCTS = [
         ]
       },
       {
-        "no": "06",
+        "no": "08",
         "member": "Lisa",
         "front": "P128_BLACKPINK_DEADLINE_UNKNOWN_Lisa_특전_01_1앞.jpg",
         "back": "P128_BLACKPINK_DEADLINE_UNKNOWN_Lisa_특전_01_2뒤.jpg",
@@ -2736,7 +2764,7 @@ const RARE_PRODUCTS = [
         ]
       },
       {
-        "no": "07",
+        "no": "09",
         "member": "Jisoo",
         "front": "P129_BLACKPINK_DEADLINE_UNKNOWN_Jisoo_특전_01_1앞.jpg",
         "back": "P129_BLACKPINK_DEADLINE_UNKNOWN_Jisoo_특전_01_2뒤.jpg",
@@ -2751,7 +2779,7 @@ const RARE_PRODUCTS = [
         ]
       },
       {
-        "no": "08",
+        "no": "10",
         "member": "Jennie",
         "front": "P130_BLACKPINK_DEADLINE_UNKNOWN_Jennie_특전_01_1앞.jpg",
         "back": "P130_BLACKPINK_DEADLINE_UNKNOWN_Jennie_특전_01_2뒤.jpg",
@@ -2762,34 +2790,6 @@ const RARE_PRODUCTS = [
         "code": "P130",
         "stockFiles": [
           "P130_BLACKPINK_DEADLINE_UNKNOWN_Jennie_특전_01_1앞.jpg"
-        ]
-      },
-      {
-        "no": "09",
-        "member": "Jisoo",
-        "front": "P131_BLACKPINK_DEADLINE_WITHMUU-POB_Jisoo_특전_01_1앞.jpg",
-        "back": "P131_BLACKPINK_DEADLINE_WITHMUU-POB_Jisoo_특전_01_2뒤.jpg",
-        "rarity": "RARE",
-        "stock": 1,
-        "unitId": "blackpink-deadline-pob-selfie",
-        "album": "DEADLINE 특전 (셀카)",
-        "code": "P131",
-        "stockFiles": [
-          "P131_BLACKPINK_DEADLINE_WITHMUU-POB_Jisoo_특전_01_1앞.jpg"
-        ]
-      },
-      {
-        "no": "10",
-        "member": "Rosé",
-        "front": "P132_BLACKPINK_DEADLINE_WITHMUU-POB_Rosé_특전_01_1앞.jpg",
-        "back": "P132_BLACKPINK_DEADLINE_WITHMUU-POB_Rosé_특전_01_2뒤.jpg",
-        "rarity": "RARE",
-        "stock": 1,
-        "unitId": "blackpink-deadline-pob-selfie",
-        "album": "DEADLINE 특전 (셀카)",
-        "code": "P132",
-        "stockFiles": [
-          "P132_BLACKPINK_DEADLINE_WITHMUU-POB_Rosé_특전_01_1앞.jpg"
         ]
       }
     ]
