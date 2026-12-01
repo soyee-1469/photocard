@@ -33,8 +33,9 @@ const VERSIONS = [
   { id: "pob", label: "특전" },
 ];
 
-const RARITIES = ["NORMAL", "RARE", "SPECIAL"];
-const RARITY_LABEL = { NORMAL: "일반 (Normal)", RARE: "희귀 (Rare)", SPECIAL: "스페셜 (Special)" };
+// 등급(2026-12-01): 일반=지금 올린 앨범 카드, 레어=특전(예전 SPECIAL), 희귀=따로 올릴 예정(아직 입고 없음).
+const RARITIES = ["NORMAL", "RARE", "SUPER_RARE"];
+const RARITY_LABEL = { NORMAL: "일반 (Normal)", RARE: "레어 (Rare)", SUPER_RARE: "희귀 (Super Rare)" };
 
 function pack(partial) {
   return {
@@ -48,17 +49,29 @@ function pack(partial) {
   };
 }
 
-// 스캔 재고 카탈로그(STOCK_PRODUCTS)를 관리자 시드로 쓴다. 옛 번호 mock 이미지는 쓰지 않는다.
-const SEED = (typeof STOCK_PRODUCTS !== "undefined" ? STOCK_PRODUCTS : []).map((item) =>
+// 상품 구분(2026-12-01): random = 일반 랜덤(앨범 카드), rare = 레어(특전) 상품. 둘은 따로 등록·판매한다.
+const PRODUCT_LINES = [
+  { id: "random", label: "일반 랜덤" },
+  { id: "rare", label: "레어 (특전)" },
+];
+
+// 스캔 재고 카탈로그를 관리자 시드로 쓴다. 일반 랜덤은 STOCK_PRODUCTS, 레어(특전)는 RARE_PRODUCTS.
+// 레어 상품은 손님 앱에 아직 연결하지 않아 등록중·미노출로 시작한다.
+const RARE_SEED_IDS = (typeof RARE_PRODUCTS !== "undefined" ? RARE_PRODUCTS : []).map((item) => item.id);
+const SEED = [
+  ...(typeof STOCK_PRODUCTS !== "undefined" ? STOCK_PRODUCTS : []),
+  ...(typeof RARE_PRODUCTS !== "undefined" ? RARE_PRODUCTS : []),
+].map((item) =>
   pack({
     id: item.id,
+    line: item.line || "random",
     artistId: item.artistId,
     album: item.album || item.artist,
     cover: item.cover || "",
     eventType: item.eventType || "album",
     eventName: item.eventName || "",
-    home: true,
-    status: "on",
+    home: item.line !== "rare",
+    status: item.line === "rare" ? "draft" : "on",
     price: item.price,
     cards: (item.cards || []).map((entry) => ({
       no: entry.no,

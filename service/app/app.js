@@ -3147,7 +3147,7 @@ function openBar(note) {
     </header>`;
 }
 
-// 등급 뱃지. 등급(NORMAL/RARE/SPECIAL)은 데이터에 남기되 손님에게는 아직 보여주지 않는다(2026-11-24 결정).
+// 등급 뱃지. 등급 NORMAL 일반 / RARE 레어(특전) / SUPER_RARE 희귀는 데이터에 남기되 손님에게는 아직 보여주지 않는다(2026-11-24 결정).
 // 기준이 공식 한정·공개 규칙으로 정해지면 SHOW_RARITY를 켠다.
 const SHOW_RARITY = false;
 function rarityBadge(card) {
@@ -5653,9 +5653,9 @@ function demoScene(kind) {
         <div class="demo-sheet demo-sheet-pay">
           <i class="demo-grab"></i>
           <span class="demo-linked"><i>✓</i>지갑 연결됨 · TOTT → TP 교환 가능</span>
-          <div><span>현재가격</span><b>3,500 TP</b></div>
+          <div><span>현재가격</span><b>8,000 TP</b></div>
           <div><span>보유</span><b>50,000 TP</b></div>
-          <div><span>차감 후 남은 잔액</span><b>46,500 TP</b></div>
+          <div><span>차감 후 남은 잔액</span><b>42,000 TP</b></div>
           <span class="demo-btn">결제하기</span>
         </div>
         ${finger}

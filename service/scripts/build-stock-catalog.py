@@ -77,7 +77,8 @@ GROUP_META = {
         groupPhoto="/assets/groups/CORTIS_group.jpg",
         sheets=50,
         kinds=21,
-        price=3500,
+        price=12000,  # Normal 판매가 (2026-12-01 가격표)
+        rarePrice=13000,  # Rare(특전) 판매가
         covers=["/assets/covers/CORTIS/01_CORTIS_GREENGREEN_cover.jpg"],
         extra=[],
     ),
@@ -88,7 +89,8 @@ GROUP_META = {
         groupPhoto="/assets/groups/SEVENTEEN_group.jpg",
         sheets=50,
         kinds=46,
-        price=3900,
+        price=8000,  # Normal 판매가 (2026-12-01 가격표)
+        rarePrice=11000,  # Rare(특전) 판매가
         covers=[
             "/assets/covers/SEVENTEEN/02_SEVENTEEN_HAPPY_BURSTDAY_cover.jpg",
             "/assets/covers/SEVENTEEN/03_SEVENTEEN_NEW_poster.jpg",
@@ -103,7 +105,8 @@ GROUP_META = {
         groupPhoto="/assets/groups/TWICE_group.jpg",
         sheets=50,
         kinds=47,
-        price=3300,
+        price=8000,  # Normal 판매가 (2026-12-01 가격표)
+        rarePrice=11000,  # Rare(특전) 판매가
         covers=[
             "/assets/covers/TWICE/05_TWICE_THIS_IS_FOR_cover.jpg",
             "/assets/covers/TWICE/05_TWICE_THIS_IS_FOR_DELUXE_cover.jpg",
@@ -118,7 +121,8 @@ GROUP_META = {
         groupPhoto="/assets/groups/BLACKPINK_group.jpg",
         sheets=50,
         kinds=22,
-        price=8900,
+        price=8000,  # Normal 판매가 (2026-12-01 가격표)
+        rarePrice=11000,  # Rare(특전) 판매가
         covers=[
             "/assets/covers/BLACKPINK/07_BLACKPINK_DEADLINE_cover.jpg",
             "/assets/covers/BLACKPINK/07_BLACKPINK_DEADLINE_JENNIE_cover.jpg",
@@ -138,7 +142,8 @@ GROUP_META = {
         groupPhoto="/assets/groups/BTS_group.jpg",
         sheets=50,
         kinds=25,
-        price=4000,
+        price=9000,  # Normal 판매가 (2026-12-01 가격표)
+        rarePrice=12000,  # Rare(특전) 판매가
         covers=[
             "/assets/covers/BTS/09_BTS_ARIRANG_Rooted_in_Music_cover.jpg",
             "/assets/covers/BTS/09_BTS_ARIRANG_Rooted_in_Korea_cover.jpg",
@@ -205,8 +210,8 @@ def build_catalog() -> None:
                 "unit": unit,
                 "group": group,
                 "member": clean_name(row.get("멤버")),
-                # 등급: 재고표 `등급` 열(NORMAL/RARE/SPECIAL). 비어 있으면 특전은 SPECIAL, 나머지는 NORMAL.
-                "rarity": (row.get("등급") or "").strip().upper() or ("SPECIAL" if unit["eventType"] == "pob" else "NORMAL"),
+                # 등급: 재고표 `등급` 열(NORMAL 일반 / RARE 레어 / SUPER_RARE 희귀). 비어 있으면 특전은 RARE, 나머지는 NORMAL (2026-12-01).
+                "rarity": (row.get("등급") or "").strip().upper() or ("RARE" if unit["eventType"] == "pob" else "NORMAL"),
                 "album": clean_name(row.get("앨범/버전")),
                 # 공식 종수: 재고표 `공식종수` 열(앨범/버전의 공식 포토카드 전체 종수). 같은 유닛의 어느 줄에 적어도 된다.
                 "officialKinds": int(str(row.get("공식종수") or "").strip() or 0),
@@ -220,6 +225,7 @@ def build_catalog() -> None:
 
     shelf_groups = []
     stock_products = []
+    rare_products = []  # 레어(특전) 상품: 랜덤 상품과 따로 등록한다(2026-12-01). 가수별로 그 가수 특전을 모두 묶는다.
     album_units = []
     referenced: set[str] = set()
     for group, meta in GROUP_META.items():
@@ -295,6 +301,40 @@ def build_catalog() -> None:
             }
         )
 
+        rare_cards = sorted((c for c in group_cards if c["unit"]["eventType"] == "pob"), key=lambda c: (c["unit"]["name"], c["code"]))
+        if rare_cards:
+            rare_products.append(
+                {
+                    "id": f"{meta['artistId']}-rare",
+                    "line": "rare",
+                    "artist": meta["artist"],
+                    "artistId": meta["artistId"],
+                    "album": meta["artist"],
+                    "displayName": f"{meta['artist']} Rare Photocard",
+                    "eventType": "pob",
+                    "eventName": "특전",
+                    "cover": meta["covers"][0],
+                    "price": meta["rarePrice"],
+                    "albumIds": list(dict.fromkeys(c["unit"]["id"] for c in rare_cards)),
+                    "cards": [
+                        {
+                            "no": str(i).zfill(2),
+                            "member": c["member"],
+                            "front": c["front"],
+                            "back": c["back"],
+                            "rarity": c["rarity"],
+                            "stock": c["qty"],
+                            "unitId": c["unit"]["id"],
+                            "album": c["unit"]["name"],
+                            "code": c["code"],
+                            "stockFiles": c["stockFiles"],
+                        }
+                        for i, c in enumerate(rare_cards, 1)
+                    ],
+                }
+            )
+            referenced.update(x for c in rare_cards for x in (c["front"], c["back"]) if x)
+
     def dumps(obj):
         return json.dumps(obj, ensure_ascii=False, indent=2)
 
@@ -307,11 +347,13 @@ def build_catalog() -> None:
         f"const SHELF_GROUPS = {dumps(shelf_groups)};\n"
         "const SHELF_PRODUCT_IDS = new Set(SHELF_GROUPS.map((group) => group.id));\n"
         f"const ALBUM_UNITS = {dumps(album_units)};\n"
-        f"const STOCK_PRODUCTS = {dumps(stock_products)};\n",
+        f"const STOCK_PRODUCTS = {dumps(stock_products)};\n"
+        "// 레어(특전) 상품. 관리자에서 랜덤 상품과 따로 관리한다. 손님 앱에는 아직 연결하지 않았다.\n"
+        f"const RARE_PRODUCTS = {dumps(rare_products)};\n",
         encoding="utf-8",
     )
     sync_assets(referenced)
-    print("assets", len(list(PC.glob("P*.jpg"))), "units", len(album_units), "cards", sum(len(p["cards"]) for p in stock_products), "->", OUT)
+    print("assets", len(list(PC.glob("P*.jpg"))), "units", len(album_units), "cards", sum(len(p["cards"]) for p in stock_products), "rare", sum(len(p["cards"]) for p in rare_products), "->", OUT)
 
 
 if __name__ == "__main__":

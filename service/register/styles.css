@@ -1210,3 +1210,16 @@ main > .ohold { display: flex; align-items: center; justify-content: space-betwe
 .compose-table td.row-actions .text-btn { width: auto; }
 .compose-table .row-actions .text-btn + .text-btn { margin-left: 6px; }
 .compose-table select[data-card-field="member"] { width: 100%; max-width: 220px; }
+
+/* 상품 구분 표시: 일반 랜덤은 회색, 레어(특전)는 파랑(앱 RARE 뱃지와 같은 색). */
+.line-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #2a2a2e;
+  color: #b9b9c0;
+}
+.line-badge.rare { background: #1f3a63; color: #8fc1ff; }

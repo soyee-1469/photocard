@@ -4063,7 +4063,7 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .detail-hero.sflow-hero .flow-stage.on-shelf { height: 212px; }
 .detail-hero.sflow-hero .shelf-ledge { left: 2%; right: 2%; }
 
-/* 카드 등급 뱃지: NORMAL 회색, RARE 파랑, SPECIAL 보라. 결과·구성·보유 카드 상세에 같이 쓴다. */
+/* 카드 등급 뱃지: NORMAL(일반) 회색, RARE(레어=특전) 파랑, SUPER_RARE(희귀) 보라. 결과·구성·보유 카드 상세에 같이 쓴다. */
 .rarity {
   display: inline-block;
   padding: 1px 6px;
@@ -4077,7 +4077,7 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
   color: #b9b9c0;
 }
 .rarity.r-rare { background: #1f3a63; color: #8fc1ff; }
-.rarity.r-special { background: #3a2160; color: #d2a8ff; }
+.rarity.r-super_rare { background: #3a2160; color: #d2a8ff; }
 
 /* ---- 지갑 메인: Figma '지갑 여러개 nft 여러개'(7025:56702)에 맞춤 ----
    카드 296/360(좌 20px, 다음 카드가 오른쪽에 걸침), 점은 카드 아래 고정, 섹션 여백 20px.

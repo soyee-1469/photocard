@@ -9,7 +9,7 @@ const SHELF_GROUPS = [
     "artist": "CORTIS",
     "sheets": 50,
     "kinds": 13,
-    "price": 3500,
+    "price": 12000,
     "groupPhoto": "/assets/groups/CORTIS_group.jpg",
     "covers": [
       "/assets/covers/CORTIS/01_CORTIS_GREENGREEN_cover.jpg"
@@ -22,7 +22,7 @@ const SHELF_GROUPS = [
     "artist": "SEVENTEEN",
     "sheets": 50,
     "kinds": 41,
-    "price": 3900,
+    "price": 8000,
     "groupPhoto": "/assets/groups/SEVENTEEN_group.jpg",
     "covers": [
       "/assets/covers/SEVENTEEN/02_SEVENTEEN_HAPPY_BURSTDAY_cover.jpg",
@@ -39,7 +39,7 @@ const SHELF_GROUPS = [
     "artist": "TWICE",
     "sheets": 50,
     "kinds": 34,
-    "price": 3300,
+    "price": 8000,
     "groupPhoto": "/assets/groups/TWICE_group.jpg",
     "covers": [
       "/assets/covers/TWICE/05_TWICE_THIS_IS_FOR_cover.jpg",
@@ -54,7 +54,7 @@ const SHELF_GROUPS = [
     "artist": "BLACKPINK",
     "sheets": 50,
     "kinds": 12,
-    "price": 8900,
+    "price": 8000,
     "groupPhoto": "/assets/groups/BLACKPINK_group.jpg",
     "covers": [
       "/assets/covers/BLACKPINK/07_BLACKPINK_DEADLINE_cover.jpg",
@@ -74,7 +74,7 @@ const SHELF_GROUPS = [
     "artist": "BTS",
     "sheets": 50,
     "kinds": 20,
-    "price": 4000,
+    "price": 9000,
     "groupPhoto": "/assets/groups/BTS_group.jpg",
     "covers": [
       "/assets/covers/BTS/09_BTS_ARIRANG_Rooted_in_Music_cover.jpg",
@@ -340,7 +340,7 @@ const STOCK_PRODUCTS = [
     "eventType": "album",
     "eventName": "",
     "cover": "/assets/covers/CORTIS/01_CORTIS_GREENGREEN_cover.jpg",
-    "price": 3500,
+    "price": 12000,
     "home": true,
     "albumIds": [
       "cortis-greengreen",
@@ -387,7 +387,7 @@ const STOCK_PRODUCTS = [
         "member": "Seonghyeon",
         "front": "P005_CORTIS_GREENGREEN_Seonghyeon_v1_01_1앞.jpg",
         "back": "P005_CORTIS_GREENGREEN_Seonghyeon_v1_01_2뒤.jpg",
-        "rarity": "RARE",
+        "rarity": "NORMAL",
         "stock": 5,
         "unitId": "cortis-greengreen",
         "album": "GREENGREEN",
@@ -567,7 +567,7 @@ const STOCK_PRODUCTS = [
     "eventType": "album",
     "eventName": "",
     "cover": "/assets/covers/SEVENTEEN/02_SEVENTEEN_HAPPY_BURSTDAY_cover.jpg",
-    "price": 3900,
+    "price": 8000,
     "home": true,
     "albumIds": [
       "seventeen-happy-burstday",
@@ -594,7 +594,7 @@ const STOCK_PRODUCTS = [
         "member": "Mingyu",
         "front": "P023_SEVENTEEN_HAPPY_BURSTDAY_Mingyu_v1_01_1앞.jpg",
         "back": "P023_SEVENTEEN_HAPPY_BURSTDAY_Mingyu_v1_01_2뒤.jpg",
-        "rarity": "RARE",
+        "rarity": "NORMAL",
         "stock": 1,
         "unitId": "seventeen-happy-burstday",
         "album": "HAPPY BURSTDAY",
@@ -1060,7 +1060,7 @@ const STOCK_PRODUCTS = [
         "member": "Woozi",
         "front": "P039_SEVENTEEN_SEVENTEEN_in_CARAT_LAND_2025_Woozi_01_1앞.jpg",
         "back": "P039_SEVENTEEN_SEVENTEEN_in_CARAT_LAND_2025_Woozi_01_2뒤.jpg",
-        "rarity": "RARE",
+        "rarity": "NORMAL",
         "stock": 1,
         "unitId": "seventeen-carat-land-2025",
         "album": "SEVENTEEN in CARAT LAND 2025",
@@ -1074,7 +1074,7 @@ const STOCK_PRODUCTS = [
         "member": "The8",
         "front": "P040_SEVENTEEN_SEVENTEEN_in_CARAT_LAND_2025_The8_01_1앞.jpg",
         "back": "P040_SEVENTEEN_SEVENTEEN_in_CARAT_LAND_2025_The8_01_2뒤.jpg",
-        "rarity": "RARE",
+        "rarity": "NORMAL",
         "stock": 1,
         "unitId": "seventeen-carat-land-2025",
         "album": "SEVENTEEN in CARAT LAND 2025",
@@ -1088,7 +1088,7 @@ const STOCK_PRODUCTS = [
         "member": "Joshua",
         "front": "P041_SEVENTEEN_SEVENTEEN_in_CARAT_LAND_2025_Joshua_01_1앞.jpg",
         "back": "P041_SEVENTEEN_SEVENTEEN_in_CARAT_LAND_2025_Joshua_01_2뒤.jpg",
-        "rarity": "RARE",
+        "rarity": "NORMAL",
         "stock": 1,
         "unitId": "seventeen-carat-land-2025",
         "album": "SEVENTEEN in CARAT LAND 2025",
@@ -1102,7 +1102,7 @@ const STOCK_PRODUCTS = [
         "member": "Jun",
         "front": "P042_SEVENTEEN_SEVENTEEN_in_CARAT_LAND_2025_Jun_01_1앞.jpg",
         "back": "P042_SEVENTEEN_SEVENTEEN_in_CARAT_LAND_2025_Jun_01_2뒤.jpg",
-        "rarity": "RARE",
+        "rarity": "NORMAL",
         "stock": 1,
         "unitId": "seventeen-carat-land-2025",
         "album": "SEVENTEEN in CARAT LAND 2025",
@@ -1116,7 +1116,7 @@ const STOCK_PRODUCTS = [
         "member": "Hoshi",
         "front": "P043_SEVENTEEN_SEVENTEEN_in_CARAT_LAND_2025_Hoshi_01_1앞.jpg",
         "back": "P043_SEVENTEEN_SEVENTEEN_in_CARAT_LAND_2025_Hoshi_01_2뒤.jpg",
-        "rarity": "RARE",
+        "rarity": "NORMAL",
         "stock": 1,
         "unitId": "seventeen-carat-land-2025",
         "album": "SEVENTEEN in CARAT LAND 2025",
@@ -1130,7 +1130,7 @@ const STOCK_PRODUCTS = [
         "member": "Wonwoo",
         "front": "P044_SEVENTEEN_SEVENTEEN_in_CARAT_LAND_2025_Wonwoo_01_1앞.jpg",
         "back": "P044_SEVENTEEN_SEVENTEEN_in_CARAT_LAND_2025_Wonwoo_01_2뒤.jpg",
-        "rarity": "RARE",
+        "rarity": "NORMAL",
         "stock": 1,
         "unitId": "seventeen-carat-land-2025",
         "album": "SEVENTEEN in CARAT LAND 2025",
@@ -1144,7 +1144,7 @@ const STOCK_PRODUCTS = [
         "member": "DK",
         "front": "P047_SEVENTEEN_SEVENTEEN_in_CARAT_LAND_2025_DK_01_1앞.jpg",
         "back": "P047_SEVENTEEN_SEVENTEEN_in_CARAT_LAND_2025_DK_01_2뒤.jpg",
-        "rarity": "RARE",
+        "rarity": "NORMAL",
         "stock": 1,
         "unitId": "seventeen-carat-land-2025",
         "album": "SEVENTEEN in CARAT LAND 2025",
@@ -1164,7 +1164,7 @@ const STOCK_PRODUCTS = [
     "eventType": "album",
     "eventName": "",
     "cover": "/assets/covers/TWICE/05_TWICE_THIS_IS_FOR_cover.jpg",
-    "price": 3300,
+    "price": 8000,
     "home": true,
     "albumIds": [
       "twice-this-is-for",
@@ -1661,7 +1661,7 @@ const STOCK_PRODUCTS = [
     "eventType": "album",
     "eventName": "",
     "cover": "/assets/covers/BLACKPINK/07_BLACKPINK_DEADLINE_cover.jpg",
-    "price": 8900,
+    "price": 8000,
     "home": true,
     "albumIds": [
       "blackpink-deadline"
@@ -1855,7 +1855,7 @@ const STOCK_PRODUCTS = [
     "eventType": "album",
     "eventName": "",
     "cover": "/assets/covers/BTS/09_BTS_ARIRANG_Rooted_in_Music_cover.jpg",
-    "price": 4000,
+    "price": 9000,
     "home": true,
     "albumIds": [
       "bts-arirang-rooted-in-music",
@@ -1948,7 +1948,7 @@ const STOCK_PRODUCTS = [
         "member": "Jin",
         "front": "P148_BTS_ARIRANG_BK_Jin_01_1앞.jpg",
         "back": "P148_BTS_ARIRANG_BK_Jin_01_2뒤.jpg",
-        "rarity": "RARE",
+        "rarity": "NORMAL",
         "stock": 3,
         "unitId": "bts-arirang-rooted-in-music",
         "album": "ARIRANG (Rooted in Music ver.)",
@@ -2166,6 +2166,694 @@ const STOCK_PRODUCTS = [
         "code": "P142",
         "stockFiles": [
           "P142_BTS_VT_x_BTS_Jungkook_01_1앞.jpg"
+        ]
+      }
+    ]
+  }
+];
+// 레어(특전) 상품. 관리자에서 랜덤 상품과 따로 관리한다. 손님 앱에는 아직 연결하지 않았다.
+const RARE_PRODUCTS = [
+  {
+    "id": "cortis-rare",
+    "line": "rare",
+    "artist": "CORTIS",
+    "artistId": "cortis",
+    "album": "CORTIS",
+    "displayName": "CORTIS Rare Photocard",
+    "eventType": "pob",
+    "eventName": "특전",
+    "cover": "/assets/covers/CORTIS/01_CORTIS_GREENGREEN_cover.jpg",
+    "price": 13000,
+    "albumIds": [
+      "cortis-greengreen-everline-ld",
+      "cortis-greengreen-soundwave-ld",
+      "cortis-greengreen-pob"
+    ],
+    "cards": [
+      {
+        "no": "01",
+        "member": "Seonghyeon",
+        "front": "P014_CORTIS_GREENGREEN_EVERLINE-LD_Seonghyeon_특전_01_1앞.jpg",
+        "back": "P014_CORTIS_GREENGREEN_EVERLINE-LD_Seonghyeon_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "cortis-greengreen-everline-ld",
+        "album": "GREENGREEN 럭키드로우 특전",
+        "code": "P014",
+        "stockFiles": [
+          "P014_CORTIS_GREENGREEN_EVERLINE-LD_Seonghyeon_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "02",
+        "member": "Keonho",
+        "front": "P015_CORTIS_GREENGREEN_EVERLINE-LD_Keonho_특전_01_1앞.jpg",
+        "back": "P015_CORTIS_GREENGREEN_EVERLINE-LD_Keonho_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "cortis-greengreen-everline-ld",
+        "album": "GREENGREEN 럭키드로우 특전",
+        "code": "P015",
+        "stockFiles": [
+          "P015_CORTIS_GREENGREEN_EVERLINE-LD_Keonho_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "03",
+        "member": "Martin",
+        "front": "P017_CORTIS_GREENGREEN_SOUNDWAVE-LD_Martin_특전_01_1앞.jpg",
+        "back": "P017_CORTIS_GREENGREEN_SOUNDWAVE-LD_Martin_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 2,
+        "unitId": "cortis-greengreen-soundwave-ld",
+        "album": "GREENGREEN 럭키드로우 특전",
+        "code": "P017",
+        "stockFiles": [
+          "P017_CORTIS_GREENGREEN_SOUNDWAVE-LD_Martin_특전_01_1앞.jpg",
+          "P017_CORTIS_GREENGREEN_SOUNDWAVE-LD_Martin_특전_02_1앞.jpg"
+        ]
+      },
+      {
+        "no": "04",
+        "member": "Juhoon",
+        "front": "P018_CORTIS_GREENGREEN_SOUNDWAVE-LD_Juhoon_특전_01_1앞.jpg",
+        "back": "P018_CORTIS_GREENGREEN_SOUNDWAVE-LD_Juhoon_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "cortis-greengreen-soundwave-ld",
+        "album": "GREENGREEN 럭키드로우 특전",
+        "code": "P018",
+        "stockFiles": [
+          "P018_CORTIS_GREENGREEN_SOUNDWAVE-LD_Juhoon_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "05",
+        "member": "Keonho",
+        "front": "P019_CORTIS_GREENGREEN_SOUNDWAVE-LD_Keonho_특전_01_1앞.jpg",
+        "back": "P019_CORTIS_GREENGREEN_SOUNDWAVE-LD_Keonho_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "cortis-greengreen-soundwave-ld",
+        "album": "GREENGREEN 럭키드로우 특전",
+        "code": "P019",
+        "stockFiles": [
+          "P019_CORTIS_GREENGREEN_SOUNDWAVE-LD_Keonho_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "06",
+        "member": "Seonghyeon",
+        "front": "P020_CORTIS_GREENGREEN_SOUNDWAVE-LD_Seonghyeon_특전_01_1앞.jpg",
+        "back": "P020_CORTIS_GREENGREEN_SOUNDWAVE-LD_Seonghyeon_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "cortis-greengreen-soundwave-ld",
+        "album": "GREENGREEN 럭키드로우 특전",
+        "code": "P020",
+        "stockFiles": [
+          "P020_CORTIS_GREENGREEN_SOUNDWAVE-LD_Seonghyeon_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "07",
+        "member": "James",
+        "front": "P021_CORTIS_GREENGREEN_SOUNDWAVE-LD_James_특전_01_1앞.jpg",
+        "back": "P021_CORTIS_GREENGREEN_SOUNDWAVE-LD_James_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 2,
+        "unitId": "cortis-greengreen-soundwave-ld",
+        "album": "GREENGREEN 럭키드로우 특전",
+        "code": "P021",
+        "stockFiles": [
+          "P021_CORTIS_GREENGREEN_SOUNDWAVE-LD_James_특전_01_1앞.jpg",
+          "P021_CORTIS_GREENGREEN_SOUNDWAVE-LD_James_특전_02_1앞.jpg"
+        ]
+      },
+      {
+        "no": "08",
+        "member": "Seonghyeon",
+        "front": "P016_CORTIS_GREENGREEN_UNKNOWN_Seonghyeon_특전_01_1앞.jpg",
+        "back": "P016_CORTIS_GREENGREEN_UNKNOWN_Seonghyeon_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "cortis-greengreen-pob",
+        "album": "GREENGREEN 특전",
+        "code": "P016",
+        "stockFiles": [
+          "P016_CORTIS_GREENGREEN_UNKNOWN_Seonghyeon_특전_01_1앞.jpg"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "seventeen-rare",
+    "line": "rare",
+    "artist": "SEVENTEEN",
+    "artistId": "seventeen",
+    "album": "SEVENTEEN",
+    "displayName": "SEVENTEEN Rare Photocard",
+    "eventType": "pob",
+    "eventName": "특전",
+    "cover": "/assets/covers/SEVENTEEN/02_SEVENTEEN_HAPPY_BURSTDAY_cover.jpg",
+    "price": 11000,
+    "albumIds": [
+      "seventeen-happy-burstday-pob"
+    ],
+    "cards": [
+      {
+        "no": "01",
+        "member": "Jun",
+        "front": "P063_SEVENTEEN_HAPPY_BURSTDAY_UNKNOWN_Jun_특전_01_1앞.jpg",
+        "back": "P063_SEVENTEEN_HAPPY_BURSTDAY_UNKNOWN_Jun_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "seventeen-happy-burstday-pob",
+        "album": "HAPPY BURSTDAY 특전",
+        "code": "P063",
+        "stockFiles": [
+          "P063_SEVENTEEN_HAPPY_BURSTDAY_UNKNOWN_Jun_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "02",
+        "member": "Dino",
+        "front": "P064_SEVENTEEN_HAPPY_BURSTDAY_UNKNOWN_Dino_특전_01_1앞.jpg",
+        "back": "P064_SEVENTEEN_HAPPY_BURSTDAY_UNKNOWN_Dino_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "seventeen-happy-burstday-pob",
+        "album": "HAPPY BURSTDAY 특전",
+        "code": "P064",
+        "stockFiles": [
+          "P064_SEVENTEEN_HAPPY_BURSTDAY_UNKNOWN_Dino_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "03",
+        "member": "Mingyu",
+        "front": "P065_SEVENTEEN_HAPPY_BURSTDAY_UNKNOWN_Mingyu_특전_01_1앞.jpg",
+        "back": "P065_SEVENTEEN_HAPPY_BURSTDAY_UNKNOWN_Mingyu_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "seventeen-happy-burstday-pob",
+        "album": "HAPPY BURSTDAY 특전",
+        "code": "P065",
+        "stockFiles": [
+          "P065_SEVENTEEN_HAPPY_BURSTDAY_UNKNOWN_Mingyu_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "04",
+        "member": "Wonwoo",
+        "front": "P066_SEVENTEEN_HAPPY_BURSTDAY_UNKNOWN_Wonwoo_특전_01_1앞.jpg",
+        "back": "P066_SEVENTEEN_HAPPY_BURSTDAY_UNKNOWN_Wonwoo_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "seventeen-happy-burstday-pob",
+        "album": "HAPPY BURSTDAY 특전",
+        "code": "P066",
+        "stockFiles": [
+          "P066_SEVENTEEN_HAPPY_BURSTDAY_UNKNOWN_Wonwoo_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "05",
+        "member": "The8",
+        "front": "P067_SEVENTEEN_HAPPY_BURSTDAY_UNKNOWN_The8_특전_01_1앞.jpg",
+        "back": "P067_SEVENTEEN_HAPPY_BURSTDAY_UNKNOWN_The8_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "seventeen-happy-burstday-pob",
+        "album": "HAPPY BURSTDAY 특전",
+        "code": "P067",
+        "stockFiles": [
+          "P067_SEVENTEEN_HAPPY_BURSTDAY_UNKNOWN_The8_특전_01_1앞.jpg"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "twice-rare",
+    "line": "rare",
+    "artist": "TWICE",
+    "artistId": "twice",
+    "album": "TWICE",
+    "displayName": "TWICE Rare Photocard",
+    "eventType": "pob",
+    "eventName": "특전",
+    "cover": "/assets/covers/TWICE/05_TWICE_THIS_IS_FOR_cover.jpg",
+    "price": 11000,
+    "albumIds": [
+      "twice-this-is-for-incheon-pob",
+      "twice-this-is-for-withmuu-pob"
+    ],
+    "cards": [
+      {
+        "no": "01",
+        "member": "Sana",
+        "front": "P103_TWICE_THIS_IS_FOR_INCHEON-FANS_Sana_특전_01_1앞.jpg",
+        "back": "P103_TWICE_THIS_IS_FOR_INCHEON-FANS_Sana_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "twice-this-is-for-incheon-pob",
+        "album": "THIS IS FOR WORLD TOUR IN INCHEON 특전",
+        "code": "P103",
+        "stockFiles": [
+          "P103_TWICE_THIS_IS_FOR_INCHEON-FANS_Sana_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "02",
+        "member": "Momo",
+        "front": "P104_TWICE_THIS_IS_FOR_INCHEON-FANS_Momo_특전_01_1앞.jpg",
+        "back": "P104_TWICE_THIS_IS_FOR_INCHEON-FANS_Momo_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "twice-this-is-for-incheon-pob",
+        "album": "THIS IS FOR WORLD TOUR IN INCHEON 특전",
+        "code": "P104",
+        "stockFiles": [
+          "P104_TWICE_THIS_IS_FOR_INCHEON-FANS_Momo_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "03",
+        "member": "Jeongyeon",
+        "front": "P105_TWICE_THIS_IS_FOR_INCHEON-FANS_Jeongyeon_특전_01_1앞.jpg",
+        "back": "P105_TWICE_THIS_IS_FOR_INCHEON-FANS_Jeongyeon_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "twice-this-is-for-incheon-pob",
+        "album": "THIS IS FOR WORLD TOUR IN INCHEON 특전",
+        "code": "P105",
+        "stockFiles": [
+          "P105_TWICE_THIS_IS_FOR_INCHEON-FANS_Jeongyeon_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "04",
+        "member": "Nayeon",
+        "front": "P106_TWICE_THIS_IS_FOR_INCHEON-FANS_Nayeon_특전_01_1앞.jpg",
+        "back": "P106_TWICE_THIS_IS_FOR_INCHEON-FANS_Nayeon_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "twice-this-is-for-incheon-pob",
+        "album": "THIS IS FOR WORLD TOUR IN INCHEON 특전",
+        "code": "P106",
+        "stockFiles": [
+          "P106_TWICE_THIS_IS_FOR_INCHEON-FANS_Nayeon_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "05",
+        "member": "Jihyo",
+        "front": "P107_TWICE_THIS_IS_FOR_INCHEON-FANS_Jihyo_특전_01_1앞.jpg",
+        "back": "P107_TWICE_THIS_IS_FOR_INCHEON-FANS_Jihyo_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "twice-this-is-for-incheon-pob",
+        "album": "THIS IS FOR WORLD TOUR IN INCHEON 특전",
+        "code": "P107",
+        "stockFiles": [
+          "P107_TWICE_THIS_IS_FOR_INCHEON-FANS_Jihyo_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "06",
+        "member": "Tzuyu",
+        "front": "P111_TWICE_THIS_IS_FOR_INCHEON-FANS_Tzuyu_특전_01_1앞.jpg",
+        "back": "P111_TWICE_THIS_IS_FOR_INCHEON-FANS_Tzuyu_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "twice-this-is-for-incheon-pob",
+        "album": "THIS IS FOR WORLD TOUR IN INCHEON 특전",
+        "code": "P111",
+        "stockFiles": [
+          "P111_TWICE_THIS_IS_FOR_INCHEON-FANS_Tzuyu_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "07",
+        "member": "Chaeyoung",
+        "front": "P112_TWICE_THIS_IS_FOR_INCHEON-FANS_Chaeyoung_특전_01_1앞.jpg",
+        "back": "P112_TWICE_THIS_IS_FOR_INCHEON-FANS_Chaeyoung_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "twice-this-is-for-incheon-pob",
+        "album": "THIS IS FOR WORLD TOUR IN INCHEON 특전",
+        "code": "P112",
+        "stockFiles": [
+          "P112_TWICE_THIS_IS_FOR_INCHEON-FANS_Chaeyoung_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "08",
+        "member": "Dahyun",
+        "front": "P113_TWICE_THIS_IS_FOR_INCHEON-FANS_Dahyun_특전_01_1앞.jpg",
+        "back": "P113_TWICE_THIS_IS_FOR_INCHEON-FANS_Dahyun_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "twice-this-is-for-incheon-pob",
+        "album": "THIS IS FOR WORLD TOUR IN INCHEON 특전",
+        "code": "P113",
+        "stockFiles": [
+          "P113_TWICE_THIS_IS_FOR_INCHEON-FANS_Dahyun_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "09",
+        "member": "Mina",
+        "front": "P114_TWICE_THIS_IS_FOR_INCHEON-FANS_Mina_특전_01_1앞.jpg",
+        "back": "P114_TWICE_THIS_IS_FOR_INCHEON-FANS_Mina_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "twice-this-is-for-incheon-pob",
+        "album": "THIS IS FOR WORLD TOUR IN INCHEON 특전",
+        "code": "P114",
+        "stockFiles": [
+          "P114_TWICE_THIS_IS_FOR_INCHEON-FANS_Mina_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "10",
+        "member": "Dahyun",
+        "front": "P102_TWICE_THIS_IS_FOR_WITHMUU-POB_Dahyun_특전_01_1앞.jpg",
+        "back": "P102_TWICE_THIS_IS_FOR_WITHMUU-POB_Dahyun_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "twice-this-is-for-withmuu-pob",
+        "album": "THIS IS FOR 예판 특전",
+        "code": "P102",
+        "stockFiles": [
+          "P102_TWICE_THIS_IS_FOR_WITHMUU-POB_Dahyun_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "11",
+        "member": "Sana",
+        "front": "P108_TWICE_THIS_IS_FOR_WITHMUU-POB_Sana_특전_01_1앞.jpg",
+        "back": "P108_TWICE_THIS_IS_FOR_WITHMUU-POB_Sana_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "twice-this-is-for-withmuu-pob",
+        "album": "THIS IS FOR 예판 특전",
+        "code": "P108",
+        "stockFiles": [
+          "P108_TWICE_THIS_IS_FOR_WITHMUU-POB_Sana_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "12",
+        "member": "Mina",
+        "front": "P109_TWICE_THIS_IS_FOR_WITHMUU-POB_Mina_특전_01_1앞.jpg",
+        "back": "P109_TWICE_THIS_IS_FOR_WITHMUU-POB_Mina_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "twice-this-is-for-withmuu-pob",
+        "album": "THIS IS FOR 예판 특전",
+        "code": "P109",
+        "stockFiles": [
+          "P109_TWICE_THIS_IS_FOR_WITHMUU-POB_Mina_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "13",
+        "member": "Tzuyu",
+        "front": "P110_TWICE_THIS_IS_FOR_WITHMUU-POB_Tzuyu_특전_01_1앞.jpg",
+        "back": "P110_TWICE_THIS_IS_FOR_WITHMUU-POB_Tzuyu_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "twice-this-is-for-withmuu-pob",
+        "album": "THIS IS FOR 예판 특전",
+        "code": "P110",
+        "stockFiles": [
+          "P110_TWICE_THIS_IS_FOR_WITHMUU-POB_Tzuyu_특전_01_1앞.jpg"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "blackpink-rare",
+    "line": "rare",
+    "artist": "BLACKPINK",
+    "artistId": "blackpink",
+    "album": "BLACKPINK",
+    "displayName": "BLACKPINK Rare Photocard",
+    "eventType": "pob",
+    "eventName": "특전",
+    "cover": "/assets/covers/BLACKPINK/07_BLACKPINK_DEADLINE_cover.jpg",
+    "price": 11000,
+    "albumIds": [
+      "blackpink-deadline-goyang-md",
+      "blackpink-deadline-pob-dress",
+      "blackpink-deadline-pob-selfie"
+    ],
+    "cards": [
+      {
+        "no": "01",
+        "member": "Jisoo",
+        "front": "P133_BLACKPINK_DEADLINE_GOYANG-MD_Jisoo_특전_01_1앞.jpg",
+        "back": "P133_BLACKPINK_DEADLINE_GOYANG-MD_Jisoo_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 5,
+        "unitId": "blackpink-deadline-goyang-md",
+        "album": "DEADLINE WORLD TOUR IN GOYANG MD 특전",
+        "code": "P133",
+        "stockFiles": [
+          "P133_BLACKPINK_DEADLINE_GOYANG-MD_Jisoo_특전_01_1앞.jpg",
+          "P133_BLACKPINK_DEADLINE_GOYANG-MD_Jisoo_특전_02_1앞.jpg",
+          "P133_BLACKPINK_DEADLINE_GOYANG-MD_Jisoo_특전_03_1앞.jpg",
+          "P133_BLACKPINK_DEADLINE_GOYANG-MD_Jisoo_특전_04_1앞.jpg",
+          "P133_BLACKPINK_DEADLINE_GOYANG-MD_Jisoo_특전_05_1앞.jpg"
+        ]
+      },
+      {
+        "no": "02",
+        "member": "Lisa",
+        "front": "P134_BLACKPINK_DEADLINE_GOYANG-MD_Lisa_특전_01_1앞.jpg",
+        "back": "P134_BLACKPINK_DEADLINE_GOYANG-MD_Lisa_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 5,
+        "unitId": "blackpink-deadline-goyang-md",
+        "album": "DEADLINE WORLD TOUR IN GOYANG MD 특전",
+        "code": "P134",
+        "stockFiles": [
+          "P134_BLACKPINK_DEADLINE_GOYANG-MD_Lisa_특전_01_1앞.jpg",
+          "P134_BLACKPINK_DEADLINE_GOYANG-MD_Lisa_특전_02_1앞.jpg",
+          "P134_BLACKPINK_DEADLINE_GOYANG-MD_Lisa_특전_03_1앞.jpg",
+          "P134_BLACKPINK_DEADLINE_GOYANG-MD_Lisa_특전_04_1앞.jpg",
+          "P134_BLACKPINK_DEADLINE_GOYANG-MD_Lisa_특전_05_1앞.jpg"
+        ]
+      },
+      {
+        "no": "03",
+        "member": "Rosé",
+        "front": "P135_BLACKPINK_DEADLINE_GOYANG-MD_Rosé_특전_01_1앞.jpg",
+        "back": "P135_BLACKPINK_DEADLINE_GOYANG-MD_Rosé_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 5,
+        "unitId": "blackpink-deadline-goyang-md",
+        "album": "DEADLINE WORLD TOUR IN GOYANG MD 특전",
+        "code": "P135",
+        "stockFiles": [
+          "P135_BLACKPINK_DEADLINE_GOYANG-MD_Rosé_특전_01_1앞.jpg",
+          "P135_BLACKPINK_DEADLINE_GOYANG-MD_Rosé_특전_02_1앞.jpg",
+          "P135_BLACKPINK_DEADLINE_GOYANG-MD_Rosé_특전_03_1앞.jpg",
+          "P135_BLACKPINK_DEADLINE_GOYANG-MD_Rosé_특전_04_1앞.jpg",
+          "P135_BLACKPINK_DEADLINE_GOYANG-MD_Rosé_특전_05_1앞.jpg"
+        ]
+      },
+      {
+        "no": "04",
+        "member": "Jennie",
+        "front": "P136_BLACKPINK_DEADLINE_GOYANG-MD_Jennie_특전_01_1앞.jpg",
+        "back": "P136_BLACKPINK_DEADLINE_GOYANG-MD_Jennie_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 6,
+        "unitId": "blackpink-deadline-goyang-md",
+        "album": "DEADLINE WORLD TOUR IN GOYANG MD 특전",
+        "code": "P136",
+        "stockFiles": [
+          "P136_BLACKPINK_DEADLINE_GOYANG-MD_Jennie_특전_01_1앞.jpg",
+          "P136_BLACKPINK_DEADLINE_GOYANG-MD_Jennie_특전_02_1앞.jpg",
+          "P136_BLACKPINK_DEADLINE_GOYANG-MD_Jennie_특전_03_1앞.jpg",
+          "P136_BLACKPINK_DEADLINE_GOYANG-MD_Jennie_특전_04_1앞.jpg",
+          "P136_BLACKPINK_DEADLINE_GOYANG-MD_Jennie_특전_05_1앞.jpg"
+        ]
+      },
+      {
+        "no": "05",
+        "member": "Rosé",
+        "front": "P127_BLACKPINK_DEADLINE_UNKNOWN_Rosé_특전_01_1앞.jpg",
+        "back": "P127_BLACKPINK_DEADLINE_UNKNOWN_Rosé_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "blackpink-deadline-pob-dress",
+        "album": "DEADLINE 특전 (드레스)",
+        "code": "P127",
+        "stockFiles": [
+          "P127_BLACKPINK_DEADLINE_UNKNOWN_Rosé_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "06",
+        "member": "Lisa",
+        "front": "P128_BLACKPINK_DEADLINE_UNKNOWN_Lisa_특전_01_1앞.jpg",
+        "back": "P128_BLACKPINK_DEADLINE_UNKNOWN_Lisa_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 3,
+        "unitId": "blackpink-deadline-pob-dress",
+        "album": "DEADLINE 특전 (드레스)",
+        "code": "P128",
+        "stockFiles": [
+          "P128_BLACKPINK_DEADLINE_UNKNOWN_Lisa_특전_01_1앞.jpg",
+          "P128_BLACKPINK_DEADLINE_UNKNOWN_Lisa_특전_02_1앞.jpg",
+          "P128_BLACKPINK_DEADLINE_UNKNOWN_Lisa_특전_03_1앞.jpg"
+        ]
+      },
+      {
+        "no": "07",
+        "member": "Jisoo",
+        "front": "P129_BLACKPINK_DEADLINE_UNKNOWN_Jisoo_특전_01_1앞.jpg",
+        "back": "P129_BLACKPINK_DEADLINE_UNKNOWN_Jisoo_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 2,
+        "unitId": "blackpink-deadline-pob-dress",
+        "album": "DEADLINE 특전 (드레스)",
+        "code": "P129",
+        "stockFiles": [
+          "P129_BLACKPINK_DEADLINE_UNKNOWN_Jisoo_특전_01_1앞.jpg",
+          "P129_BLACKPINK_DEADLINE_UNKNOWN_Jisoo_특전_02_1앞.jpg"
+        ]
+      },
+      {
+        "no": "08",
+        "member": "Jennie",
+        "front": "P130_BLACKPINK_DEADLINE_UNKNOWN_Jennie_특전_01_1앞.jpg",
+        "back": "P130_BLACKPINK_DEADLINE_UNKNOWN_Jennie_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "blackpink-deadline-pob-dress",
+        "album": "DEADLINE 특전 (드레스)",
+        "code": "P130",
+        "stockFiles": [
+          "P130_BLACKPINK_DEADLINE_UNKNOWN_Jennie_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "09",
+        "member": "Jisoo",
+        "front": "P131_BLACKPINK_DEADLINE_WITHMUU-POB_Jisoo_특전_01_1앞.jpg",
+        "back": "P131_BLACKPINK_DEADLINE_WITHMUU-POB_Jisoo_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "blackpink-deadline-pob-selfie",
+        "album": "DEADLINE 특전 (셀카)",
+        "code": "P131",
+        "stockFiles": [
+          "P131_BLACKPINK_DEADLINE_WITHMUU-POB_Jisoo_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "10",
+        "member": "Rosé",
+        "front": "P132_BLACKPINK_DEADLINE_WITHMUU-POB_Rosé_특전_01_1앞.jpg",
+        "back": "P132_BLACKPINK_DEADLINE_WITHMUU-POB_Rosé_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "blackpink-deadline-pob-selfie",
+        "album": "DEADLINE 특전 (셀카)",
+        "code": "P132",
+        "stockFiles": [
+          "P132_BLACKPINK_DEADLINE_WITHMUU-POB_Rosé_특전_01_1앞.jpg"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bts-rare",
+    "line": "rare",
+    "artist": "BTS",
+    "artistId": "bts",
+    "album": "BTS",
+    "displayName": "BTS Rare Photocard",
+    "eventType": "pob",
+    "eventName": "특전",
+    "cover": "/assets/covers/BTS/09_BTS_ARIRANG_Rooted_in_Music_cover.jpg",
+    "price": 12000,
+    "albumIds": [
+      "bts-arirang-soundwave-pob"
+    ],
+    "cards": [
+      {
+        "no": "01",
+        "member": "Jungkook",
+        "front": "P157_BTS_ARIRANG_SOUNDWAVE-POB_Jungkook_특전_01_1앞.jpg",
+        "back": "P157_BTS_ARIRANG_SOUNDWAVE-POB_Jungkook_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "bts-arirang-soundwave-pob",
+        "album": "ARIRANG 예판 특전",
+        "code": "P157",
+        "stockFiles": [
+          "P157_BTS_ARIRANG_SOUNDWAVE-POB_Jungkook_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "02",
+        "member": "Jin",
+        "front": "P158_BTS_ARIRANG_SOUNDWAVE-POB_Jin_특전_01_1앞.jpg",
+        "back": "P158_BTS_ARIRANG_SOUNDWAVE-POB_Jin_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "bts-arirang-soundwave-pob",
+        "album": "ARIRANG 예판 특전",
+        "code": "P158",
+        "stockFiles": [
+          "P158_BTS_ARIRANG_SOUNDWAVE-POB_Jin_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "03",
+        "member": "V",
+        "front": "P159_BTS_ARIRANG_SOUNDWAVE-POB_V_특전_01_1앞.jpg",
+        "back": "P159_BTS_ARIRANG_SOUNDWAVE-POB_V_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "bts-arirang-soundwave-pob",
+        "album": "ARIRANG 예판 특전",
+        "code": "P159",
+        "stockFiles": [
+          "P159_BTS_ARIRANG_SOUNDWAVE-POB_V_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "04",
+        "member": "Suga",
+        "front": "P160_BTS_ARIRANG_SOUNDWAVE-POB_Suga_특전_01_1앞.jpg",
+        "back": "P160_BTS_ARIRANG_SOUNDWAVE-POB_Suga_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "bts-arirang-soundwave-pob",
+        "album": "ARIRANG 예판 특전",
+        "code": "P160",
+        "stockFiles": [
+          "P160_BTS_ARIRANG_SOUNDWAVE-POB_Suga_특전_01_1앞.jpg"
+        ]
+      },
+      {
+        "no": "05",
+        "member": "RM",
+        "front": "P161_BTS_ARIRANG_SOUNDWAVE-POB_RM_특전_01_1앞.jpg",
+        "back": "P161_BTS_ARIRANG_SOUNDWAVE-POB_RM_특전_01_2뒤.jpg",
+        "rarity": "RARE",
+        "stock": 1,
+        "unitId": "bts-arirang-soundwave-pob",
+        "album": "ARIRANG 예판 특전",
+        "code": "P161",
+        "stockFiles": [
+          "P161_BTS_ARIRANG_SOUNDWAVE-POB_RM_특전_01_1앞.jpg"
         ]
       }
     ]

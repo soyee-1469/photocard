@@ -12,6 +12,7 @@ let packView = "list";
 let packTab = "info";
 let statusFilter = "all";
 let kindFilter = "all";
+let lineFilter = "all"; // 상품 구분: all | random(일반 랜덤) | rare(레어·특전)
 let packSort = "recent";
 let draft = null;
 let cardKey = "";
@@ -51,7 +52,15 @@ const CARRIERS_OVERSEAS = ["DHL", "FedEx", "UPS", "EMS", "기타"];
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-    if (saved && Array.isArray(saved.packs) && saved.packs.length) return saved;
+    if (saved && Array.isArray(saved.packs) && saved.packs.length) {
+      // 레어(특전) 상품은 2026-12-01에 생겼다. 그 전에 저장한 브라우저에도 넣어 준다(한 번 지운 것은 다시 넣지 않는다).
+      if (!localStorage.getItem(RARE_SEED_FLAG)) {
+        SEED.filter((item) => RARE_SEED_IDS.includes(item.id) && !saved.packs.some((pack) => pack.id === item.id))
+          .forEach((item) => saved.packs.push(structuredClone(item)));
+        localStorage.setItem(RARE_SEED_FLAG, "1");
+      }
+      return saved;
+    }
   } catch (error) {
     console.warn(error);
   }
@@ -66,9 +75,16 @@ function load() {
   return fresh;
 }
 
+const RARE_SEED_FLAG = "photocard-register-rare-seed-2026-12-01";
+// 2026-12-01 가격표 이전 값. 저장된 일반 랜덤 가격이 이 값 그대로면 새 Normal 판매가로 바꾼다.
+const OLD_RANDOM_PRICES = { "cortis-random": 3500, "seventeen-random": 3900, "twice-random": 3300, "blackpink-random": 8900, "bts-random": 4000 };
+
 function prepare(data) {
   data.packs.forEach((item, index) => {
     if (item.sort == null) item.sort = index;
+    item.line = item.line === "rare" ? "rare" : "random";
+    const seed = SEED.find((entry) => entry.id === item.id);
+    if (seed && OLD_RANDOM_PRICES[item.id] === Number(item.price)) item.price = seed.price;
     if (item.home == null) item.home = false;
     item.eventNameKo = item.eventNameKo != null ? item.eventNameKo : "";
     item.eventNameEn = item.eventNameEn != null ? item.eventNameEn : (item.eventName || "");
@@ -79,11 +95,36 @@ function prepare(data) {
     item.sheetNotes = item.sheetNotes || ["", "", ""];
     item.displayName = item.displayName || "";
     item.summary = item.summary || "";
+    // 예전 SPECIAL(특전) 등급은 레어로 바뀌었다(2026-12-01).
+    (item.cards || []).forEach((card) => {
+      if (card.rarity === "SPECIAL") card.rarity = "RARE";
+    });
   });
   data.banners = data.banners || [];
   data.artistEmblems = data.artistEmblems || {};
   attachCategories(data);
+  resetFormerRare(data);
   return data;
+}
+
+// 11/24에 시세·팬미팅 기준으로 레어를 붙였던 일반 카드 10장을 일반으로 되돌린다(2026-12-01, 한 번만).
+// 레어는 특전 카드다. 이후에 관리자가 직접 레어로 바꾸면 그대로 둔다.
+const FORMER_RARE_CODES = ["P005", "P023", "P039", "P040", "P041", "P042", "P043", "P044", "P047", "P148"];
+const FORMER_RARE_FLAG = "photocard-register-rare-reset-2026-12-01";
+function resetFormerRare(data) {
+  if (localStorage.getItem(FORMER_RARE_FLAG)) return;
+  let changed = 0;
+  data.packs.forEach((pack) => (pack.cards || []).forEach((card) => {
+    if (card.rarity === "RARE" && FORMER_RARE_CODES.includes(cardPCode(card))) {
+      card.rarity = "NORMAL";
+      changed += 1;
+    }
+  }));
+  if (changed && localStorage.getItem(STORAGE_KEY)) {
+    const { packs: list, banners: bannerList, artistEmblems: emblems, categories: cats } = data;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ packs: list, banners: bannerList, artistEmblems: emblems, categories: cats }));
+  }
+  localStorage.setItem(FORMER_RARE_FLAG, String(changed));
 }
 
 function seedCategories(packList) {
@@ -384,6 +425,7 @@ function saleLabel(status) {
 function packMatches(item) {
   if (statusFilter !== "all" && item.status !== statusFilter) return false;
   if (kindFilter !== "all" && (item.kind || "unknown") !== kindFilter) return false;
+  if (lineFilter !== "all" && item.line !== lineFilter) return false;
   return true;
 }
 
@@ -441,6 +483,14 @@ function listedPacks() {
   return activePacks().filter(packVisible).filter(packMatches).sort(comparePacks);
 }
 
+function lineWord(item) {
+  return PRODUCT_LINES.find((entry) => entry.id === item.line)?.label || "일반 랜덤";
+}
+
+function lineBadge(item) {
+  return `<span class="line-badge ${item.line === "rare" ? "rare" : ""}">${lineWord(item)}</span>`;
+}
+
 function kindWord(kind) {
   if (kind === "solo") return "개인";
   if (kind === "group") return "그룹";
@@ -457,6 +507,7 @@ function blankPack() {
     status: "draft",
     eventType: "album",
     eventName: "",
+    line: "random",
     kind: "group",
     home: false,
     cards: [],
@@ -479,13 +530,14 @@ function faceThumb(src) {
 
 function packRows() {
   const rows = listedPacks();
-  if (!rows.length) return `<tr><td class="empty" colspan="13">찾는 상품이 없어요.</td></tr>`;
+  if (!rows.length) return `<tr><td class="empty" colspan="14">찾는 상품이 없어요.</td></tr>`;
   return rows
     .map((item) => {
       const image = item.cover ? `<img class="mini-cover" alt="" src="${item.cover}" />` : `<span class="mini-cover"></span>`;
       return `<tr data-open-pack="${item.id}">
         <td>${image}</td>
         <td>${escapeAttr(productTitle(item))}</td>
+        <td>${lineBadge(item)}</td>
         <td>${escapeAttr(artistName(item.artistId))}</td>
         <td>${kindWord(item.kind)}</td>
         <td>${escapeAttr(item.album || "—")}</td>
@@ -515,6 +567,7 @@ function renderPackList() {
     ["draft", "등록중"],
     ["stop", "판매중지"],
   ];
+  const lineFilters = [["all", "전체"], ...PRODUCT_LINES.map((entry) => [entry.id, entry.label])];
   const kindFilters = [
     ["all", "전체"],
     ["group", "그룹"],
@@ -539,6 +592,11 @@ function renderPackList() {
         .map(([id, label]) => `<button type="button" data-status-filter="${id}" class="${id === statusFilter ? "on" : ""}">${label}</button>`)
         .join("")}</div>
       </div>
+      <div class="tool">상품 구분
+        <div class="filters">${lineFilters
+        .map(([id, label]) => `<button type="button" data-line-filter="${id}" class="${id === lineFilter ? "on" : ""}">${label}</button>`)
+        .join("")}</div>
+      </div>
       <div class="tool">활동
         <div class="filters">${kindFilters
         .map(([id, label]) => `<button type="button" data-kind-filter="${id}" class="${id === kindFilter ? "on" : ""}">${label}</button>`)
@@ -556,7 +614,7 @@ function renderPackList() {
       <table class="product-table">
         <thead>
           <tr>
-            <th>이미지</th><th>상품명</th><th>가수</th><th>활동</th><th>앨범명</th><th>행사명</th><th>카드</th><th>재고</th><th>가격</th><th>상태</th><th>노출</th><th>등록일</th><th></th>
+            <th>이미지</th><th>상품명</th><th>구분</th><th>가수</th><th>활동</th><th>앨범명</th><th>행사명</th><th>카드</th><th>재고</th><th>가격</th><th>상태</th><th>노출</th><th>등록일</th><th></th>
           </tr>
         </thead>
         <tbody id="pack-rows">${packRows()}</tbody>
@@ -2070,11 +2128,18 @@ function renderCardList() {
   const eventButtons = events.map((item) => {
     const label = eventText(item) || "행사 없음";
     const on = pack && item.id === pack.id ? "on" : "";
-    return `<button type="button" class="${on}" data-pick-event="${escapeAttr(item.eventName || "")}">${escapeAttr(label)}</button>`;
+    const rare = item.line === "rare" ? ` <span class="line-badge rare">레어</span>` : "";
+    return `<button type="button" class="${on}" data-pick-event="${escapeAttr(item.eventName || "")}">${escapeAttr(label)}${rare}</button>`;
   }).join("");
   const cards = pack ? composeRows(pack) : "";
   const sale = pack ? `
     <div class="grid fields">
+      <label>상품 구분
+        <select data-field="line">
+          ${PRODUCT_LINES.map((entry) => `<option value="${entry.id}" ${entry.id === pack.line ? "selected" : ""}>${entry.label}</option>`).join("")}
+        </select>
+        <span class="field-help">레어(특전)는 일반 랜덤과 따로 파는 상품이에요.</span>
+      </label>
       <label>뽑기 가격
         <span class="app-price"><input data-field="price" type="number" min="1" value="${pack.price}" /><em>TP</em></span>
         <span class="field-help">이 행사를 한 장 뽑는 값이에요. 안의 카드는 같은 값으로 나와요.</span>
@@ -2485,6 +2550,12 @@ document.body.addEventListener("click", (event) => {
   const statusButton = event.target.closest("[data-status-filter]");
   if (statusButton) {
     statusFilter = statusButton.dataset.statusFilter;
+    render();
+    return;
+  }
+  const lineButton = event.target.closest("[data-line-filter]");
+  if (lineButton) {
+    lineFilter = lineButton.dataset.lineFilter;
     render();
     return;
   }
