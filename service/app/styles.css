@@ -4165,3 +4165,90 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .cover3d.is-cut img { background: transparent; border-radius: 0; }
 .flow-item .cover3d.is-cut img { width: 118px; height: 118px; max-width: none; max-height: none; }
 .detail-hero.flow-hero .flow-item .cover3d.is-cut img { width: 150px; height: 150px; }
+
+/* ── 홈 레어 특전 섹션(2026-12-01): 특전 뒷면 부채꼴 카드가 가로로 자동 넘어간다 ── */
+.shelf-wrap.home-two .rare-section h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.rare-badge { font-size: 10px; font-weight: 800; letter-spacing: 0.06em; padding: 2px 7px; border-radius: 999px; background: #1f3a63; color: #8fc1ff; }
+.rare-sub { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
+.rare-rail {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  margin: 0 -16px;
+  padding: 4px 16px 6px;
+  scroll-padding: 0 16px;
+  scrollbar-width: none;
+}
+.rare-rail::-webkit-scrollbar { display: none; }
+.rare-tile {
+  flex: 0 0 168px;
+  scroll-snap-align: start;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#151517, #151517) padding-box,
+    conic-gradient(from 200deg, #8fc1ff, #d2a8ff, #7ef5d6, #ffe08a, #8fc1ff) border-box;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+}
+.rare-fan { position: relative; display: block; width: 100%; height: 150px; margin: 2px 0 6px; }
+.rare-fan img {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 84px;
+  aspect-ratio: 55 / 85;
+  object-fit: cover;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+  transform-origin: 50% 120%;
+}
+.rare-fan img:nth-child(1) { transform: translateX(-50%) rotate(-14deg) translateX(-14px); }
+.rare-fan img:nth-child(2) { transform: translateX(-50%); z-index: 2; }
+.rare-fan img:nth-child(3) { transform: translateX(-50%) rotate(14deg) translateX(14px); z-index: 1; }
+.rare-shine {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.18) 45%, transparent 60%);
+  background-size: 250% 100%;
+  animation: rare-shine 3.2s linear infinite;
+}
+@keyframes rare-shine { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .rare-shine { animation: none; } }
+.rare-name { font-size: 15px; font-weight: 800; }
+.rare-chips { display: flex; flex-wrap: wrap; gap: 4px; min-height: 18px; }
+.rare-chip { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: #1d2636; color: #a9cbf5; white-space: nowrap; }
+.rare-row { display: flex; width: 100%; justify-content: space-between; align-items: baseline; margin-top: 4px; }
+.rare-row b { font-size: 15px; font-weight: 800; }
+.rare-row em { font-style: normal; font-size: 11px; font-weight: 700; color: #ffb3b3; }
+.rare-tile.sold .rare-fan { opacity: 0.45; filter: grayscale(1); }
+.rare-stamp {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%) rotate(-8deg);
+  padding: 2px 10px;
+  border: 2px solid #ff6b6b;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #ff6b6b;
+  font-size: 14px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+/* 상세 상단: 레어 상품은 앨범 커버 대신 특전 뒷면 부채꼴 */
+.detail-hero.rare-hero { display: grid; place-items: center; padding: 18px 0 8px; }
+.detail-hero.rare-hero .rare-fan { width: 260px; height: 230px; }
+.detail-hero.rare-hero .rare-fan img { width: 128px; }

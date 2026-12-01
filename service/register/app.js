@@ -76,13 +76,21 @@ function load() {
 }
 
 const RARE_SEED_FLAG = "photocard-register-rare-seed-2026-12-01";
+const RARE_LIVE_FLAG = "photocard-register-rare-live-2026-12-01";
 // 2026-12-01 가격표 이전 값. 저장된 일반 랜덤 가격이 이 값 그대로면 새 Normal 판매가로 바꾼다.
 const OLD_RANDOM_PRICES = { "cortis-random": 3500, "seventeen-random": 3900, "twice-random": 3300, "blackpink-random": 8900, "bts-random": 4000 };
 
 function prepare(data) {
+  let rareLive = 0;
   data.packs.forEach((item, index) => {
     if (item.sort == null) item.sort = index;
     item.line = item.line === "rare" ? "rare" : "random";
+    // 처음 넣은 레어 상품은 등록중·미노출이었다. 앱에 연결하면서 판매중·노출로 한 번 바꾼다(2026-12-01).
+    if (RARE_SEED_IDS.includes(item.id) && item.status === "draft" && !item.home && !localStorage.getItem(RARE_LIVE_FLAG)) {
+      item.status = "on";
+      item.home = true;
+      rareLive += 1;
+    }
     const seed = SEED.find((entry) => entry.id === item.id);
     if (seed && OLD_RANDOM_PRICES[item.id] === Number(item.price)) item.price = seed.price;
     if (item.home == null) item.home = false;
@@ -104,6 +112,10 @@ function prepare(data) {
   data.artistEmblems = data.artistEmblems || {};
   attachCategories(data);
   resetFormerRare(data);
+  if (rareLive && localStorage.getItem(STORAGE_KEY)) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ packs: data.packs, banners: data.banners, artistEmblems: data.artistEmblems, categories: data.categories }));
+  }
+  localStorage.setItem(RARE_LIVE_FLAG, "1");
   return data;
 }
 

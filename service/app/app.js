@@ -96,6 +96,8 @@ function statusGlyph(status) {
 }
 
 const PRODUCTS = typeof STOCK_PRODUCTS !== "undefined" ? STOCK_PRODUCTS : [];
+// 레어(특전) 상품: 가수별로 특전 카드만 모은 별도 상품(2026-12-01). 홈 위쪽 '레어 특전' 섹션에 나온다.
+const RARE_LIST = typeof RARE_PRODUCTS !== "undefined" ? RARE_PRODUCTS : [];
 
 let nextId = 1;
 
@@ -168,7 +170,8 @@ const state = {
   tab: "home",
   screen: "home",
   productId: "cortis-random",
-  detailHero: "", // artist | album | "" (기본 커버)
+  detailHero: "", // artist | album | rare | "" (기본 커버)
+  rareIndex: 0, // 홈 레어 특전 레일의 지금 칸
   sheet: null,
   focusStatus: null,
   albumArtist: "all",
@@ -782,8 +785,9 @@ function catalog() {
   const saved = registerStore();
   const packs = (saved?.packs || []).filter((pack) => !pack.deletedAt);
   const removed = new Set((saved?.packs || []).filter((pack) => pack.deletedAt).map((pack) => pack.id));
-  const known = new Set(PRODUCTS.map((item) => item.id));
-  const merged = PRODUCTS.map(applyPack).filter((item) => !removed.has(item.id));
+  const base = [...PRODUCTS, ...RARE_LIST];
+  const known = new Set(base.map((item) => item.id));
+  const merged = base.map(applyPack).filter((item) => !removed.has(item.id));
   packs.forEach((pack) => {
     if (known.has(pack.id) || !pack.home) return;
     merged.push(packToProduct(pack));
@@ -1226,6 +1230,112 @@ function artistRandomTile(group) {
     </button>`;
 }
 
+// ── 레어 특전 섹션(2026-12-01 시안 1) ──
+// 가수마다 실제 특전 뒷면 3장을 부채꼴로 겹친다. 앞면은 구매 전 비공개 규칙 그대로 쓰지 않는다.
+function rareUnit(id) {
+  return (typeof ALBUM_UNITS !== "undefined" ? ALBUM_UNITS : []).find((unit) => unit.id === id) || {};
+}
+
+function rareBacks(item, max = 3) {
+  const out = [];
+  const units = new Set();
+  (item.cards || []).forEach((card) => {
+    if (card.back && !units.has(card.unitId)) {
+      units.add(card.unitId);
+      out.push(card.back);
+    }
+  });
+  (item.cards || []).forEach((card) => {
+    if (card.back && out.length < max && !out.includes(card.back)) out.push(card.back);
+  });
+  return out.slice(0, max);
+}
+
+function rareBadgeLabels(item) {
+  const labels = (item.cards || []).map((card) => {
+    const unit = rareUnit(card.unitId);
+    if (!unit.badge) return "";
+    if (unit.badge === "특전") return unit.eventName && unit.eventName !== "판매처 미확인" ? `${unit.eventName} 특전` : "특전";
+    return [unit.eventName, unit.badge].filter(Boolean).join(" ");
+  });
+  return [...new Set(labels.filter(Boolean))];
+}
+
+function rareFan(item) {
+  return `<span class="rare-fan" aria-hidden="true">${rareBacks(item).map((back) => `<img src="${esc(photo(back))}" alt="" />`).join("")}<i class="rare-shine"></i></span>`;
+}
+
+function rareLeft(item) {
+  return (item.cards || []).reduce((sum, card) => sum + (Number(card.stock) > 0 ? Number(card.stock) : 0), 0);
+}
+
+function rareTile(item) {
+  const word = saleWord(item);
+  const labels = rareBadgeLabels(item);
+  const chips = labels.slice(0, 2).map((label) => `<span class="rare-chip">${esc(label)}</span>`).join("")
+    + (labels.length > 2 ? `<span class="rare-chip">+${labels.length - 2}</span>` : "");
+  return `
+    <button type="button" class="rare-tile${word ? " sold" : ""}" data-open="${esc(item.id)}" data-hero="rare">
+      ${word ? `<span class="rare-stamp">${word === "품절" ? "SOLD OUT" : esc(word)}</span>` : ""}
+      ${rareFan(item)}
+      <strong class="rare-name">${esc(item.artist)}</strong>
+      <span class="rare-chips">${chips}</span>
+      <span class="rare-row"><b>${listPrice(item.price)}</b><em>${word || `남은 ${rareLeft(item)}장`}</em></span>
+    </button>`;
+}
+
+function homeRareItems(query) {
+  return catalog()
+    .filter((item) => RARE_LIST.some((rare) => rare.id === item.id))
+    .filter((item) => saleOf(item) !== "draft")
+    .filter((item) => !query || `${item.artist} ${item.artistId} ${rareBadgeLabels(item).join(" ")}`.toLowerCase().includes(query));
+}
+
+function homeRareRail(query) {
+  const items = homeRareItems(query);
+  if (!items.length) return "";
+  return `<div class="rare-rail" data-rare-rail>${items.map(rareTile).join("")}</div>`;
+}
+
+// 레어 레일 자동 넘김: 3초마다 한 칸. 손으로 만지면 5초 쉬고, 끝에 닿으면 처음으로 돌아간다.
+// render가 DOM을 새로 그려도 state.rareIndex로 같은 칸에서 이어진다.
+let rareTimer = 0;
+let rareHoldUntil = 0;
+function rareStep(rail) {
+  const tile = rail.querySelector(".rare-tile");
+  if (!tile) return 0;
+  return tile.getBoundingClientRect().width + parseFloat(getComputedStyle(rail).columnGap || "0");
+}
+function startRareRail() {
+  clearInterval(rareTimer);
+  const rail = document.querySelector("[data-rare-rail]");
+  if (!rail) return;
+  const step = rareStep(rail);
+  if (step) rail.scrollLeft = (state.rareIndex || 0) * step;
+  const hold = () => {
+    rareHoldUntil = Date.now() + 5000;
+  };
+  rail.addEventListener("pointerdown", hold);
+  rail.addEventListener("touchstart", hold, { passive: true });
+  rail.addEventListener("wheel", hold, { passive: true });
+  rail.addEventListener("scroll", () => {
+    const size = rareStep(rail);
+    if (size) state.rareIndex = Math.round(rail.scrollLeft / size);
+  }, { passive: true });
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  rareTimer = setInterval(() => {
+    if (!rail.isConnected) {
+      clearInterval(rareTimer);
+      return;
+    }
+    if (Date.now() < rareHoldUntil || document.hidden) return;
+    const size = rareStep(rail);
+    if (!size || rail.scrollWidth <= rail.clientWidth + 4) return;
+    const atEnd = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 4;
+    rail.scrollTo({ left: atEnd ? 0 : rail.scrollLeft + size, behavior: "smooth" });
+  }, 3000);
+}
+
 function homeShelfGroups(query) {
   return SHELF_GROUPS.filter((group) => {
     if (!query) return true;
@@ -1457,20 +1567,21 @@ function home() {
   const query = state.query.trim().toLowerCase();
   // 상단 이벤트 배너는 뺐다(2026-11-24). 중간 배너(midBanner)만 남긴다.
   // 홈은 5그룹 두 섹션만. 데모 PRODUCTS는 데이터로 남기고 목록에서 뺀다.
+  // 2026-12-01: 위 섹션은 레어 특전(가로 자동 넘김), 아래 선반 캐러셀은 일반 랜덤.
   const groups = homeShelfGroups(query);
-  const artistGrid = groups.length
-    ? `<div class="artist-random-grid">${homeArtistTiles(query)}</div>`
-    : `<p class="empty">찾는 상품이 없어요.</p>`;
+  const rareRail = homeRareRail(query);
   const albumRows = groups.length
     ? `<div class="flow rows">${homeShelfFlowRows(query)}</div>`
     : "";
   const sections = state.searchOpen
-    ? `<div class="home-sections">${artistGrid}${albumRows}</div>`
+    ? `<div class="home-sections">${rareRail}${albumRows}${rareRail || albumRows ? "" : `<p class="empty">찾는 상품이 없어요.</p>`}</div>`
     : `
-      <section class="home-section artist-section">
-        <h2>아티스트별 랜덤</h2>
-        ${artistGrid}
-      </section>
+      ${rareRail ? `
+      <section class="home-section rare-section">
+        <h2>레어 특전 <span class="rare-badge">RARE</span></h2>
+        <p class="rare-sub">한 번에 한 장, 특전 카드만 나와요</p>
+        ${rareRail}
+      </section>` : ""}
       <section class="home-section album-section flow-section sflow-section">
         <h2>앨범별 랜덤</h2>
         ${groups.length ? `<div class="flow rows">${homeShelfFlowRows(query)}</div>` : `<p class="empty">찾는 상품이 없어요.</p>`}
@@ -2790,6 +2901,8 @@ function detail(item) {
       </div>`;
   } else if (state.detailHero === "sflow" && group) {
     hero = `<div class="detail-hero flow-hero sflow-hero">${flowStage(group)}</div>`;
+  } else if (RARE_LIST.some((rare) => rare.id === item.id)) {
+    hero = `<div class="detail-hero rare-hero">${rareFan(item)}</div>`;
   }
   return `
     <header class="bar">
@@ -5919,6 +6032,7 @@ function render() {
   protectFronts();
   startBanner();
   startMidBanner();
+  startRareRail();
   armCoverflows();
   mountPostcode();
   armDeck();
@@ -6310,7 +6424,7 @@ app.addEventListener("click", (event) => {
     }
     state.productId = open.dataset.open;
     state.productFrom = state.screen;
-    state.detailHero = ["artist", "sflow"].includes(open.dataset.hero) ? open.dataset.hero : "";
+    state.detailHero = ["artist", "sflow", "rare"].includes(open.dataset.hero) ? open.dataset.hero : "";
     state.screen = "detail";
     state.tab = "home";
     state.sheet = null;

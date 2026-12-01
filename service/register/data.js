@@ -56,7 +56,7 @@ const PRODUCT_LINES = [
 ];
 
 // 스캔 재고 카탈로그를 관리자 시드로 쓴다. 일반 랜덤은 STOCK_PRODUCTS, 레어(특전)는 RARE_PRODUCTS.
-// 레어 상품은 손님 앱에 아직 연결하지 않아 등록중·미노출로 시작한다.
+// 레어 상품도 판매중·노출로 시작한다. 손님 앱 홈 위쪽 '레어 특전' 섹션에 나온다(2026-12-01).
 const RARE_SEED_IDS = (typeof RARE_PRODUCTS !== "undefined" ? RARE_PRODUCTS : []).map((item) => item.id);
 const SEED = [
   ...(typeof STOCK_PRODUCTS !== "undefined" ? STOCK_PRODUCTS : []),
@@ -70,8 +70,8 @@ const SEED = [
     cover: item.cover || "",
     eventType: item.eventType || "album",
     eventName: item.eventName || "",
-    home: item.line !== "rare",
-    status: item.line === "rare" ? "draft" : "on",
+    home: true,
+    status: "on",
     price: item.price,
     cards: (item.cards || []).map((entry) => ({
       no: entry.no,

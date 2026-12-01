@@ -348,7 +348,7 @@ def build_catalog() -> None:
         "const SHELF_PRODUCT_IDS = new Set(SHELF_GROUPS.map((group) => group.id));\n"
         f"const ALBUM_UNITS = {dumps(album_units)};\n"
         f"const STOCK_PRODUCTS = {dumps(stock_products)};\n"
-        "// 레어(특전) 상품. 관리자에서 랜덤 상품과 따로 관리한다. 손님 앱에는 아직 연결하지 않았다.\n"
+        "// 레어(특전) 상품. 일반 랜덤과 따로 판다. 손님 앱 홈 위쪽 레어 특전 섹션에 나온다.\n"
         f"const RARE_PRODUCTS = {dumps(rare_products)};\n",
         encoding="utf-8",
     )
