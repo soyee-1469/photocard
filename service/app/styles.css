@@ -4258,7 +4258,8 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .rare-chip.more { flex: 0 0 auto; }
 .rare-row { display: flex; width: 100%; justify-content: space-between; align-items: baseline; }
 .rare-row b { font-size: 15px; font-weight: 800; }
-.rare-row em { font-style: normal; font-size: 11px; font-weight: 700; color: #ffb3b3; }
+/* 마감 임박: 앱 주 색(뽑기 버튼 빨강)으로 또렷하게. 연분홍은 흐려 보여서 바꿨다(2026-12-01). */
+.rare-row em { font-style: normal; font-size: 11px; font-weight: 800; color: #ff4d4d; }
 .rare-tile.sold .rare-fan { opacity: 0.45; filter: grayscale(1); }
 .rare-stamp {
   position: absolute;
