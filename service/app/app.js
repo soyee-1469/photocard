@@ -813,6 +813,9 @@ function lineup(count, drawable, minKinds = MIN_DRAWABLE_KINDS) {
   const base = `${count}종 중 랜덤 1장`;
   if (drawable == null || drawable >= count) return base;
   if (drawable === 0) return `${base} · 모두 나갔어요`;
+  // 남은 종류 기준으로 보여 준다: 4종 남으면 "4종 중 랜덤 1장", 1종이면 "남은 1종".
+  if (drawable === 1) return `남은 1종 · 구성 ${count}종`;
+  if (drawable >= minKinds) return `${drawable}종 중 랜덤 1장 · 구성 ${count}종`;
   if (drawable < minKinds) return `${base} · 뽑을 수 있는 종류가 ${drawable}종뿐이라 판매를 멈췄어요`;
   return `${base} · 지금 ${drawable}종 뽑기 가능`;
 }
@@ -988,11 +991,18 @@ function consumeCardStock(card) {
 }
 
 // 재고를 하나도 정하지 않은 상품은 재고 제한 없이 연속 뽑기가 가능하다.
-function canDrawFive(item) {
-  if (!item) return false;
+// 연속 뽑기 장수: 최대 5장, 남은 재고가 적으면 그 장수까지만(2026-12-01). 2장 미만이면 연속 뽑기 없음.
+const MULTI_MAX = 5;
+function multiCount(item) {
+  if (!item) return 0;
   const cards = packCards(item);
-  const tracked = cards.some(stockTracked);
-  return !tracked || packStock(item) >= 5;
+  if (!cards.some(stockTracked)) return MULTI_MAX;
+  return Math.min(MULTI_MAX, packStock(item));
+}
+
+function canDrawCount(item, count) {
+  if (count <= 1) return drawableCards(item).length > 0;
+  return count <= multiCount(item);
 }
 
 function saleWord(item) {
@@ -2932,18 +2942,15 @@ function detail(item) {
   // TP가 모자라도 버튼은 열어 둔다. 결제 시트가 부족분과 [TP 교환하기]를 보여 준다.
   // 품절만 남은 상품은 뽑기 버튼을 막는다(행 전체 품절 표시는 하지 않음).
   const canOne = drawableCards(item).length > 0;
-  const stockForFive = canDrawFive(item);
-  const canFive = stockForFive;
+  const multi = multiCount(item);
   const word = saleWord(item);
-  const fiveNote = !word && !stockForFive ? `<p class="five-note">현재 연속 뽑기 불가</p>` : "";
   const buy = word
     ? `<button class="primary" type="button" disabled>${word}</button>`
     : `
       <div class="actions">
         <button class="primary" data-buy="1" ${canOne ? "" : "disabled"}>1장 뽑기</button>
-        <button class="ghost" data-buy="5" ${canFive ? "" : "disabled"}>5장 연속 뽑기</button>
-      </div>
-      ${fiveNote}`;
+        ${multi >= 2 ? `<button class="ghost" data-buy="${multi}">${multi}장 연속 뽑기</button>` : ""}
+      </div>`;
   const group = shelfGroupOf(item.id);
   let hero = `<img class="cover" src="${item.cover}" alt="" />`;
   if (state.detailHero === "artist" && group?.groupPhoto) {
@@ -3043,6 +3050,16 @@ const SPREAD_GRID = [
   { x: -82, y: 158 },
   { x: 82, y: 158 },
 ];
+// 재고가 적어 2~4장만 뽑을 때의 펼침 자리. 5장은 2-1-2 그대로.
+const SPREAD_SMALL = {
+  1: [{ x: 0, y: 0 }],
+  2: [{ x: -82, y: 0 }, { x: 82, y: 0 }],
+  3: [{ x: -82, y: -92 }, { x: 82, y: -92 }, { x: 0, y: 92 }],
+  4: [{ x: -82, y: -92 }, { x: 82, y: -92 }, { x: -82, y: 92 }, { x: 82, y: 92 }],
+};
+function spreadSpots(count) {
+  return SPREAD_SMALL[count] || SPREAD_GRID;
+}
 const OPEN_BASE = "tears/base.jpg?v=4";
 const DECK_PACK = "tears/base.png?v=1";
 const DECK_BACK = "tears/back.png?v=1";
@@ -3358,8 +3375,11 @@ function result() {
   const dots = many
     ? `<div class="result-dots" data-result-dots>${state.reveal.map((_, i) => `<i class="${i === index ? "on" : ""}"></i>`).join("")}</div>`
     : "";
-  const otherLabel = many ? "1장 뽑기 구매" : "5장 연속 뽑기 구매";
-  const otherCount = many ? 1 : 5;
+  // 남은 재고에 맞춘 장수로 다시 뽑게 한다(연속 뽑기는 최대 5장, 재고가 적으면 그만큼).
+  const left = multiCount(item);
+  const againCount = many ? Math.min(count, left) : 1;
+  const otherCount = many ? 1 : left;
+  const otherLabel = many ? "1장 뽑기 구매" : `${otherCount}장 연속 뽑기 구매`;
   return `
     <header class="bar open-bar">
       <button type="button" data-result-close aria-label="닫기">←</button>
@@ -3378,9 +3398,9 @@ function result() {
         <p class="result-grade" data-result-grade>${cardWhoHtml(card)}</p>
         <p class="result-status">보유 카드에서 확인 가능해요</p>
         <div class="result-actions">
-          <button class="primary" data-again="${count}">${many ? `${count}장 한 번 더 뽑기` : "한 번 더 뽑기"}</button>
+          <button class="primary" data-again="${againCount >= 2 ? againCount : 1}" ${left > 0 ? "" : "disabled"}>${againCount >= 2 ? `${againCount}장 한 번 더 뽑기` : "한 번 더 뽑기"}</button>
           <div class="result-split">
-            <button class="ghost" data-again="${otherCount}">${otherLabel}</button>
+            ${many || otherCount >= 2 ? `<button class="ghost" data-again="${otherCount}" ${left > 0 ? "" : "disabled"}>${otherLabel}</button>` : ""}
             <button class="ghost" type="button" data-nav="home">다른 상품 보기</button>
           </div>
           <button class="result-close" type="button" data-result-close>닫기</button>
@@ -3445,7 +3465,7 @@ function sheet() {
         short ? ["부족한 TP", `<span class="price short"><span class="price-main">${tott(cost - state.tp)}</span><small class="price-sub" data-price-sub="${cost - state.tp}">${priceSub(cost - state.tp)}</small></span>`] : ["차감 후 남은 잔액", priceBlock(state.tp - cost)],
       ]
     : [
-        ["5장 뽑기", priceBlock(cost)],
+        [`${count}장 뽑기`, priceBlock(cost)],
         ["보유", priceBlock(state.tp)],
         short ? ["부족한 TP", `<span class="price short"><span class="price-main">${tott(cost - state.tp)}</span><small class="price-sub" data-price-sub="${cost - state.tp}">${priceSub(cost - state.tp)}</small></span>`] : ["결제 후", priceBlock(state.tp - cost)],
       ];
@@ -3515,10 +3535,26 @@ function moveStored(ids) {
   return true;
 }
 
+// 관리자 저장본(registerStore)에 있는 상품은 뽑을 때마다 그 재고를 줄여 다시 저장한다.
+// 예전에는 매번 새로 읽은 사본만 줄여서 재고가 안 줄고 같은 카드가 연속으로 나올 수 있었다.
+function saveRegisterStock(item, cards) {
+  const store = registerStore();
+  const pack = (store?.packs || []).find((entry) => entry.id === item.id);
+  if (!pack) return;
+  pack.cards = cards;
+  try {
+    localStorage.setItem(REGISTER_KEY, JSON.stringify(store));
+  } catch (error) {
+    console.warn(error);
+  }
+}
+
 function draw(item, count) {
   const picked = [];
+  const stockCards = packCards(item); // 한 번 읽어 같은 배열에서 줄인다
+  const tracked = stockCards.some(stockTracked);
   for (let i = 0; i < count; i += 1) {
-    const pool = drawableCards(item);
+    const pool = tracked ? stockCards.filter((entry) => cardStock(entry) > 0) : stockCards;
     if (!pool.length) break;
     const card = pool[Math.floor(Math.random() * pool.length)];
     consumeCardStock(card);
@@ -3536,6 +3572,7 @@ function draw(item, count) {
     state.owned.push(owned);
   }
   if (!picked.length) return;
+  if (tracked) saveRegisterStock(item, stockCards);
   persistPurchase({
     id: `PU_${Date.now()}`,
     kind: "purchase",
@@ -3645,7 +3682,7 @@ function cardDeck() {
       <span class="deck-flash" aria-hidden="true"></span>
       <div class="deck-actions">
         <button class="ghost deck-again" type="button" data-deck-again aria-label="한 번 더 섞기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>섞기</button>
-        <button class="primary deck-direct" type="button" data-deck-direct>${count > 1 ? (done > 0 ? `남은 ${count - done}장 바로 오픈하기` : "5장 바로 오픈하기") : "바로 오픈하기"}</button>
+        <button class="primary deck-direct" type="button" data-deck-direct>${count > 1 ? (done > 0 ? `남은 ${count - done}장 바로 오픈하기` : `${count}장 바로 오픈하기`) : "바로 오픈하기"}</button>
       </div>
       <img class="deck-cover" src="${DECK_PACK}" alt="" draggable="false" />
     </div>
@@ -3808,12 +3845,13 @@ function armDeck() {
     // 이미 연 카드는 2-1-2의 앞자리로, 남은 장수만큼의 포장은 그 뒤 자리로 간다.
     // 10개 원형 배치면 필요한 수만 무작위로 고르고 나머지 포장은 사라진다. 찢기 연출은 거치지 않는다.
     const done = Math.min(state.revealIndex, count);
+    const grid = spreadSpots(count);
     takenCards.forEach((card, index) => {
-      const spot = SPREAD_GRID[Math.min(index, done - 1)] || SPREAD_GRID[0];
+      const spot = grid[Math.min(index, done - 1)] || grid[0];
       card.style.setProperty("--sx", `${spot.x}px`);
       card.style.setProperty("--sy", `${spot.y}px`);
     });
-    const need = Math.max(0, Math.min(count - done, SPREAD_GRID.length - done));
+    const need = Math.max(0, Math.min(count - done, grid.length - done));
     const picked = cards.slice().sort(() => Math.random() - 0.5).slice(0, need);
     cards.forEach((card) => {
       const order = picked.indexOf(card);
@@ -3821,7 +3859,7 @@ function armDeck() {
         card.classList.add("is-gone");
         return;
       }
-      const spot = SPREAD_GRID[done + order];
+      const spot = grid[done + order];
       card.style.setProperty("--sx", `${spot.x}px`);
       card.style.setProperty("--sy", `${spot.y}px`);
     });
@@ -3879,8 +3917,9 @@ function showSpread() {
 function cardSpread() {
   const count = state.reveal.length;
   const done = state.spreadDone || 0;
-  const cards = state.reveal.slice(0, SPREAD_GRID.length).map((card, index) => {
-    const spot = SPREAD_GRID[index];
+  const grid = spreadSpots(count);
+  const cards = state.reveal.slice(0, grid.length).map((card, index) => {
+    const spot = grid[index];
     const back = revealBackSrc(card);
     const opened = index < done;
     const backFace = back
@@ -6562,7 +6601,7 @@ app.addEventListener("click", (event) => {
     const count = Number(buy.dataset.buy);
     if (saleWord(buying)) return;
     if (!drawableCards(buying).length) return;
-    if (count === 5 && !canDrawFive(buying)) return;
+    if (!canDrawCount(buying, count)) return;
     state.sheet = count;
     state.walletPick = false;
   } else if (pay) {
@@ -6570,7 +6609,7 @@ app.addEventListener("click", (event) => {
     const count = Number(pay.dataset.pay);
     if (saleWord(buying)) return;
     if (!drawableCards(buying).length) return;
-    if (count === 5 && !canDrawFive(buying)) return;
+    if (!canDrawCount(buying, count)) return;
     if (!state.walletConnected) return;
     if (state.tp < buying.price * count) {
       toast("TP가 부족해요. TOTT를 TP로 교환해 주세요.");
