@@ -4347,3 +4347,7 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .detail-hero.rare-hero.sold .rare-card { opacity: 0.45; filter: grayscale(1); }
 .detail-hero.rare-hero .rare-stamp { top: 96px; }
 .shelf-meta:empty { display: none; }
+
+/* 상세 구성 안내(카드별 품절 표시를 하지 않는 대신) */
+.compose-note { display: flex; align-items: flex-start; gap: 6px; margin: -4px 0 14px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.compose-note svg { flex: 0 0 auto; width: 14px; height: 14px; margin-top: 1px; }
