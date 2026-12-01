@@ -2937,8 +2937,11 @@ function cardGroups(cards) {
   return groups;
 }
 
+// 상세 구성에서는 카드별 품절 표시를 하지 않는다(2026-12-01). 마지막 한 장까지 팔리면 상품 전체가 품절로 보인다.
+// 다시 켜려면 SHOW_CARD_SOLDOUT만 true로.
+const SHOW_CARD_SOLDOUT = false;
 function cardSlot(card, hideNo = false) {
-  const sold = isCardSoldOut(card);
+  const sold = SHOW_CARD_SOLDOUT && isCardSoldOut(card);
   const imgs = [
     card.front ? `<span class="face front"><img src="${photo(card.front)}" alt="" /></span>` : "",
     card.back ? `<span class="face"><img src="${photo(card.back)}" alt="" /></span>` : "",
