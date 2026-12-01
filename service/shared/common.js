@@ -54,6 +54,7 @@ const NOTICE_RESET_FLAG = "photocard-notices-reset-2026-12-01";
 const DEFAULT_NOTICES = [
   {
     id: "notice-open-2026-12-01",
+    rev: 2, // 2: 일반/레어 한글 이름, '앨범' 표현 뺌
     scope: "포토카드",
     category: "포토카드",
     title: "토마톡 포토카드 오픈 안내",
@@ -68,8 +69,8 @@ const DEFAULT_NOTICES = [
       "실물 아이돌 포토카드를 랜덤으로 뽑고, 모으고, 집으로 받아 볼 수 있는 토마톡 포토카드가 문을 열었어요.",
       "",
       "■ 지금 만날 수 있는 랜덤",
-      "· Normal 랜덤 : CORTIS, SEVENTEEN, TWICE, BLACKPINK, BTS의 앨범 포토카드를 아티스트별로 모았어요.",
-      "· Rare 랜덤 : 럭키드로우, 예판 특전, 콘서트 MD 특전처럼 구하기 어려운 특전 카드만 모은 한정 수량 랜덤이에요.",
+      "· 일반 랜덤 : CORTIS, SEVENTEEN, TWICE, BLACKPINK, BTS의 포토카드를 아티스트별로 모았어요.",
+      "· 레어 랜덤 : 럭키드로우, 예판 특전, 콘서트 MD 특전처럼 구하기 어려운 특전 카드만 모은 한정 수량 랜덤이에요.",
       "",
       "■ 이용 방법",
       "1. 원하는 랜덤을 고르고 1장 뽑기 또는 연속 뽑기(최대 5장)를 눌러요.",
@@ -101,7 +102,19 @@ function readNoticeStore() {
       localStorage.setItem(NOTICE_RESET_FLAG, "1");
     }
     const saved = JSON.parse(localStorage.getItem(NOTICE_STORE_KEY) || "null");
-    if (Array.isArray(saved)) return saved;
+    if (Array.isArray(saved)) {
+      // 기본 공지가 고쳐졌으면(rev) 저장된 옛 기본 공지만 새 내용으로 바꾼다. 관리자가 쓴 다른 공지는 그대로.
+      let changed = false;
+      DEFAULT_NOTICES.forEach((notice) => {
+        const at = saved.findIndex((entry) => entry.id === notice.id);
+        if (at >= 0 && (saved[at].rev || 1) < (notice.rev || 1)) {
+          saved[at] = structuredClone(notice);
+          changed = true;
+        }
+      });
+      if (changed) localStorage.setItem(NOTICE_STORE_KEY, JSON.stringify(saved));
+      return saved;
+    }
   } catch (error) {
     console.warn(error);
   }

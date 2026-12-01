@@ -1408,7 +1408,7 @@ function rareListPage() {
   return `
     ${topBar("레어 랜덤")}
     <div class="scroll">
-      <p class="rare-sub rare-list-sub">한 번에 한 장, 특전 카드만 나와요 · ${items.length}개 상품</p>
+      <p class="rare-sub rare-list-sub">특전 카드만 나와요 · ${items.length}개 상품</p>
       ${items.length ? `<div class="rare-grid">${items.map(rareTile).join("")}</div>` : `<p class="empty">판매 중인 레어 특전이 없어요.</p>`}
     </div>`;
 }
@@ -1456,6 +1456,7 @@ function shelfFlowRow(group) {
         <strong class="shelf-artist">${esc(group.artist)}</strong>
         <span class="shelf-meta">${shelfMeta(group)}</span>
         <span class="shelf-price">${listPrice(group.price)}</span>
+        <span class="shelf-kinds">포토카드 ${(product(group.id)?.cards || []).length || group.kinds}종</span>
       </button>
       ${flowStage(group)}
     </div>`;
@@ -1615,9 +1616,10 @@ function artistProductCard(kind, item, group) {
   const stage = rare
     ? `<span class="artist-badges">${gradeBand(true)}${!word && rareLeft(item) <= lowStockOf(item) ? `<span class="rare-hot">소량 재고</span>` : ""}</span>${rareFan(item, word ? `<span class="rare-stamp">${esc(word)}</span>` : "")}`
     : `${gradeBand(false)}<span class="artist-shelf">${displayCovers(group, 3).map((src, index) => `<img class="artist-cover c${index}" src="${esc(src)}" alt="" />`).join("")}<i class="artist-ledge" aria-hidden="true"></i></span>`;
-  const info = rare
-    ? `특전 ${new Set((item.cards || []).map((card) => card.unitId || card.code)).size || 1}종 · 한 번에 한 장`
-    : `${albumNames(group).length || 1}개 앨범 · 한 번에 한 장`;
+  // 가수 페이지에서는 카드 종류 수를 보여 준다(2026-12-01). 레어는 특전 묶음 수도 같이.
+  const kinds = (item.cards || []).length;
+  // '앨범 N개'는 앨범을 주는 것처럼 읽혀서 뺐다. 무엇이 나오는지(포토카드)와 종류 수만.
+  const info = rare ? `특전 포토카드 ${kinds}종` : `포토카드 ${kinds}종`; // 일반에는 투어·팬미팅·콜라보 카드도 있어 '앨범'을 쓰지 않는다
   return `
       <article class="artist-card ${rare ? "is-rare" : "is-normal"}${word ? " sold" : ""}">
         <button type="button" class="artist-card-stage" data-open="${esc(item.id)}" data-hero="${rare ? "rare" : "sflow"}">${stage}</button>
@@ -1677,12 +1679,12 @@ function home() {
           <h2>레어 랜덤</h2>
           <button type="button" class="rare-all" data-nav="rare-list">전체보기 <span aria-hidden="true">›</span></button>
         </div>
-        <p class="rare-sub">한 번에 한 장, 특전 카드만 나와요</p>
+        <p class="rare-sub">특전 카드만 나와요</p>
         ${rareRail}
       </section>` : ""}
       <section class="home-section album-section flow-section sflow-section">
         <h2>일반 랜덤</h2>
-        <p class="rare-sub normal-sub">아티스트별 앨범 포토카드 중 랜덤으로 한 장씩 나와요</p>
+        <p class="rare-sub normal-sub">아티스트별 포토카드 중 랜덤으로 한 장씩 나와요</p>
         ${groups.length ? `<div class="flow rows">${homeShelfFlowRows(query)}</div>` : `<p class="empty">찾는 상품이 없어요.</p>`}
       </section>`;
   const header = state.searchOpen
@@ -2646,7 +2648,7 @@ const TERMS_SECTIONS = [
   { title: "제1조 (목적)", body: ["이 약관은 토마톡(이하 \"회사\")이 제공하는 포토카드 서비스(이하 \"서비스\")의 이용과 관련하여 회사와 이용자의 권리, 의무 및 책임 사항을 정하는 것을 목적으로 합니다."] },
   { title: "제2조 (용어의 정의)", list: ["\"서비스\"란 회사가 운영하는 랜덤 포토카드 뽑기, 보유 카드 보관, 실물 배송 등 포토카드와 관련된 일체의 서비스를 말합니다.", "\"이용자\"란 이 약관에 따라 회사가 제공하는 서비스를 이용하는 회원을 말합니다.", "\"TP\"란 서비스 안에서 포토카드 결제에 쓰는 포인트로, 1 TP는 1원을 기준으로 합니다.", "\"TOTT\"란 토마톡 지갑에 보유한 토큰으로, 이용자는 이를 TP로 교환할 수 있습니다.", "\"보유 카드\"란 이용자가 뽑기를 통해 확보한 포토카드와 그 디지털 이미지를 말합니다."] },
   { title: "제3조 (약관의 효력과 변경)", list: ["이 약관은 서비스 화면에 게시하거나 그 밖의 방법으로 이용자에게 공지함으로써 효력이 생깁니다.", "회사는 관련 법령을 위배하지 않는 범위에서 이 약관을 변경할 수 있으며, 변경 시 적용일자와 변경 사유를 명시하여 적용일 7일 전부터 공지합니다. 이용자에게 불리한 변경은 30일 전부터 공지합니다.", "이용자가 변경된 약관의 적용일 이후에도 서비스를 계속 이용하면 변경된 약관에 동의한 것으로 봅니다."] },
-  { title: "제4조 (서비스의 내용)", list: ["회사는 아티스트별로 구성된 포토카드 묶음에서 무작위로 카드를 뽑는 랜덤 뽑기 서비스를 제공합니다. 상품은 앨범 포토카드로 구성된 \"일반 랜덤\"과 럭키드로우·예판 특전 등 특전 카드로 구성된 \"레어 랜덤\"으로 나뉩니다.", "뽑기 결과는 판매 시점에 남아 있는 카드 중에서 무작위로 정해지며, 같은 카드가 중복으로 나올 수 있습니다. 각 상품에 들어 있는 카드의 구성은 상품 상세에 표시합니다.", "각 카드는 수량이 한정되어 있어 판매 상황에 따라 상품 상세에 표시된 카드 중 일부가 이미 소진되었을 수 있으며, 소진된 카드는 뽑기 결과로 나오지 않습니다. 상품의 모든 카드가 소진되면 해당 상품은 품절로 표시되고 판매가 종료됩니다.", "연속 뽑기는 한 번에 최대 5장까지 할 수 있으며, 남은 카드가 5장보다 적으면 남은 장수까지만 할 수 있습니다.", "회사는 운영상·기술상 필요에 따라 서비스의 전부 또는 일부를 변경하거나 중단할 수 있으며, 이 경우 사전에 공지합니다."] },
+  { title: "제4조 (서비스의 내용)", list: ["회사는 아티스트별로 구성된 포토카드 묶음에서 무작위로 카드를 뽑는 랜덤 뽑기 서비스를 제공합니다. 상품은 앨범·투어·팬미팅 등의 포토카드로 구성된 \"일반 랜덤\"과 럭키드로우·예판 특전 등 특전 카드로 구성된 \"레어 랜덤\"으로 나뉩니다.", "뽑기 결과는 판매 시점에 남아 있는 카드 중에서 무작위로 정해지며, 같은 카드가 중복으로 나올 수 있습니다. 각 상품에 들어 있는 카드의 구성은 상품 상세에 표시합니다.", "각 카드는 수량이 한정되어 있어 판매 상황에 따라 상품 상세에 표시된 카드 중 일부가 이미 소진되었을 수 있으며, 소진된 카드는 뽑기 결과로 나오지 않습니다. 상품의 모든 카드가 소진되면 해당 상품은 품절로 표시되고 판매가 종료됩니다.", "연속 뽑기는 한 번에 최대 5장까지 할 수 있으며, 남은 카드가 5장보다 적으면 남은 장수까지만 할 수 있습니다.", "회사는 운영상·기술상 필요에 따라 서비스의 전부 또는 일부를 변경하거나 중단할 수 있으며, 이 경우 사전에 공지합니다."] },
   { title: "제5조 (결제와 TP)", list: ["포토카드 결제는 TP로만 할 수 있습니다. TP는 토마톡 지갑에 연결된 TOTT를 교환하여 충전합니다.", "TOTT와 TP의 교환 비율은 교환 시점의 환율을 따르며, 교환 화면에 표시된 비율이 적용됩니다. 실시간 가격 변동으로 실제 지급되는 TP가 예상과 다를 수 있습니다.", "한번 교환된 TP는 다시 TOTT로 바꿀 수 없으며, 지갑에 보유한 TP는 다른 지갑이나 계정으로 옮길 수 없습니다.", "회사는 최소 교환 수량을 정할 수 있으며, 이에 미달하는 교환 요청은 처리되지 않습니다."] },
   { title: "제6조 (청약 철회와 환불)", list: ["랜덤 뽑기 상품은 결제와 동시에 카드가 확정되어 제공되는 디지털 콘텐츠로, 「전자상거래 등에서의 소비자보호에 관한 법률」 제17조 제2항에 따라 결제 완료 후에는 청약 철회가 제한됩니다.", "이용자는 결제 전 결제 시트에서 상품명, 장수, 가격, 보유 TP, 차감 후 잔액을 확인해야 하며, 회사는 결제 전 이를 명확히 표시합니다.", "회사의 귀책으로 결제가 중복되거나 카드가 제공되지 않은 경우에는 해당 TP를 복구하거나 카드를 다시 제공합니다."] },
   { title: "제7조 (보유 카드와 실물 배송)", list: ["뽑은 카드는 보유 카드에 보관되며, 이용자는 보유 카드에서 언제든 카드 이미지를 확인할 수 있습니다.", "보유 카드 이미지에는 워터마크와 보유 카드 ID가 표시되며, 원본 이미지 파일은 제공하지 않습니다.", "실물 카드 배송은 회사가 정한 절차와 기간에 따르며, 국내·해외 배송 조건과 비용은 배송 신청 화면에 표시합니다.", "공식 상품의 제작·포장 과정에서 생길 수 있는 미세한 스크래치, 인쇄점, 재단 차이는 불량으로 보지 않습니다."] },

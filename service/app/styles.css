@@ -4188,8 +4188,9 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 
 /* 투명 정사각 커버: 같은 캔버스·같은 축척·바닥 맞춤(2026-11-30). 바탕·모서리·옆면 없이 앨범 모양 그대로 그림자만. */
 .cover3d.is-cut img { background: transparent; border-radius: 0; }
-.flow-item .cover3d.is-cut img { width: 118px; height: 118px; max-width: none; max-height: none; }
-.detail-hero.flow-hero .flow-item .cover3d.is-cut img { width: 150px; height: 150px; }
+/* 투명 커버도 원래 비율 그대로, 같은 높이에 맞춘다(잘림 없음). 실측 크기를 받기 전까지 크기 차이는 두지 않는다(2026-12-01). */
+.flow-item .cover3d.is-cut img { width: auto; height: auto; max-width: 160px; max-height: 118px; }
+.detail-hero.flow-hero .flow-item .cover3d.is-cut img { max-width: 200px; max-height: 150px; }
 
 /* ── 홈 레어 특전 섹션(2026-12-01): 특전 뒷면 부채꼴 카드가 가로로 자동 넘어간다 ── */
 .shelf-wrap.home-two .rare-section h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
@@ -4385,3 +4386,7 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .artist-card-title em { font-style: normal; font-size: 11px; color: #8a8a8f; }
 .artist-card-price { font-size: 14px; font-weight: 700; color: #e6e6ea; }
 .artist-card-info small { color: #8f9bb0; font-size: 11px; }
+
+/* 일반 선반: 가격 아래 종류 수(레어 '특전 N종'과 같은 모양) */
+.shelf-kinds { display: block; margin-top: 4px; color: #8f9bb0; font-size: 12px; font-weight: 600; }
+
