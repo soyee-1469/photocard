@@ -46,3 +46,64 @@ const PROFILE_PHOTOS = {
   seventeen: "/assets/covers/SEVENTEEN/02_SEVENTEEN_HAPPY_BURSTDAY_cover.jpg",
   twice: "/assets/covers/TWICE/05_TWICE_THIS_IS_FOR_cover.jpg",
 };
+
+// ── 공지 기본값(2026-12-01) ──
+// 손님 앱과 관리자가 같은 공지 저장소(photocard-notices-v1)를 쓴다. 예전 공지는 한 번 지우고 이 공지로 바꾼다.
+const NOTICE_STORE_KEY = "photocard-notices-v1";
+const NOTICE_RESET_FLAG = "photocard-notices-reset-2026-12-01";
+const DEFAULT_NOTICES = [
+  {
+    id: "notice-open-2026-12-01",
+    scope: "포토카드",
+    category: "포토카드",
+    title: "토마톡 포토카드 오픈 안내",
+    start: "2026-12-01",
+    end: "",
+    pin: true,
+    popup: false,
+    packId: "",
+    en: "",
+    body: [
+      "안녕하세요, 토마톡 포토카드입니다.",
+      "실물 아이돌 포토카드를 랜덤으로 뽑고, 모으고, 집으로 받아 볼 수 있는 토마톡 포토카드가 문을 열었어요.",
+      "",
+      "■ 지금 만날 수 있는 랜덤",
+      "· Normal 랜덤 : CORTIS, SEVENTEEN, TWICE, BLACKPINK, BTS의 앨범 포토카드를 아티스트별로 모았어요.",
+      "· Rare 랜덤 : 럭키드로우, 예판 특전, 콘서트 MD 특전처럼 구하기 어려운 특전 카드만 모은 한정 수량 랜덤이에요.",
+      "",
+      "■ 이용 방법",
+      "1. 원하는 랜덤을 고르고 1장 뽑기 또는 연속 뽑기(최대 5장)를 눌러요.",
+      "2. TP로 결제해요. TOTT는 토마톡 지갑에서 TP로 바꿀 수 있어요.",
+      "3. 포장을 열면 카드가 나와요. 뽑은 카드는 보유 카드에 보관돼요.",
+      "4. 모은 카드는 배송 신청을 하면 실물로 받아 볼 수 있어요.",
+      "",
+      "■ 알아 두세요",
+      "· 모든 카드는 실물 포토카드이며, 재고가 모두 나가면 품절돼요.",
+      "· Rare 랜덤은 수량이 적어 빨리 마감될 수 있어요.",
+      "· 상품마다 들어 있는 카드는 상세 화면의 '포토카드 구성'에서 확인할 수 있어요.",
+      "",
+      "■ 앞으로 추가될 내용",
+      "· 새 아티스트와 앨범",
+      "· 새로 입고되는 특전 카드(Rare 랜덤)",
+      "· 이벤트와 혜택 소식",
+      "새 소식은 이 공지에 계속 덧붙여 안내할게요.",
+      "",
+      "감사합니다.",
+    ].join("\n"),
+  },
+];
+
+// 저장된 공지를 읽는다. 2026-12-01 이전 공지는 한 번 지우고 기본 공지로 바꾼다.
+function readNoticeStore() {
+  try {
+    if (!localStorage.getItem(NOTICE_RESET_FLAG)) {
+      localStorage.setItem(NOTICE_STORE_KEY, JSON.stringify(DEFAULT_NOTICES));
+      localStorage.setItem(NOTICE_RESET_FLAG, "1");
+    }
+    const saved = JSON.parse(localStorage.getItem(NOTICE_STORE_KEY) || "null");
+    if (Array.isArray(saved)) return saved;
+  } catch (error) {
+    console.warn(error);
+  }
+  return structuredClone(DEFAULT_NOTICES);
+}

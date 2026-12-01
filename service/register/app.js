@@ -1846,13 +1846,7 @@ function loadPolicy() {
 }
 
 function loadNotices() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(NOTICE_KEY) || "null");
-    if (Array.isArray(saved)) return saved;
-  } catch (error) {
-    console.warn(error);
-  }
-  return [];
+  return readNoticeStore(); // shared/common.js: 예전 공지는 한 번 지우고 오픈 안내 공지로 바꾼다
 }
 
 function savePolicy() {

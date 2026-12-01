@@ -2499,17 +2499,7 @@ function drawer() {
 }
 
 function noticeItems() {
-  try {
-    const saved = JSON.parse(localStorage.getItem("photocard-notices-v1") || "null");
-    if (Array.isArray(saved) && saved.length) return saved;
-  } catch (error) {
-    console.warn(error);
-  }
-  return [{
-    title: "보유 카드 안내",
-    body: "뽑은 카드는 보유 카드에 보관돼요. 같은 카드를 여러 장 뽑으면 장수로 표시돼요.",
-    start: "2026-10-08",
-  }];
+  return readNoticeStore();
 }
 
 // 앱에 보이는 공지: 노출 기간(시작~종료) 안의 것만, 상단 고정 먼저, 그다음 최신순.
