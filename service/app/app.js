@@ -1201,7 +1201,8 @@ function albumLines(group, cls) {
 
 function shelfMeta(group) {
   const word = saleWord(product(group.id));
-  return word ? `<em class="shelf-stop">${esc(word)}</em>` : `${group.kinds}종 랜덤`;
+  // 'N종 랜덤' 구성 숫자는 목록에서 뺀다(2026-12-01). 품절·판매중지일 때만 그 말을 보여 준다.
+  return word ? `<em class="shelf-stop">${esc(word)}</em>` : "";
 }
 
 // 목록 가격은 결제 단위인 TP로만 적는다(TP는 원화 1:1). 원화·달러 환산은 상세의 가격 블록에만.
@@ -1384,7 +1385,7 @@ function startRareRail() {
 function rareListPage() {
   const items = homeRareItems("");
   return `
-    ${topBar("Rare 랜덤")}
+    ${topBar("레어 랜덤")}
     <div class="scroll">
       <p class="rare-sub rare-list-sub">한 번에 한 장, 특전 카드만 나와요 · ${items.length}개 상품</p>
       ${items.length ? `<div class="rare-grid">${items.map(rareTile).join("")}</div>` : `<p class="empty">판매 중인 레어 특전이 없어요.</p>`}
@@ -1635,14 +1636,14 @@ function home() {
       ${rareRail ? `
       <section class="home-section rare-section">
         <div class="rare-head">
-          <h2>Rare 랜덤</h2>
+          <h2>레어 랜덤</h2>
           <button type="button" class="rare-all" data-nav="rare-list">전체보기 <span aria-hidden="true">›</span></button>
         </div>
         <p class="rare-sub">한 번에 한 장, 특전 카드만 나와요</p>
         ${rareRail}
       </section>` : ""}
       <section class="home-section album-section flow-section sflow-section">
-        <h2>Normal 랜덤</h2>
+        <h2>일반 랜덤</h2>
         <p class="rare-sub normal-sub">아티스트별 앨범 포토카드 중 랜덤으로 한 장씩 나와요</p>
         ${groups.length ? `<div class="flow rows">${homeShelfFlowRows(query)}</div>` : `<p class="empty">찾는 상품이 없어요.</p>`}
       </section>`;
@@ -5889,7 +5890,7 @@ function demoScene(kind) {
     return `
       <div class="demo demo-pick" aria-hidden="true">
         <div class="demo-screen demo-list">
-          <span class="demo-list-head">Normal 랜덤</span>
+          <span class="demo-list-head">일반 랜덤</span>
           <div class="demo-rows">${rows}</div>
         </div>
         <div class="demo-screen demo-deck">

@@ -479,7 +479,7 @@ article.notice time { display: block; margin-top: 8px; color: var(--muted); font
 .shelf-wrap.home-two .home-section h2 {
   margin: 0 0 12px;
   color: #f4f1ea;
-  font-size: 18px;
+  font-size: 22px; /* 섹션 제목이 가수명보다 크게(2026-12-01 강약 조정) */
   font-weight: 800;
   letter-spacing: -0.02em;
 }
@@ -606,7 +606,7 @@ article.notice time { display: block; margin-top: 8px; color: var(--muted); font
 
 .shelf-artist {
   color: #f4f1ea;
-  font-size: 22px;
+  font-size: 18px; /* 섹션 제목(22px)보다 작게 */
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -620,8 +620,8 @@ article.notice time { display: block; margin-top: 8px; color: var(--muted); font
 .shelf-price {
   margin-top: 6px;
   color: #fff;
-  font-size: 17px;
-  font-weight: 800;
+  font-size: 15px;
+  font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
@@ -3892,9 +3892,10 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
   align-items: center;
   padding: 2px 7px;
   border-radius: 6px;
-  /* 홈 레어 카드의 특전 뱃지(.rare-chip)와 같은 색으로 통일(2026-12-01) */
-  background: #1d2636;
-  color: #a9cbf5;
+  /* 홈 레어 카드의 특전 뱃지(.rare-chip)와 같은 모양으로 통일(2026-12-01) */
+  border: 1px solid rgba(143, 160, 190, 0.28);
+  background: transparent;
+  color: #8f9bb0;
   font-size: 11px;
   font-style: normal;
   font-weight: 700;
@@ -4256,10 +4257,11 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 @media (prefers-reduced-motion: reduce) { .rare-card::after { animation: none; } }
 .rare-name { font-size: 15px; font-weight: 800; }
 .rare-chips { display: flex; flex-wrap: nowrap; gap: 4px; width: 100%; height: 18px; margin-top: 2px; overflow: hidden; }
-.rare-chip { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: #1d2636; color: #a9cbf5; white-space: nowrap; }
+/* 특전 뱃지: 화려한 카드 옆에서 튀지 않게 바탕 없이 얇은 테두리 + 회색 글씨(2026-12-01) */
+.rare-chip { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 10px; font-weight: 600; padding: 1px 6px; border: 1px solid rgba(143, 160, 190, 0.28); border-radius: 6px; background: transparent; color: #8f9bb0; white-space: nowrap; }
 .rare-chip.more { flex: 0 0 auto; }
 .rare-row { display: flex; width: 100%; justify-content: space-between; align-items: baseline; }
-.rare-row b { font-size: 15px; font-weight: 800; }
+.rare-row b { font-size: 14px; font-weight: 600; color: #d9d9de; }
 /* 마감 임박: 앱 주 색(뽑기 버튼 빨강)으로 또렷하게. 연분홍은 흐려 보여서 바꿨다(2026-12-01). */
 .rare-row em { font-style: normal; font-size: 11px; font-weight: 800; color: #ff4d4d; }
 .rare-tile.sold .rare-fan { opacity: 0.45; filter: grayscale(1); }
@@ -4293,22 +4295,22 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .rare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; row-gap: 32px; padding: 6px 16px 32px; }
 .rare-grid .rare-tile { flex: none; width: auto; min-width: 0; }
 
-/* 상품 이미지 등급 띠: 이미지 오른쪽 위에 붙는 짧은 띠(NORMAL 회색 / RARE 파랑·보라). */
+/* 상품 이미지 등급 띠: 이미지 오른쪽 위의 작은 띠. 카드가 화려해서 어두운 반투명 바탕에 작은 글씨로 튀지 않게(2026-12-01). */
 .grade-band {
   position: absolute;
   top: 0;
   right: 0;
   z-index: 6;
-  padding: 3px 10px 3px 8px;
-  border-radius: 0 6px 0 10px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 0 6px 0 8px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
   line-height: 1.3;
   pointer-events: none;
 }
-.grade-band.normal { background: #e9e6df; color: #1a1a1c; }
-.grade-band.rare { background: linear-gradient(100deg, #5b8def, #a77bf3); color: #fff; box-shadow: 0 2px 8px rgba(91, 141, 239, 0.35); }
+.grade-band.normal { background: rgba(12, 12, 14, 0.6); color: #c9c9cf; }
+.grade-band.rare { background: rgba(12, 14, 20, 0.72); color: #a9c4ee; }
 .flow-stage > .grade-band { top: 4px; }
 
 /* Normal 랜덤 제목 아래 안내 문구(레어와 같은 모양). 제목 아래 여백을 줄이고 문구 아래에서 띄운다. */
@@ -4318,15 +4320,15 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 /* 마감 임박: RARE 띠 바로 아래 작은 띠. 빨강 대신 차분한 주황빛(2026-12-01). */
 .rare-hot {
   position: absolute;
-  top: 21px;
+  top: 18px;
   right: 0;
   z-index: 6;
   padding: 2px 8px;
   border-radius: 0 0 0 8px;
-  background: rgba(20, 20, 22, 0.82);
-  color: #ffc58a;
-  font-size: 10px;
-  font-weight: 700;
+  background: rgba(12, 12, 14, 0.72);
+  color: #e6b98d;
+  font-size: 9px;
+  font-weight: 600;
   line-height: 1.3;
   pointer-events: none;
 }
@@ -4334,7 +4336,7 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .rare-fan > .grade-band,
 .rare-fan > .rare-hot {
   box-sizing: border-box;
-  width: 60px;
+  width: 52px;
   padding-left: 0;
   padding-right: 0;
   text-align: center;
@@ -4344,3 +4346,4 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 /* 상세 레어 이미지: 품절이면 홈 카드처럼 흐리게, 품절 띠는 큰 부채꼴 가운데쯤에. */
 .detail-hero.rare-hero.sold .rare-card { opacity: 0.45; filter: grayscale(1); }
 .detail-hero.rare-hero .rare-stamp { top: 96px; }
+.shelf-meta:empty { display: none; }
