@@ -1421,14 +1421,27 @@ function startRareRail() {
   }, seconds * 1000);
 }
 
+// 레어 전체보기는 2열이라 짝수(기본 6)개씩 보여 주고 '더보기'로 그만큼 더 연다.
+function rarePageSize() {
+  const value = Math.max(2, Number(displaySetting().rarePageSize) || 6);
+  return value % 2 ? value + 1 : value;
+}
+
+function rareShownCount(total) {
+  return Math.min(total, Math.max(rarePageSize(), state.rareShown || 0));
+}
+
 // 레어 특전 전체보기: 홈 레일과 같은 카드를 2열 목록으로 쭉 보여 준다.
 function rareListPage() {
   const items = homeRareItems("");
   return `
     ${topBar(esc(displaySetting().rareTitle))}
     <div class="scroll">
-      <p class="rare-sub rare-list-sub">${esc([displaySetting().rareSub, `${items.length}개 상품`].filter(Boolean).join(" · "))}</p>
-      ${items.length ? `<div class="rare-grid">${items.map(rareTile).join("")}</div>` : `<p class="empty">판매 중인 레어 특전이 없어요.</p>`}
+      <div class="list-head">
+        <b>총 ${items.length}개</b>
+        ${displaySetting().rareSub ? `<span>${esc(displaySetting().rareSub)}</span>` : ""}
+      </div>
+      ${items.length ? `<div class="rare-grid">${items.slice(0, rareShownCount(items.length)).map(rareTile).join("")}</div>${items.length > rareShownCount(items.length) ? `<button type="button" class="more-btn rare-more" data-rare-more>더보기 <span>${Math.min(rarePageSize(), items.length - rareShownCount(items.length))}개</span></button>` : ""}` : `<p class="empty">판매 중인 레어 특전이 없어요.</p>`}
     </div>`;
 }
 
@@ -1478,6 +1491,38 @@ function shelfFlowRow(group) {
         ${displaySetting().showNormalKinds ? `<span class="shelf-kinds">포토카드 ${(product(group.id)?.cards || []).length || group.kinds}종</span>` : ""}
       </button>
       ${flowStage(group)}
+    </div>`;
+}
+
+// 홈 일반 목록: 관리자 화면 설정의 개수(기본 5)씩 보여 주고 '더보기'로 그만큼 더 연다.
+function normalPageSize() {
+  return Math.max(1, Number(displaySetting().normalPageSize) || 5);
+}
+
+function homeNormalRows(groups) {
+  const shown = Math.max(normalPageSize(), state.normalShown || 0);
+  const rows = groups.slice(0, shown).map(shelfFlowRow).join("");
+  const more = groups.length > shown
+    ? `<button type="button" class="more-btn" data-normal-more>더보기 <span>${Math.min(normalPageSize(), groups.length - shown)}개</span></button>`
+    : "";
+  return `<div class="flow rows">${rows}</div>${more}`;
+}
+
+// 일반 랜덤 전체보기: 홈과 같은 선반 줄을 전부.
+function normalListPage() {
+  const groups = homeShelfGroups("");
+  return `
+    ${topBar(esc(displaySetting().normalTitle))}
+    <div class="scroll">
+      <div class="list-head">
+        <b>총 ${groups.length}개</b>
+        ${displaySetting().normalSub ? `<span>${esc(displaySetting().normalSub)}</span>` : ""}
+      </div>
+      <div class="shelf-wrap home-two normal-list">
+        <section class="home-section album-section flow-section sflow-section">
+          ${groups.length ? `<div class="flow rows">${groups.map(shelfFlowRow).join("")}</div>` : `<p class="empty">판매 중인 상품이 없어요.</p>`}
+        </section>
+      </div>
     </div>`;
 }
 
@@ -1707,9 +1752,12 @@ function home() {
         ${rareRail}
       </section>` : "", `
       <section class="home-section album-section flow-section sflow-section">
-        <h2>${esc(displaySetting().normalTitle)}</h2>
+        <div class="rare-head">
+          <h2>${esc(displaySetting().normalTitle)}</h2>
+          <button type="button" class="rare-all" data-nav="normal-list">전체보기 <span aria-hidden="true">›</span></button>
+        </div>
         ${displaySetting().normalSub ? `<p class="rare-sub normal-sub">${esc(displaySetting().normalSub)}</p>` : ""}
-        ${groups.length ? `<div class="flow rows">${homeShelfFlowRows(query)}</div>` : `<p class="empty">찾는 상품이 없어요.</p>`}
+        ${groups.length ? homeNormalRows(groups) : `<p class="empty">찾는 상품이 없어요.</p>`}
       </section>`);
   const header = state.searchOpen
     ? `
@@ -3071,7 +3119,7 @@ function detail(item) {
   }
   return `
     <header class="bar">
-      <button data-back="${["artist", "artists", "rare-list", "wished"].includes(state.productFrom) ? state.productFrom : ""}" aria-label="뒤로">←</button>
+      <button data-back="${["artist", "artists", "rare-list", "normal-list", "wished"].includes(state.productFrom) ? state.productFrom : ""}" aria-label="뒤로">←</button>
       <h1>${esc(item.artist)}</h1>
       ${menuButton()}
     </header>
@@ -6262,6 +6310,7 @@ function render() {
   else if (state.tab === "ship" || state.screen === "ship") view = ship();
   else if (state.screen === "artists") view = artistsPage();
   else if (state.screen === "rare-list") view = rareListPage();
+  else if (state.screen === "normal-list") view = normalListPage();
   else if (state.screen === "artist") view = artistPage();
   else if (state.screen === "notice") view = notices();
   else if (state.screen === "settings") view = settings();
@@ -6289,6 +6338,16 @@ app.addEventListener("click", (event) => {
   const open = event.target.closest("[data-open]");
   if (open && (open.dataset.drag === "1" || open.querySelector("[data-flow]")?.dataset.drag === "1")) return;
   const back = event.target.closest("[data-back]");
+  if (event.target.closest("[data-rare-more]")) {
+    state.rareShown = Math.max(rarePageSize(), state.rareShown || 0) + rarePageSize();
+    render();
+    return;
+  }
+  if (event.target.closest("[data-normal-more]")) {
+    state.normalShown = Math.max(normalPageSize(), state.normalShown || 0) + normalPageSize();
+    render();
+    return;
+  }
   const noticeOpen = event.target.closest("[data-notice-open]");
   if (noticeOpen) {
     state.noticeOpen = Number(noticeOpen.dataset.noticeOpen);
@@ -6665,6 +6724,9 @@ app.addEventListener("click", (event) => {
     } else if (name === "rare-list") {
       state.tab = "home";
       state.screen = "rare-list";
+    } else if (name === "normal-list") {
+      state.tab = "home";
+      state.screen = "normal-list";
     } else if (name === "inquiry") {
       state.tab = "home";
       state.screen = "inquiry";
@@ -6695,6 +6757,9 @@ app.addEventListener("click", (event) => {
       state.screen = "notice";
     } else if (to === "rare-list") {
       state.screen = "rare-list";
+      state.tab = "home";
+    } else if (to === "normal-list") {
+      state.screen = "normal-list";
       state.tab = "home";
     } else if (to === "wished") {
       state.screen = "wished";
