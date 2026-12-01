@@ -3891,12 +3891,13 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
   display: inline-flex;
   align-items: center;
   padding: 2px 7px;
-  border-radius: 999px;
-  background: #e23d3d;
-  color: #fff;
+  border-radius: 6px;
+  /* 홈 레어 카드의 특전 뱃지(.rare-chip)와 같은 색으로 통일(2026-12-01) */
+  background: #1d2636;
+  color: #a9cbf5;
   font-size: 11px;
   font-style: normal;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.2;
 }
 
