@@ -1262,7 +1262,8 @@ function rareBadgeLabels(item) {
 }
 
 function rareFan(item) {
-  return `<span class="rare-fan" aria-hidden="true">${rareBacks(item).map((back) => `<img src="${esc(photo(back))}" alt="" />`).join("")}<i class="rare-shine"></i></span>`;
+  // 빛은 카드마다 따로 지나간다(카드 모양·기울기를 따라가게). 사각형 하나로 덮지 않는다.
+  return `<span class="rare-fan" aria-hidden="true">${rareBacks(item).map((back) => `<span class="rare-card"><img src="${esc(photo(back))}" alt="" /></span>`).join("")}</span>`;
 }
 
 function rareLeft(item) {

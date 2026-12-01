@@ -4200,7 +4200,7 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
   text-align: left;
 }
 .rare-fan { position: relative; display: block; width: 100%; height: 150px; margin: 2px 0 6px; }
-.rare-fan img {
+.rare-card {
   position: absolute;
   top: 6px;
   left: 50%;
@@ -4212,20 +4212,24 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
   transform-origin: 50% 120%;
 }
-.rare-fan img:nth-child(1) { transform: translateX(-50%) rotate(-14deg) translateX(-14px); }
-.rare-fan img:nth-child(2) { transform: translateX(-50%); z-index: 2; }
-.rare-fan img:nth-child(3) { transform: translateX(-50%) rotate(14deg) translateX(14px); z-index: 1; }
-.rare-shine {
+.rare-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* 카드마다 대각선 빛이 지나간다. 카드 안에서만 보이고(overflow hidden) 카드와 같이 기운다. */
+.rare-card::after {
+  content: "";
   position: absolute;
   inset: 0;
-  z-index: 3;
   pointer-events: none;
-  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.18) 45%, transparent 60%);
-  background-size: 250% 100%;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.28) 45%, rgba(190, 220, 255, 0.12) 52%, transparent 62%);
+  background-size: 300% 100%;
   animation: rare-shine 3.2s linear infinite;
 }
-@keyframes rare-shine { from { background-position: 150% 0; } to { background-position: -100% 0; } }
-@media (prefers-reduced-motion: reduce) { .rare-shine { animation: none; } }
+.rare-card:nth-child(1) { transform: translateX(-50%) rotate(-14deg) translateX(-14px); }
+.rare-card:nth-child(2) { transform: translateX(-50%); z-index: 2; }
+.rare-card:nth-child(3) { transform: translateX(-50%) rotate(14deg) translateX(14px); z-index: 1; }
+.rare-card:nth-child(1)::after { animation-delay: -0.4s; }
+.rare-card:nth-child(3)::after { animation-delay: 0.4s; }
+@keyframes rare-shine { from { background-position: 150% 0; } to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { .rare-card::after { animation: none; } }
 .rare-name { font-size: 15px; font-weight: 800; }
 .rare-chips { display: flex; flex-wrap: wrap; gap: 4px; min-height: 18px; }
 .rare-chip { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: #1d2636; color: #a9cbf5; white-space: nowrap; }
@@ -4251,4 +4255,4 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 /* 상세 상단: 레어 상품은 앨범 커버 대신 특전 뒷면 부채꼴 */
 .detail-hero.rare-hero { display: grid; place-items: center; padding: 18px 0 8px; }
 .detail-hero.rare-hero .rare-fan { width: 260px; height: 230px; }
-.detail-hero.rare-hero .rare-fan img { width: 128px; }
+.detail-hero.rare-hero .rare-card { width: 128px; }
