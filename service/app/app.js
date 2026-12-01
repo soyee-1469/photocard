@@ -1606,29 +1606,27 @@ function artistFilterBar() {
     </div>`;
 }
 
-// 가수 페이지(2026-12-01): 상단 프로필을 누르면 그 가수의 레어·일반 상품을 같은 모양의 카드로 위아래에 보여 준다.
-// 카드 = 넓은 이미지(레어 부채꼴 / 일반 선반) + 아래 줄(상품 구분 · 가격 · 한 줄 정보). 가수명은 상단에만.
+// 가수 페이지(2026-12-01): 가수별 상품은 일반 / 레어 / 희귀 세 가지만 등록된다.
+// 상품마다 가로 배너 한 줄: 왼쪽 글(등급 · 가격 · 종류 수), 오른쪽 이미지(일반 선반 커버 / 레어 특전 부채꼴). 순서 일반 → 레어 → 희귀.
+const TIER_LABEL = { normal: "일반 랜덤", rare: "레어 랜덤", super: "희귀 랜덤" };
 function artistProductCard(kind, item, group) {
-  const rare = kind === "rare";
+  const rare = kind !== "normal";
   const word = saleWord(item);
-  // 2등분 카드(2026-12-01): 레어 | 일반 나란히. 일반은 반 폭이라 캐러셀 대신 앨범 커버 3장을 선반 위에 세운 정지 이미지.
-  // 등급 띠는 일반·레어 모두 카드 오른쪽 위 모서리에(부채꼴 안의 띠는 CSS로 숨긴다).
-  const stage = rare
-    ? `<span class="artist-badges">${gradeBand(true)}${!word && rareLeft(item) <= lowStockOf(item) ? `<span class="rare-hot">소량 재고</span>` : ""}</span>${rareFan(item, word ? `<span class="rare-stamp">${esc(word)}</span>` : "")}`
-    : `${gradeBand(false)}<span class="artist-shelf">${displayCovers(group, 3).map((src, index) => `<img class="artist-cover c${index}" src="${esc(src)}" alt="" />`).join("")}<i class="artist-ledge" aria-hidden="true"></i></span>`;
-  // 가수 페이지에서는 카드 종류 수를 보여 준다(2026-12-01). 레어는 특전 묶음 수도 같이.
   const kinds = (item.cards || []).length;
-  // '앨범 N개'는 앨범을 주는 것처럼 읽혀서 뺐다. 무엇이 나오는지(포토카드)와 종류 수만.
-  const info = rare ? `특전 포토카드 ${kinds}종` : `포토카드 ${kinds}종`; // 일반에는 투어·팬미팅·콜라보 카드도 있어 '앨범'을 쓰지 않는다
+  const image = rare
+    ? rareFan(item, word ? `<span class="rare-stamp">${esc(word)}</span>` : "")
+    : flowStage(group); // 홈과 같은 선반 캐러셀(배너는 폭이 넓어 그대로 쓴다)
+  const low = rare && !word && rareLeft(item) <= lowStockOf(item);
   return `
-      <article class="artist-card ${rare ? "is-rare" : "is-normal"}${word ? " sold" : ""}">
-        <button type="button" class="artist-card-stage" data-open="${esc(item.id)}" data-hero="${rare ? "rare" : "sflow"}">${stage}</button>
-        <button type="button" class="artist-card-info" data-open="${esc(item.id)}" data-hero="${rare ? "rare" : "sflow"}">
-          <span class="artist-card-title"><b>${rare ? "레어 랜덤" : "일반 랜덤"}</b>${word ? `<em>${esc(word)}</em>` : ""}</span>
-          <span class="artist-card-price">${listPrice(item.price)}</span>
-          <small>${esc(info)}</small>
-        </button>
-      </article>`;
+      <button type="button" class="artist-banner is-${kind}${word ? " sold" : ""}" data-open="${esc(item.id)}" data-hero="${rare ? "rare" : "sflow"}">
+        <span class="artist-banner-copy">
+          <em class="tier">${kind === "normal" ? "NORMAL" : kind === "rare" ? "RARE" : "SUPER RARE"}</em>
+          <b>${TIER_LABEL[kind]}</b>
+          <span class="price">${listPrice(item.price)}</span>
+          <small>${rare ? "특전 포토카드" : "포토카드"} ${kinds}종${low ? ` · <i class="low">소량 재고</i>` : ""}${word ? ` · ${esc(word)}` : ""}</small>
+        </span>
+        <span class="artist-banner-art">${image}</span>
+      </button>`;
 }
 
 function artistPage() {
@@ -1636,9 +1634,10 @@ function artistPage() {
   if (!profile) return home();
   const rare = homeRareItems("").filter((item) => item.artistId === profile.id);
   const groups = homeShelfGroups("").filter((group) => group.artistId === profile.id);
+  // 순서: 일반 → 레어 → 희귀(희귀 상품이 생기면 kind "super"로 붙인다).
   const cards = [
-    ...rare.map((item) => artistProductCard("rare", item)),
     ...groups.map((group) => artistProductCard("normal", product(group.id), group)),
+    ...rare.map((item) => artistProductCard("rare", item)),
   ];
   return `
     <header class="bar">
@@ -1654,7 +1653,7 @@ function artistPage() {
           <span>${cards.length ? `랜덤 상품 ${cards.length}개` : "준비 중인 상품이에요"}</span>
         </div>
       </div>
-      <div class="artist-cards">${cards.join("")}</div>
+      <div class="artist-banners">${cards.join("")}</div>
       ${cards.length ? "" : `<p class="empty catalog-empty">아직 판매 중인 상품이 없어요.</p>`}
     </div>
   `;

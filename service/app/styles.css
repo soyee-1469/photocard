@@ -4249,9 +4249,9 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
   background-size: 300% 100%;
   animation: rare-shine 3.2s linear infinite;
 }
-.rare-card:nth-child(1) { transform: translateX(-50%) rotate(-10deg) translateX(-4px); }
+.rare-card:nth-child(1) { transform: translateX(-50%) rotate(-10deg) translateX(-4px) scale(0.9); }
 .rare-card:nth-child(2) { transform: translateX(-50%); z-index: 2; }
-.rare-card:nth-child(3) { transform: translateX(-50%) rotate(10deg) translateX(4px); z-index: 1; }
+.rare-card:nth-child(3) { transform: translateX(-50%) rotate(10deg) translateX(4px) scale(0.9); z-index: 1; }
 .rare-card:nth-child(1)::after { animation-delay: -0.4s; }
 .rare-card:nth-child(3)::after { animation-delay: 0.4s; }
 @keyframes rare-shine { from { background-position: 150% 0; } to { background-position: -150% 0; } }
@@ -4390,3 +4390,64 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 /* 일반 선반: 가격 아래 종류 수(레어 '특전 N종'과 같은 모양) */
 .shelf-kinds { display: block; margin-top: 4px; color: #8f9bb0; font-size: 12px; font-weight: 600; }
 
+
+/* 가수 페이지 배너형(일반 / 레어 / 희귀 한 줄씩) */
+.artist-banners { display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 28px; }
+.artist-banner { position: relative; display: grid; grid-template-columns: 1fr 52%; align-items: center; height: 140px; padding: 0 0 0 18px; border: 0; border-radius: 16px; overflow: hidden; color: #fff; font: inherit; text-align: left; background: #141417; }
+.artist-banner.is-normal { background: linear-gradient(100deg, #18181b 40%, #202024); }
+.artist-banner.is-rare { background: linear-gradient(100deg, #12151c 40%, #18213a); }
+.artist-banner.is-super { background: linear-gradient(100deg, #16121c 40%, #2a1a3e); }
+.artist-banner-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.artist-banner .tier { font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: #9a9aa2; }
+.artist-banner.is-rare .tier { color: #a9c4ee; }
+.artist-banner.is-super .tier { color: #d2a8ff; }
+.artist-banner b { font-size: 17px; font-weight: 800; }
+.artist-banner .price { font-size: 14px; font-weight: 700; color: #e6e6ea; }
+.artist-banner small { margin-top: 2px; color: #8f9bb0; font-size: 11px; }
+.artist-banner small .low { font-style: normal; color: #e6b98d; }
+.artist-banner-art { position: relative; height: 100%; }
+.artist-banner .rare-fan { position: absolute; inset: 8px 0 0; width: auto; height: auto; margin: 0; background: radial-gradient(60% 70% at 50% 55%, rgba(143, 193, 255, 0.16), transparent 70%); }
+.artist-banner .rare-fan > .grade-band { display: none; }
+.artist-banner .rare-card { width: 70px; top: 10px; }
+.artist-banner .rare-stamp { top: 52px; }
+.artist-banner.sold .rare-card { opacity: 0.45; filter: grayscale(1); }
+.artist-banner .artist-shelf { left: 6px; right: 12px; bottom: 24px; height: 96px; }
+.artist-banner .artist-cover { max-height: 88px; }
+.artist-banner .artist-cover.c1, .artist-banner .artist-cover.c2 { max-height: 66px; }
+/* 배너 안의 레어 부채꼴은 공간이 넓어 더 펼친다. 양옆은 작게·조금 위로 해서 가운데 카드가 가장 커 보이게. */
+.artist-banner .rare-card:nth-child(1) { transform: translateX(-50%) rotate(-16deg) translateX(-44px) translateY(-6px) scale(0.86); }
+.artist-banner .rare-card:nth-child(3) { transform: translateX(-50%) rotate(16deg) translateX(44px) translateY(-6px) scale(0.86); }
+.artist-banner .rare-fan { inset: 4px 0 0; }
+.artist-banner .rare-card { top: 0; }
+
+/* 배너 안 일반 캐러셀: 홈 선반을 배너 높이에 맞게 줄여 넣는다. 띠는 배너 오른쪽 위 모서리 */
+/* 배너 오른쪽 칸 가운데에 정면 앨범이 오도록 홈용 여백(-20%, 64%)을 되돌리고, 배너 높이에 맞게 줄인다 */
+.artist-banner .flow-stage { margin: 0; height: 140px; overflow: hidden; }
+.artist-banner .flow-stage.on-shelf .flow-scene { left: 56%; bottom: 20px; transform: scale(0.74); transform-origin: 0 0; }
+.artist-banner .flow-stage.on-shelf .shelf-ledge { left: 4%; right: 4%; bottom: 14px; }
+.artist-banner .flow-stage.on-shelf .flow-mystery { left: 4%; bottom: 20px; height: 60px; }
+.artist-banner .flow-stage > .grade-band { display: none; }
+/* 좁은 폰(400px 이하)에서는 레어 부채꼴을 덜 펼쳐 배너 밖으로 안 나가게 */
+@media (max-width: 400px) {
+  .artist-banner { grid-template-columns: 1fr 56%; }
+  .artist-banner .rare-card { width: 62px; }
+  .artist-banner .rare-card:nth-child(1) { transform: translateX(-50%) rotate(-14deg) translateX(-32px) translateY(-4px) scale(0.86); }
+  .artist-banner .rare-card:nth-child(3) { transform: translateX(-50%) rotate(14deg) translateX(32px) translateY(-4px) scale(0.86); }
+}
+/* 레어 목록(홈 레일·전체보기) 카드: 부채꼴을 카드 높이의 20%만큼 아래로. 아래 글자와 겹치지 않게 부채꼴 칸도 그만큼 늘린다. */
+.rare-tile .rare-fan { height: 176px; }
+.rare-tile .rare-card { top: 32px; }
+/* 배너 레어 부채꼴: 가운데 카드 아래 빈 공간을 줄이려고 전체를 내리고, 양옆은 잘리지 않게 더 올린다 */
+.artist-banner .rare-card { top: 14px; }
+.artist-banner .rare-card:nth-child(1) { transform: translateX(-50%) rotate(-16deg) translateX(-44px) translateY(-18px) scale(0.86); }
+.artist-banner .rare-card:nth-child(3) { transform: translateX(-50%) rotate(16deg) translateX(44px) translateY(-18px) scale(0.86); }
+@media (max-width: 400px) {
+  .artist-banner .rare-card { top: 18px; }
+  .artist-banner .rare-card:nth-child(1) { transform: translateX(-50%) rotate(-14deg) translateX(-32px) translateY(-14px) scale(0.86); }
+  .artist-banner .rare-card:nth-child(3) { transform: translateX(-50%) rotate(14deg) translateX(32px) translateY(-14px) scale(0.86); }
+}
+/* 앱은 넓은 창에서도 폰 폭으로 가운데 그려지므로 창 폭 미디어쿼리 대신 좁은 값을 기본으로 쓴다 */
+.artist-banner { grid-template-columns: 1fr 56%; }
+.artist-banner .rare-card { width: 62px; top: 18px; }
+.artist-banner .rare-card:nth-child(1) { transform: translateX(-50%) rotate(-14deg) translateX(-32px) translateY(-14px) scale(0.86); }
+.artist-banner .rare-card:nth-child(3) { transform: translateX(-50%) rotate(14deg) translateX(32px) translateY(-14px) scale(0.86); }
