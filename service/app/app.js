@@ -1605,26 +1605,38 @@ function artistFilterBar() {
     </div>`;
 }
 
-// 가수 페이지(2026-12-01): 상단 프로필을 누르면 그 가수의 레어·일반 상품을 함께 보여 준다.
-// 가수마다 상품이 종류별로 하나라 캐러셀 없이 세로로 쌓는다: 레어(넓은 카드) → 일반(홈과 같은 선반 한 줄).
+// 가수 페이지(2026-12-01): 상단 프로필을 누르면 그 가수의 레어·일반 상품을 같은 모양의 카드로 위아래에 보여 준다.
+// 카드 = 넓은 이미지(레어 부채꼴 / 일반 선반) + 아래 줄(상품 구분 · 가격 · 한 줄 정보). 가수명은 상단에만.
+function artistProductCard(kind, item, group) {
+  const rare = kind === "rare";
+  const word = saleWord(item);
+  // 등급 띠는 일반·레어 모두 카드 오른쪽 위 모서리에(부채꼴 안의 띠는 CSS로 숨긴다).
+  const stage = rare
+    ? `<span class="artist-badges">${gradeBand(true)}${!word && rareLeft(item) <= lowStockOf(item) ? `<span class="rare-hot">소량 재고</span>` : ""}</span>${rareFan(item, word ? `<span class="rare-stamp">${esc(word)}</span>` : "")}`
+    : flowStage(group);
+  const info = rare
+    ? `특전 ${new Set((item.cards || []).map((card) => card.unitId || card.code)).size || 1}종 · 한 번에 한 장`
+    : `${albumNames(group).length || 1}개 앨범 · 한 번에 한 장`;
+  return `
+      <article class="artist-card ${rare ? "is-rare" : "is-normal"}${word ? " sold" : ""}">
+        <button type="button" class="artist-card-stage" data-open="${esc(item.id)}" data-hero="${rare ? "rare" : "sflow"}">${stage}</button>
+        <button type="button" class="artist-card-info" data-open="${esc(item.id)}" data-hero="${rare ? "rare" : "sflow"}">
+          <span class="artist-card-title"><b>${rare ? "레어 랜덤" : "일반 랜덤"}</b>${word ? `<em>${esc(word)}</em>` : ""}</span>
+          <span class="artist-card-price">${listPrice(item.price)}</span>
+          <small>${esc(info)}</small>
+        </button>
+      </article>`;
+}
+
 function artistPage() {
-  const profile = artistProfiles().find((item) => item.id === state.profile);
+  const profile = artistProfiles().find((entry) => entry.id === state.profile);
   if (!profile) return home();
   const rare = homeRareItems("").filter((item) => item.artistId === profile.id);
   const groups = homeShelfGroups("").filter((group) => group.artistId === profile.id);
-  const count = rare.length + groups.length;
-  const rareBlock = rare.length ? `
-      <section class="artist-block">
-        <h2>레어 랜덤</h2>
-        <p class="rare-sub">한 번에 한 장, 특전 카드만 나와요</p>
-        <div class="artist-rare">${rare.map(rareTile).join("")}</div>
-      </section>` : "";
-  const normalBlock = groups.length ? `
-      <section class="artist-block album-section sflow-section">
-        <h2>일반 랜덤</h2>
-        <p class="rare-sub">앨범 포토카드 중 랜덤으로 한 장씩 나와요</p>
-        <div class="flow rows">${groups.map(shelfFlowRow).join("")}</div>
-      </section>` : "";
+  const cards = [
+    ...rare.map((item) => artistProductCard("rare", item)),
+    ...groups.map((group) => artistProductCard("normal", product(group.id), group)),
+  ];
   return `
     <header class="bar">
       <button data-back="${state.profileFrom === "artists" ? "artists" : "home"}" aria-label="뒤로">←</button>
@@ -1636,11 +1648,11 @@ function artistPage() {
         <img src="${profile.image}" alt="" />
         <div>
           <strong>${esc(profile.name)}</strong>
-          <span>${count ? `상품 ${count}개` : "준비 중인 상품이에요"}</span>
+          <span>${cards.length ? `랜덤 상품 ${cards.length}개` : "준비 중인 상품이에요"}</span>
         </div>
       </div>
-      <div class="shelf-wrap home-two artist-products">${rareBlock}${normalBlock}</div>
-      ${count ? "" : `<p class="empty catalog-empty">아직 판매 중인 상품이 없어요.</p>`}
+      <div class="artist-cards">${cards.join("")}</div>
+      ${cards.length ? "" : `<p class="empty catalog-empty">아직 판매 중인 상품이 없어요.</p>`}
     </div>
   `;
 }
