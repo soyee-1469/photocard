@@ -920,16 +920,12 @@ function listed(item) {
 
 const SALE_WORD = { on: "", out: "품절", soon: "입고예정", stop: "판매중지", draft: "등록중" };
 
-// 뽑을 수 있는 종류가 이 수보다 적으면 자동 판매중지(2026-11-24 결정). 랜덤이 성립하지 않기 때문.
-const MIN_DRAWABLE_KINDS = 2;
+// 뽑을 수 있는 종류가 이 수보다 적으면 자동 판매중지. 2026-11-24에는 2(랜덤 성립 기준)였으나
+// 2026-12-01 결정으로 일반·레어 모두 마지막 1장까지 판다. 다 나가면 품절.
+const MIN_DRAWABLE_KINDS = 1;
 
-// 레어(특전) 상품은 예외: 마지막 1장까지 판다(2026-12-01 결정). 다 나가면 품절.
-function isRareItem(item) {
-  return Boolean(item) && RARE_LIST.some((rare) => rare.id === item.id);
-}
-
-function minDrawableKinds(item) {
-  return isRareItem(item) ? 1 : MIN_DRAWABLE_KINDS;
+function minDrawableKinds() {
+  return MIN_DRAWABLE_KINDS;
 }
 
 function autoStopped(item) {
@@ -941,8 +937,8 @@ function autoStopped(item) {
 function saleOf(item) {
   if (!item) return "on";
   const pack = registerPack(item.id);
-  // 레어는 재고가 0이 되면 관리자 상태가 판매중이어도 품절로 보인다.
-  if (isRareItem(item) && packCards(item).some(stockTracked) && !drawableCards(item).length && (!pack || pack.status === "on")) return "out";
+  // 재고가 0이 되면 관리자 상태가 판매중이어도 품절로 보인다(일반·레어 모두).
+  if (packCards(item).some(stockTracked) && !drawableCards(item).length && (!pack || pack.status === "on")) return "out";
   if (pack) {
     if (SALE_WORD[pack.status] != null) return pack.status;
     if (pack.home) return "out";
