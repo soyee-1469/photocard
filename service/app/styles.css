@@ -4358,25 +4358,30 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 /* 레어 목록 맨 아래: 구성 종류 수(특전 N종) */
 .rare-kinds { display: block; margin-top: 2px; color: #8f9bb0; font-size: 12px; font-weight: 600; }
 
-/* 가수 페이지: 레어·일반을 같은 모양 카드로. 위 넓은 이미지, 아래 상품 구분·가격·한 줄 정보 */
-.artist-cards { display: flex; flex-direction: column; gap: 14px; padding: 4px 16px 28px; }
+/* 가수 페이지: 레어 | 일반 2등분 카드. 위 이미지, 아래 상품 구분·가격·한 줄 정보 */
+.artist-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 4px 16px 28px; }
 .artist-card { border-radius: 16px; background: #131316; overflow: hidden; }
 .artist-card > button { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
-.artist-card-stage { position: relative; height: 196px; overflow: hidden; }
+.artist-card-stage { position: relative; height: 176px; overflow: hidden; }
 .artist-card.is-rare .artist-card-stage { display: grid; place-items: center; background: radial-gradient(60% 70% at 50% 55%, rgba(143, 193, 255, 0.14), transparent 70%); }
-.artist-card.is-rare .rare-fan { width: 180px; height: 170px; margin: 0; background: none; }
-.artist-card.is-rare .rare-card { width: 96px; }
-.artist-card.is-rare .rare-stamp { top: 70px; }
-.artist-card.sold .rare-card { opacity: 0.45; filter: grayscale(1); }
-.artist-card.is-normal .flow-stage { margin: 18px 0 0; height: 170px; }
-.artist-card.is-normal .flow-stage > .grade-band { top: 0; }
-.artist-card-info { display: grid !important; grid-template-columns: 1fr auto; row-gap: 2px; padding: 12px 16px 14px !important; border-top: 1px solid #1f1f24 !important; }
-.artist-card-title { display: flex; align-items: center; gap: 8px; }
-.artist-card-title b { font-size: 16px; font-weight: 800; }
-.artist-card-title em { font-style: normal; font-size: 12px; color: #8a8a8f; }
-.artist-card-price { font-size: 15px; font-weight: 700; }
-.artist-card-info small { grid-column: 1 / -1; color: #8f9bb0; font-size: 12px; }
+.artist-card.is-rare .rare-fan { width: 140px; height: 150px; margin: 0; background: none; }
+.artist-card.is-rare .rare-card { width: 76px; top: 14px; }
+.artist-card.is-rare .rare-stamp { top: 62px; }
 .artist-card.is-rare .rare-fan > .grade-band { display: none; }
+.artist-card.sold .rare-card { opacity: 0.45; filter: grayscale(1); }
 .artist-badges { position: absolute; top: 0; right: 0; z-index: 6; width: 52px; height: 40px; }
 .artist-badges .grade-band, .artist-badges .rare-hot { width: 52px; text-align: center; padding-left: 0; padding-right: 0; }
 .artist-card .grade-band { border-radius: 0 0 0 8px; }
+/* 일반: 앨범 커버 3장을 선반 위에 바닥 맞춰 세운다 */
+.artist-shelf { position: absolute; left: 10px; right: 10px; bottom: 26px; height: 112px; }
+.artist-cover { position: absolute; bottom: 0; max-height: 104px; max-width: 62%; object-fit: contain; filter: drop-shadow(2px 6px 9px rgba(0, 0, 0, 0.5)); }
+.artist-cover.c0 { left: 50%; transform: translateX(-50%); z-index: 3; }
+.artist-cover.c1 { left: 0; max-height: 78px; max-width: 42%; z-index: 2; filter: brightness(0.7) drop-shadow(2px 6px 9px rgba(0, 0, 0, 0.5)); }
+.artist-cover.c2 { right: 0; max-height: 78px; max-width: 42%; z-index: 2; filter: brightness(0.7) drop-shadow(2px 6px 9px rgba(0, 0, 0, 0.5)); }
+.artist-ledge { position: absolute; left: -4px; right: -4px; bottom: -8px; height: 8px; border-radius: 3px; background: linear-gradient(#3a3a40, #1d1d22); box-shadow: 0 6px 10px rgba(0, 0, 0, 0.6); }
+.artist-card-info { display: flex !important; flex-direction: column; gap: 2px; padding: 11px 12px 13px !important; border-top: 1px solid #1f1f24 !important; }
+.artist-card-title { display: flex; align-items: center; gap: 6px; }
+.artist-card-title b { font-size: 15px; font-weight: 800; }
+.artist-card-title em { font-style: normal; font-size: 11px; color: #8a8a8f; }
+.artist-card-price { font-size: 14px; font-weight: 700; color: #e6e6ea; }
+.artist-card-info small { color: #8f9bb0; font-size: 11px; }

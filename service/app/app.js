@@ -1610,10 +1610,11 @@ function artistFilterBar() {
 function artistProductCard(kind, item, group) {
   const rare = kind === "rare";
   const word = saleWord(item);
+  // 2등분 카드(2026-12-01): 레어 | 일반 나란히. 일반은 반 폭이라 캐러셀 대신 앨범 커버 3장을 선반 위에 세운 정지 이미지.
   // 등급 띠는 일반·레어 모두 카드 오른쪽 위 모서리에(부채꼴 안의 띠는 CSS로 숨긴다).
   const stage = rare
     ? `<span class="artist-badges">${gradeBand(true)}${!word && rareLeft(item) <= lowStockOf(item) ? `<span class="rare-hot">소량 재고</span>` : ""}</span>${rareFan(item, word ? `<span class="rare-stamp">${esc(word)}</span>` : "")}`
-    : flowStage(group);
+    : `${gradeBand(false)}<span class="artist-shelf">${displayCovers(group, 3).map((src, index) => `<img class="artist-cover c${index}" src="${esc(src)}" alt="" />`).join("")}<i class="artist-ledge" aria-hidden="true"></i></span>`;
   const info = rare
     ? `특전 ${new Set((item.cards || []).map((card) => card.unitId || card.code)).size || 1}종 · 한 번에 한 장`
     : `${albumNames(group).length || 1}개 앨범 · 한 번에 한 장`;
