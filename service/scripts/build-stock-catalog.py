@@ -80,6 +80,9 @@ GROUP_META = {
         price=12000,  # Normal 판매가 (2026-12-01 가격표)
         rarePrice=13000,  # Rare(특전) 판매가
         covers=["/assets/covers/CORTIS/01_CORTIS_GREENGREEN_cover.jpg"],
+        shelfCovers=[
+            "/assets/covers/CORTIS/shelf/01_CORTIS_GREENGREEN_shelf.png",
+        ],  # 선반 캐러셀 전용: 같은 정사각 투명 캔버스·같은 축척·바닥 맞춤(앨범 실물 비율)
         extra=[],
     ),
     "SEVENTEEN": dict(
@@ -96,6 +99,11 @@ GROUP_META = {
             "/assets/covers/SEVENTEEN/03_SEVENTEEN_NEW_poster.jpg",
             "/assets/covers/SEVENTEEN/04_SEVENTEEN_CARAT_LAND_poster.jpg",
         ],
+        shelfCovers=[
+            "/assets/covers/SEVENTEEN/shelf/02_SEVENTEEN_HAPPY_BURSTDAY_shelf.png",
+            "/assets/covers/SEVENTEEN/shelf/03_SEVENTEEN_NEW_shelf.png",
+            "/assets/covers/SEVENTEEN/shelf/04_SEVENTEEN_CARAT_LAND_shelf.png",
+        ],  # 선반 캐러셀 전용: 같은 정사각 투명 캔버스·같은 축척·바닥 맞춤(앨범 실물 비율)
         extra=["/assets/covers/SEVENTEEN/03_SEVENTEEN_NEW_JAPAN_poster.jpg"],
     ),
     "TWICE": dict(
@@ -112,6 +120,11 @@ GROUP_META = {
             "/assets/covers/TWICE/05_TWICE_THIS_IS_FOR_DELUXE_cover.jpg",
             "/assets/covers/TWICE/06_TWICE_THIS_IS_FOR_TOUR_poster.jpg",
         ],
+        shelfCovers=[
+            "/assets/covers/TWICE/shelf/05_TWICE_THIS_IS_FOR_shelf.png",
+            "/assets/covers/TWICE/shelf/05_TWICE_THIS_IS_FOR_DELUXE_shelf.png",
+            "/assets/covers/TWICE/shelf/06_TWICE_THIS_IS_FOR_TOUR_shelf.png",
+        ],  # 선반 캐러셀 전용: 같은 정사각 투명 캔버스·같은 축척·바닥 맞춤(앨범 실물 비율)
         extra=[],
     ),
     "BLACKPINK": dict(
@@ -128,6 +141,11 @@ GROUP_META = {
             "/assets/covers/BLACKPINK/07_BLACKPINK_DEADLINE_JENNIE_cover.jpg",
             "/assets/covers/BLACKPINK/07_BLACKPINK_DEADLINE_BLACK_cover.jpg",
         ],
+        shelfCovers=[
+            "/assets/covers/BLACKPINK/shelf/07_BLACKPINK_DEADLINE_shelf.png",
+            "/assets/covers/BLACKPINK/shelf/07_BLACKPINK_DEADLINE_JENNIE_shelf.png",
+            "/assets/covers/BLACKPINK/shelf/07_BLACKPINK_DEADLINE_BLACK_shelf.png",
+        ],  # 선반 캐러셀 전용: 같은 정사각 투명 캔버스·같은 축척·바닥 맞춤(앨범 실물 비율)
         extra=[
             "/assets/covers/BLACKPINK/08_BLACKPINK_DEADLINE_GOYANG_poster.jpg",  # 고양 MD 특전 포스터: 특전 유닛 전용
             "/assets/covers/BLACKPINK/07_BLACKPINK_DEADLINE_JISOO_cover.jpg",
@@ -149,6 +167,11 @@ GROUP_META = {
             "/assets/covers/BTS/09_BTS_ARIRANG_Rooted_in_Korea_cover.jpg",
             "/assets/covers/BTS/09_BTS_ARIRANG_Living_Legend_cover.jpg",
         ],
+        shelfCovers=[
+            "/assets/covers/BTS/shelf/09_BTS_ARIRANG_Rooted_in_Music_shelf.png",
+            "/assets/covers/BTS/shelf/09_BTS_ARIRANG_Rooted_in_Korea_shelf.png",
+            "/assets/covers/BTS/shelf/09_BTS_ARIRANG_Living_Legend_shelf.png",
+        ],  # 선반 캐러셀 전용: 같은 정사각 투명 캔버스·같은 축척·바닥 맞춤(앨범 실물 비율)
         extra=[],
     ),
 }
@@ -281,6 +304,7 @@ def build_catalog() -> None:
                 "price": meta["price"],
                 "groupPhoto": meta["groupPhoto"],
                 "covers": meta["covers"],
+                "shelfCovers": meta.get("shelfCovers", []),
                 "extra": meta["extra"],
             }
         )

@@ -14,6 +14,9 @@ const SHELF_GROUPS = [
     "covers": [
       "/assets/covers/CORTIS/01_CORTIS_GREENGREEN_cover.jpg"
     ],
+    "shelfCovers": [
+      "/assets/covers/CORTIS/shelf/01_CORTIS_GREENGREEN_shelf.png"
+    ],
     "extra": []
   },
   {
@@ -28,6 +31,11 @@ const SHELF_GROUPS = [
       "/assets/covers/SEVENTEEN/02_SEVENTEEN_HAPPY_BURSTDAY_cover.jpg",
       "/assets/covers/SEVENTEEN/03_SEVENTEEN_NEW_poster.jpg",
       "/assets/covers/SEVENTEEN/04_SEVENTEEN_CARAT_LAND_poster.jpg"
+    ],
+    "shelfCovers": [
+      "/assets/covers/SEVENTEEN/shelf/02_SEVENTEEN_HAPPY_BURSTDAY_shelf.png",
+      "/assets/covers/SEVENTEEN/shelf/03_SEVENTEEN_NEW_shelf.png",
+      "/assets/covers/SEVENTEEN/shelf/04_SEVENTEEN_CARAT_LAND_shelf.png"
     ],
     "extra": [
       "/assets/covers/SEVENTEEN/03_SEVENTEEN_NEW_JAPAN_poster.jpg"
@@ -46,6 +54,11 @@ const SHELF_GROUPS = [
       "/assets/covers/TWICE/05_TWICE_THIS_IS_FOR_DELUXE_cover.jpg",
       "/assets/covers/TWICE/06_TWICE_THIS_IS_FOR_TOUR_poster.jpg"
     ],
+    "shelfCovers": [
+      "/assets/covers/TWICE/shelf/05_TWICE_THIS_IS_FOR_shelf.png",
+      "/assets/covers/TWICE/shelf/05_TWICE_THIS_IS_FOR_DELUXE_shelf.png",
+      "/assets/covers/TWICE/shelf/06_TWICE_THIS_IS_FOR_TOUR_shelf.png"
+    ],
     "extra": []
   },
   {
@@ -60,6 +73,11 @@ const SHELF_GROUPS = [
       "/assets/covers/BLACKPINK/07_BLACKPINK_DEADLINE_cover.jpg",
       "/assets/covers/BLACKPINK/07_BLACKPINK_DEADLINE_JENNIE_cover.jpg",
       "/assets/covers/BLACKPINK/07_BLACKPINK_DEADLINE_BLACK_cover.jpg"
+    ],
+    "shelfCovers": [
+      "/assets/covers/BLACKPINK/shelf/07_BLACKPINK_DEADLINE_shelf.png",
+      "/assets/covers/BLACKPINK/shelf/07_BLACKPINK_DEADLINE_JENNIE_shelf.png",
+      "/assets/covers/BLACKPINK/shelf/07_BLACKPINK_DEADLINE_BLACK_shelf.png"
     ],
     "extra": [
       "/assets/covers/BLACKPINK/08_BLACKPINK_DEADLINE_GOYANG_poster.jpg",
@@ -80,6 +98,11 @@ const SHELF_GROUPS = [
       "/assets/covers/BTS/09_BTS_ARIRANG_Rooted_in_Music_cover.jpg",
       "/assets/covers/BTS/09_BTS_ARIRANG_Rooted_in_Korea_cover.jpg",
       "/assets/covers/BTS/09_BTS_ARIRANG_Living_Legend_cover.jpg"
+    ],
+    "shelfCovers": [
+      "/assets/covers/BTS/shelf/09_BTS_ARIRANG_Rooted_in_Music_shelf.png",
+      "/assets/covers/BTS/shelf/09_BTS_ARIRANG_Rooted_in_Korea_shelf.png",
+      "/assets/covers/BTS/shelf/09_BTS_ARIRANG_Living_Legend_shelf.png"
     ],
     "extra": []
   }

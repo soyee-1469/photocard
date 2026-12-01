@@ -1223,8 +1223,10 @@ function coverBox(src) {
 }
 
 // 진열용 이미지 목록: 앨범 커버만. 카드 뒷면이나 가짜 자리표시로 채우지 않는다(2026-11-24 결정).
+// 선반 캐러셀은 앨범 실물 비율을 살린 투명 PNG(shelfCovers)를 먼저 쓴다. 없으면 정사각 앨범 커버.
 function displayCovers(group, max = FLOW_MAX_COVERS) {
-  return (group.covers || []).slice(0, max);
+  const list = group.shelfCovers?.length ? group.shelfCovers : group.covers;
+  return (list || []).slice(0, max);
 }
 
 function shelfCopy(group) {
