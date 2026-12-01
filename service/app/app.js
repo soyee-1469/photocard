@@ -1226,7 +1226,8 @@ function coverBox(src) {
 // 진열용 이미지 목록: 앨범 커버만. 카드 뒷면이나 가짜 자리표시로 채우지 않는다(2026-11-24 결정).
 // 선반 캐러셀은 앨범 실물 비율을 살린 투명 PNG(shelfCovers)를 먼저 쓴다. 없으면 정사각 앨범 커버.
 function displayCovers(group, max = FLOW_MAX_COVERS) {
-  const list = group.shelfCovers?.length ? group.shelfCovers : group.covers;
+  const custom = (registerPack(group.id)?.shelfCovers || []).filter(Boolean);
+  const list = custom.length ? custom : group.shelfCovers?.length ? group.shelfCovers : group.covers;
   return (list || []).slice(0, max);
 }
 
@@ -1265,10 +1266,13 @@ function gradeBand(rare) {
 }
 
 function rareUnit(id) {
-  return (typeof ALBUM_UNITS !== "undefined" ? ALBUM_UNITS : []).find((unit) => unit.id === id) || {};
+  return adminUnitOf(id) || (typeof ALBUM_UNITS !== "undefined" ? ALBUM_UNITS : []).find((unit) => unit.id === id) || {};
 }
 
 function rareBacks(item, max = 3) {
+  // 관리자가 대표 이미지(뒷면)를 골라 두었으면 그것을 쓴다.
+  const picked = (registerPack(item.id)?.heroBacks || []).filter(Boolean);
+  if (picked.length) return picked.slice(0, max);
   const out = [];
   const units = new Set();
   (item.cards || []).forEach((card) => {
@@ -1302,6 +1306,12 @@ function rareFan(item, extra = "") {
 // 레어는 남은 장수를 보여 주지 않는다(구성 숫자 없애기, 2026-12-01). 이 수 이하로 남으면 '마감 임박'만.
 const RARE_LOW = 5;
 
+// 관리자에서 상품마다 '마감 임박' 기준을 바꿀 수 있다(없으면 RARE_LOW).
+function lowStockOf(item) {
+  const value = Number(registerPack(item?.id)?.lowStock);
+  return Number.isFinite(value) && value > 0 ? value : RARE_LOW;
+}
+
 function rareLeft(item) {
   return (item.cards || []).reduce((sum, card) => sum + (Number(card.stock) > 0 ? Number(card.stock) : 0), 0);
 }
@@ -1315,7 +1325,7 @@ function rareTile(item) {
   return `
     <button type="button" class="rare-tile${word ? " sold" : ""}" data-open="${esc(item.id)}" data-hero="rare">
       ${word ? `<span class="rare-stamp">${esc(word)}</span>` : ""}
-      ${rareFan(item, !word && rareLeft(item) <= RARE_LOW ? `<span class="rare-hot">마감 임박</span>` : "")}
+      ${rareFan(item, !word && rareLeft(item) <= lowStockOf(item) ? `<span class="rare-hot">마감 임박</span>` : "")}
       <strong class="rare-name">${esc(item.artist)}</strong>
       <span class="rare-row"><b>${listPrice(item.price)}</b></span>
       <span class="rare-chips">${chips}</span>
@@ -1323,6 +1333,12 @@ function rareTile(item) {
 }
 
 // 관리자에서 '미노출'로 둔 상품은 홈·목록에서 뺀다. 관리자 저장본이 없으면 노출.
+// 관리자에서 정한 홈 노출 순서(pack.sort). 없으면 원래 순서.
+function homeOrder(id) {
+  const value = Number(registerPack(id)?.sort);
+  return Number.isFinite(value) ? value : 999;
+}
+
 function shownOnHome(id) {
   const pack = registerPack(id);
   if (!pack) return true;
@@ -1333,6 +1349,7 @@ function homeRareItems(query) {
   return catalog()
     .filter((item) => RARE_LIST.some((rare) => rare.id === item.id))
     .filter((item) => shownOnHome(item.id) && saleOf(item) !== "draft")
+    .sort((a, b) => homeOrder(a.id) - homeOrder(b.id))
     .filter((item) => !query || `${item.artist} ${item.artistId} ${rareBadgeLabels(item).join(" ")}`.toLowerCase().includes(query));
 }
 
@@ -1393,7 +1410,7 @@ function rareListPage() {
 }
 
 function homeShelfGroups(query) {
-  return SHELF_GROUPS.filter((group) => shownOnHome(group.id)).filter((group) => {
+  return SHELF_GROUPS.filter((group) => shownOnHome(group.id)).sort((a, b) => homeOrder(a.id) - homeOrder(b.id)).filter((group) => {
     if (!query) return true;
     const hay = `${group.artist} ${group.artistId} ${group.kinds}종`.toLowerCase();
     return hay.includes(query);
@@ -2899,6 +2916,8 @@ function wished() {
 
 function albumUnitOf(id) {
   if (!id) return null;
+  const custom = adminUnitOf(id);
+  if (custom) return custom;
   return (typeof ALBUM_UNITS !== "undefined" ? ALBUM_UNITS : []).find((unit) => unit.id === id) || null;
 }
 
@@ -2981,7 +3000,7 @@ function detail(item) {
   } else if (rare) {
     // 상세에서도 홈 카드와 같은 규칙으로 '마감 임박'(RARE 띠 아래) 또는 '품절'을 보여 준다.
     const word = saleWord(item);
-    const extra = word ? `<span class="rare-stamp">${esc(word)}</span>` : (rareLeft(item) <= RARE_LOW ? `<span class="rare-hot">마감 임박</span>` : "");
+    const extra = word ? `<span class="rare-stamp">${esc(word)}</span>` : (rareLeft(item) <= lowStockOf(item) ? `<span class="rare-hot">마감 임박</span>` : "");
     hero = `<div class="detail-hero rare-hero${word ? " sold" : ""}">${rareFan(item, extra)}</div>`;
   }
   return `
@@ -3593,6 +3612,7 @@ function draw(item, count) {
   }
   if (!picked.length) return;
   if (tracked) saveRegisterStock(item, stockCards);
+  trackStat("sale", item.id, picked.length);
   persistPurchase({
     id: `PU_${Date.now()}`,
     kind: "purchase",
@@ -6589,6 +6609,7 @@ app.addEventListener("click", (event) => {
       return;
     }
     state.productId = open.dataset.open;
+    trackStat("view", state.productId);
     state.productFrom = state.screen;
     state.detailHero = ["artist", "sflow", "rare"].includes(open.dataset.hero) ? open.dataset.hero : "";
     state.screen = "detail";
@@ -6636,6 +6657,7 @@ app.addEventListener("click", (event) => {
     if (saleWord(buying)) return;
     if (!drawableCards(buying).length) return;
     if (!canDrawCount(buying, count)) return;
+    trackStat("buy", buying.id, count);
     state.sheet = count;
     state.walletPick = false;
   } else if (pay) {

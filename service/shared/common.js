@@ -107,3 +107,44 @@ function readNoticeStore() {
   }
   return structuredClone(DEFAULT_NOTICES);
 }
+
+// ── 상품 인기 집계(2026-12-01) ──
+// 손님 개인 정보 없이 상품별 합계만 쌓는다: view(상세 조회) · buy(뽑기 버튼) · sale(결제 완료, n=장수).
+// 지금은 이 브라우저에만 쌓인다. 서버가 붙으면 trackStat 안쪽만 API 호출로 바꾸면 된다.
+const STATS_KEY = "photocard-stats-v1";
+const STATS_MAX = 20000;
+function readStats() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STATS_KEY) || "null");
+    if (saved && Array.isArray(saved.events)) return saved;
+  } catch (error) {
+    console.warn(error);
+  }
+  return { events: [] };
+}
+function trackStat(type, productId, n = 1) {
+  if (!productId) return;
+  try {
+    const store = readStats();
+    store.events.push({ t: Date.now(), type, id: productId, n: Number(n) || 1 });
+    if (store.events.length > STATS_MAX) store.events.splice(0, store.events.length - STATS_MAX);
+    localStorage.setItem(STATS_KEY, JSON.stringify(store));
+  } catch (error) {
+    console.warn(error);
+  }
+}
+
+// 관리자에서 고친 구성 묶음(특전 종류·판매처). 상품(pack)의 units에 같은 id로 덮어쓰거나 새로 더한다.
+function adminUnitOf(id) {
+  if (!id) return null;
+  try {
+    const store = JSON.parse(localStorage.getItem(REGISTER_KEY) || "null");
+    for (const pack of store?.packs || []) {
+      const found = (pack.units || []).find((unit) => unit.id === id);
+      if (found) return found;
+    }
+  } catch (error) {
+    console.warn(error);
+  }
+  return null;
+}

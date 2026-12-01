@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>포토카드 관리자 (새 버전)</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    <link rel="stylesheet" href="./admin.css?v=2" />
+  </head>
+  <body>
+    <aside class="nav">
+      <p class="brand">포토카드 관리자 <small>새 버전 · 1단계</small></p>
+      <button type="button" data-page="products" class="on">상품</button>
+      <button type="button" data-page="popular">인기 상품</button>
+      <p class="nav-group">아직 옮기지 않은 메뉴</p>
+      <a href="../register/" target="_blank" rel="noopener">기존 관리자 열기 ↗</a>
+      <a href="../app/" target="_blank" rel="noopener">손님 앱 열기 ↗</a>
+      <p class="nav-note">저장은 지금 이 브라우저에만 돼요. 같은 브라우저의 손님 앱에 바로 반영돼요. 서버가 붙으면 <code>store.js</code>의 읽기·쓰기만 API로 바꾸면 돼요.</p>
+    </aside>
+    <main id="main"></main>
+    <p class="toast" id="toast" hidden></p>
+    <script src="../shared/stock-catalog.js?v=10"></script>
+    <script src="../shared/common.js?v=4"></script>
+    <script src="../register/data.js?v=21"></script>
+    <script src="./store.js?v=1"></script>
+    <script src="./admin.js?v=1"></script>
+  </body>
+</html>
