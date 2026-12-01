@@ -4357,3 +4357,21 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 
 /* 레어 목록 맨 아래: 구성 종류 수(특전 N종) */
 .rare-kinds { display: block; margin-top: 2px; color: #8f9bb0; font-size: 12px; font-weight: 600; }
+
+/* 가수 페이지: 레어는 넓은 카드(왼쪽 부채꼴 · 오른쪽 정보), 일반은 홈과 같은 선반 한 줄 */
+.artist-products { padding-top: 8px; }
+.artist-block { padding: 0 16px 22px; }
+.artist-block h2 { margin: 0 0 4px; color: #f4f1ea; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+.artist-rare .rare-tile {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  grid-template-rows: 1fr auto auto 1fr;
+  column-gap: 16px;
+  width: 100%;
+  align-items: start;
+}
+.artist-rare .rare-fan { grid-column: 1; grid-row: 1 / span 4; margin: 0; }
+.artist-rare .rare-name { grid-column: 2; grid-row: 2; font-size: 18px; }
+.artist-rare .rare-row { grid-column: 2; grid-row: 3; }
+.artist-rare .rare-kinds { grid-column: 2; grid-row: 4; }
+.artist-rare .rare-stamp { left: 75px; }

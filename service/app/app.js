@@ -1605,38 +1605,42 @@ function artistFilterBar() {
     </div>`;
 }
 
+// 가수 페이지(2026-12-01): 상단 프로필을 누르면 그 가수의 레어·일반 상품을 함께 보여 준다.
+// 가수마다 상품이 종류별로 하나라 캐러셀 없이 세로로 쌓는다: 레어(넓은 카드) → 일반(홈과 같은 선반 한 줄).
 function artistPage() {
   const profile = artistProfiles().find((item) => item.id === state.profile);
   if (!profile) return home();
-  const query = state.catalogQuery.trim().toLowerCase();
-  const mine = catalog().filter((item) => listed(item) && item.artistId === profile.id);
-  const items = mine
-    .filter((item) => state.catalogFilter === "all" || eventKindOf(item) === state.catalogFilter)
-    .filter((item) => !state.excludeSold || saleOf(item) !== "out")
-    .filter((item) => !query || productHaystack(item).includes(query));
-  const search = state.catalogSearch
-    ? `<label class="catalog-search">
-        <input data-field="catalogQuery" value="${esc(state.catalogQuery)}" placeholder="앨범, 이벤트" />
-        <button type="button" data-catalog-search-close>취소</button>
-      </label>`
-    : "";
+  const rare = homeRareItems("").filter((item) => item.artistId === profile.id);
+  const groups = homeShelfGroups("").filter((group) => group.artistId === profile.id);
+  const count = rare.length + groups.length;
+  const rareBlock = rare.length ? `
+      <section class="artist-block">
+        <h2>레어 랜덤</h2>
+        <p class="rare-sub">한 번에 한 장, 특전 카드만 나와요</p>
+        <div class="artist-rare">${rare.map(rareTile).join("")}</div>
+      </section>` : "";
+  const normalBlock = groups.length ? `
+      <section class="artist-block album-section sflow-section">
+        <h2>일반 랜덤</h2>
+        <p class="rare-sub">앨범 포토카드 중 랜덤으로 한 장씩 나와요</p>
+        <div class="flow rows">${groups.map(shelfFlowRow).join("")}</div>
+      </section>` : "";
   return `
     <header class="bar">
       <button data-back="${state.profileFrom === "artists" ? "artists" : "home"}" aria-label="뒤로">←</button>
       <h1>${esc(profile.name)}</h1>
-      <button type="button" class="icon-btn" data-catalog-search aria-label="검색">${searchIcon()}</button>
+      ${menuButton()}
     </header>
     <div class="scroll">
-      ${search}
       <div class="catalog-head">
         <img src="${profile.image}" alt="" />
         <div>
           <strong>${esc(profile.name)}</strong>
-          <span>총 ${mine.length}개 상품</span>
+          <span>${count ? `상품 ${count}개` : "준비 중인 상품이에요"}</span>
         </div>
       </div>
-      ${artistFilterBar()}
-      ${items.length ? catalogGrid(items) : `<p class="empty catalog-empty">${query ? "찾는 상품이 없어요." : "이 분류의 상품이 없어요."}</p>`}
+      <div class="shelf-wrap home-two artist-products">${rareBlock}${normalBlock}</div>
+      ${count ? "" : `<p class="empty catalog-empty">아직 판매 중인 상품이 없어요.</p>`}
     </div>
   `;
 }
@@ -6819,20 +6823,11 @@ app.addEventListener("click", (event) => {
       state.profileFrom = "";
       state.screen = "artists";
     } else {
-      // 가수 프로필은 그 가수 랜덤 상품 상세로 바로 간다(2026-11-24, 가수별 상품이라서).
-      // 상품이 없는 가수만 예전 앨범 목록 화면으로.
-      const group = SHELF_GROUPS.find((entry) => entry.artistId === profile.dataset.profile);
-      if (group) {
-        state.productId = group.id;
-        state.productFrom = state.screen;
-        state.detailHero = "artist";
-        state.screen = "detail";
-        state.sheet = null;
-      } else {
-        state.profileFrom = fromArtists ? "artists" : "";
-        state.profile = profile.dataset.profile;
-        state.screen = "artist";
-      }
+      // 가수 프로필은 그 가수의 레어·일반 상품을 모은 가수 페이지로 간다(2026-12-01).
+      state.profileFrom = fromArtists ? "artists" : "";
+      state.profile = profile.dataset.profile;
+      state.screen = "artist";
+      state.sheet = null;
     }
   } else if (searchOpenBtn) {
     state.searchOpen = true;
