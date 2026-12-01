@@ -3623,13 +3623,27 @@ function beginOpen() {
 const DECK_RING_COUNT = 10;
 const DECK_RING_RADIUS = 118;
 
+// 포장 개수: 구성 6종 이상은 원형 10개, 그 밖은 부채꼴 5개.
+// 단, 뽑기 전 남은 재고가 5장보다 적으면 남은 장수만큼만 부채꼴로 보여 준다(2026-12-01).
+// 이 화면은 결제·뽑기 뒤라 재고가 이미 줄었으므로, 이번에 뽑은 장수를 더해 뽑기 전 재고로 본다.
 function deckCount() {
-  const kinds = product(state.productId)?.cards?.length || 0;
-  return kinds > DECK_FAN.length ? DECK_RING_COUNT : DECK_FAN.length;
+  const item = product(state.productId);
+  const kinds = item?.cards?.length || 0;
+  const base = kinds > DECK_FAN.length ? DECK_RING_COUNT : DECK_FAN.length;
+  if (!item || !packCards(item).some(stockTracked)) return base;
+  const before = packStock(item) + (state.reveal?.length || 0);
+  return before < DECK_FAN.length ? Math.max(1, before) : base;
 }
 
 function fanSpots(n) {
-  if (n <= DECK_FAN.length) return DECK_FAN.slice(0, n);
+  if (n === DECK_FAN.length) return DECK_FAN;
+  // 5개보다 적으면 가운데를 기준으로 같은 간격·기울기로 펼친다(1개면 가운데 하나).
+  if (n < DECK_FAN.length) {
+    return Array.from({ length: n }, (_, i) => {
+      const offset = i - (n - 1) / 2;
+      return { x: Math.round(offset * 52.5), y: Math.round(offset * offset * 4), r: Math.round(offset * 9) };
+    });
+  }
   return Array.from({ length: n }, (_, i) => {
     const angle = (i / n) * 360;
     const rad = (angle * Math.PI) / 180;
@@ -3638,7 +3652,7 @@ function fanSpots(n) {
 }
 
 // 5장 뽑기: 1장과 같은 선택 → 연출 → 찢기 흐름을 포장마다 되풀이한다. 연 카드는 위에 쌓인다.
-// 포장은 매번 5개 그대로 펼친다(줄이지 않는다). 뽑기는 매번 무작위라 포장 수가 남은 장수를 뜻하지 않기 때문.
+// 포장은 5개(또는 원형 10개)로 펼치되, 남은 재고가 5장보다 적으면 그 장수만큼만 펼친다.
 // 5장 뽑기 안내 둘째 줄: "5장 중 첫 번째 카드입니다." (숫자 1 / 5 대신 순서말)
 const DECK_ORDINALS = ["첫", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열"];
 function deckOrderNote(index, count) {
