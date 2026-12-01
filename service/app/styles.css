@@ -4280,3 +4280,13 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .detail-hero.rare-hero { display: grid; place-items: center; padding: 18px 0 8px; }
 .detail-hero.rare-hero .rare-fan { width: 260px; height: 230px; }
 .detail-hero.rare-hero .rare-card { width: 128px; }
+
+/* 레어 특전 머리: 제목 + 오른쪽 전체보기 */
+.rare-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.shelf-wrap.home-two .rare-section .rare-head h2 { margin-bottom: 4px; }
+.rare-all { border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 4px 0 4px 8px; }
+.rare-all span { font-size: 16px; margin-left: 2px; }
+/* 전체보기: 2열 목록 */
+.rare-list-sub { padding: 14px 16px 0; }
+.rare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 16px 28px; }
+.rare-grid .rare-tile { flex: none; width: auto; min-width: 0; }

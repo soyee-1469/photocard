@@ -1348,6 +1348,17 @@ function startRareRail() {
   }, 3000);
 }
 
+// 레어 특전 전체보기: 홈 레일과 같은 카드를 2열 목록으로 쭉 보여 준다.
+function rareListPage() {
+  const items = homeRareItems("");
+  return `
+    ${topBar("레어 특전")}
+    <div class="scroll">
+      <p class="rare-sub rare-list-sub">한 번에 한 장, 특전 카드만 나와요 · ${items.length}개 상품</p>
+      ${items.length ? `<div class="rare-grid">${items.map(rareTile).join("")}</div>` : `<p class="empty">판매 중인 레어 특전이 없어요.</p>`}
+    </div>`;
+}
+
 function homeShelfGroups(query) {
   return SHELF_GROUPS.filter((group) => {
     if (!query) return true;
@@ -1590,7 +1601,10 @@ function home() {
     : `
       ${rareRail ? `
       <section class="home-section rare-section">
-        <h2>레어 특전 <span class="rare-badge">RARE</span></h2>
+        <div class="rare-head">
+          <h2>레어 특전 <span class="rare-badge">RARE</span></h2>
+          <button type="button" class="rare-all" data-nav="rare-list">전체보기 <span aria-hidden="true">›</span></button>
+        </div>
         <p class="rare-sub">한 번에 한 장, 특전 카드만 나와요</p>
         ${rareRail}
       </section>` : ""}
@@ -2945,7 +2959,7 @@ function detail(item) {
   }
   return `
     <header class="bar">
-      <button data-back="${state.productFrom === "artist" || state.productFrom === "artists" ? state.productFrom : ""}" aria-label="뒤로">←</button>
+      <button data-back="${["artist", "artists", "rare-list"].includes(state.productFrom) ? state.productFrom : ""}" aria-label="뒤로">←</button>
       <h1>${esc(item.artist)}</h1>
       ${menuButton()}
     </header>
@@ -6083,6 +6097,7 @@ function render() {
   else if (state.tab === "album") view = album();
   else if (state.tab === "ship" || state.screen === "ship") view = ship();
   else if (state.screen === "artists") view = artistsPage();
+  else if (state.screen === "rare-list") view = rareListPage();
   else if (state.screen === "artist") view = artistPage();
   else if (state.screen === "notice") view = notices();
   else if (state.screen === "settings") view = settings();
@@ -6483,6 +6498,9 @@ app.addEventListener("click", (event) => {
       state.tab = "home";
       state.screen = "notice";
       state.noticeOpen = -1;
+    } else if (name === "rare-list") {
+      state.tab = "home";
+      state.screen = "rare-list";
     } else if (name === "inquiry") {
       state.tab = "home";
       state.screen = "inquiry";
@@ -6510,6 +6528,9 @@ app.addEventListener("click", (event) => {
     if (to === "notice-list") {
       state.noticeOpen = -1;
       state.screen = "notice";
+    } else if (to === "rare-list") {
+      state.screen = "rare-list";
+      state.tab = "home";
     } else if (to === "exit") {
       history.back();
       return;
