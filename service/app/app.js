@@ -241,6 +241,7 @@ const state = {
   historyWallet: "",
   historyPicker: false,
   noticeOpen: -1, // 공지사항 상세로 연 공지(보이는 목록의 순번). -1이면 목록.
+  exConfirm: false, // 교환 확인 시트(되돌릴 수 없어서 한 번 더 묻는다)
   walletPick: false, // 교환·채우기·받기 화면의 사용 지갑 드롭다운
   historyOpen: null,
   exDate: "",
@@ -4954,7 +4955,7 @@ function walletCard(w) {
       <div class="wallet-addr">
         ${w.main ? `<span class="wallet-star" aria-label="대표 지갑">${WALLET_SVG.starFill}</span>` : ""}
         <span class="wallet-logo" aria-hidden="true">${WALLET_SVG.ghost}</span>
-        <span class="wallet-short">${esc(shortAddr(w.full))}</span>
+        <span class="wallet-short"><b>${esc(w.name)}</b><small>${esc(shortAddr(w.full))}</small></span>
         <button type="button" data-wallet-copy="${esc(w.full)}" aria-label="주소 복사">${icon("copy")}</button>
         <button type="button" data-soon="QR" aria-label="QR">${icon("qr")}</button>
         <button type="button" data-soon="익스플로러" aria-label="익스플로러에서 보기">${icon("external")}</button>
@@ -5605,6 +5606,28 @@ function exchangeForm() {
   `;
 }
 
+// 교환 확인 시트: 교환은 되돌릴 수 없어서 [교환하기]를 누르면 수량·지갑을 한 번 더 보여 주고 묻는다.
+function exchangeConfirmSheet() {
+  if (!state.exConfirm || state.screen !== "exchange-form" || !exchangeReady()) return "";
+  const { tott, tp } = exchangeAmounts();
+  const w = currentWallet();
+  return `
+    <div class="sheet-bg">
+      <div class="sheet light-sheet ex-sheet">
+        <span class="sheet-grab"></span>
+        <h2>이대로 교환할까요?</h2>
+        <section class="ex-card ex-preview">
+          <div class="ex-line"><span>사용할 TOTT</span><strong class="ex-inline">- ${tottText(tott)} <small>TOTT</small></strong></div>
+          <div class="ex-line"><span>받을 TP</span><strong class="green ex-inline">+ ${tpText(tp)} <span class="coin-mark tp" aria-hidden="true">TP</span></strong></div>
+          <div class="ex-line ex-group"><span>지갑</span><strong class="ex-wallet">${esc(w.name)}<small>${esc(shortAddr(w.full))}</small></strong></div>
+        </section>
+        <p class="ex-sheet-note">${icon("info")}<span>교환된 TP는 다시 TOTT로 바꿀 수 없고, 다른 지갑으로 옮길 수 없어요.</span></p>
+        <button class="primary" type="button" data-ex-run>교환하기</button>
+        <button class="ghost" type="button" data-sheet-close>취소</button>
+      </div>
+    </div>`;
+}
+
 // 입력 중에는 전체 render 없이 반대쪽 값·예상·버튼만 갱신한다(포커스 유지).
 
 function syncExchangeForm() {
@@ -5692,7 +5715,7 @@ function exchangeDone() {
       </section>
       <section class="ex-card ex-done-meta">
         <div class="ex-line"><span>적용 환율</span><strong>${esc(done.rate)}</strong></div>
-        <div class="ex-line"><span>지갑</span><strong>${esc(wallet.name || "")}</strong></div>
+        <div class="ex-line"><span>지갑</span><strong class="ex-wallet">${esc(wallet.name || "")}<small>${esc(shortAddr(wallet.full))}</small></strong></div>
         <div class="ex-line"><span>교환 시각</span><strong>${when}</strong></div>
       </section>
       <p class="ex-done-note">${icon("info")}<span>교환된 TP는 다시 TOTT로 바꿀 수 없어요.</span></p>
@@ -6065,7 +6088,7 @@ function render() {
   else if (state.screen === "settings") view = settings();
   else if (SUPPORT_PAGES[state.screen]) view = supportPage(state.screen);
   else if (state.screen === "inquiry") view = inquiryPage();
-  app.innerHTML = view + drawer() + sheet() + walletSheet() + walletRenameModal() + (state.toast ? `<p class="toast">${esc(state.toast)}</p>` : "");
+  app.innerHTML = view + drawer() + sheet() + walletSheet() + exchangeConfirmSheet() + walletRenameModal() + (state.toast ? `<p class="toast">${esc(state.toast)}</p>` : "");
   blurFronts();
   protectFronts();
   startBanner();
@@ -6159,6 +6182,7 @@ app.addEventListener("click", (event) => {
   const exPct = event.target.closest("[data-ex-pct]");
   const exMode = event.target.closest("[data-ex-mode]");
   const exConfirm = event.target.closest("[data-ex-confirm]");
+  const exRun = event.target.closest("[data-ex-run]");
   const goExchange = event.target.closest("[data-go-exchange]");
   const goReceive = event.target.closest("[data-go-receive]");
   const walletLink = event.target.closest("[data-wallet-link]");
@@ -6322,7 +6346,11 @@ app.addEventListener("click", (event) => {
   } else if (exMode) {
     state.exMode = exMode.dataset.exMode === "tp" ? "tp" : "tott";
   } else if (exConfirm) {
-    if (exConfirm.disabled || !runExchange()) return;
+    if (exConfirm.disabled || !exchangeReady()) return;
+    state.exConfirm = true;
+  } else if (exRun) {
+    state.exConfirm = false;
+    if (!runExchange()) return;
     state.exDone = { ...state.exchanges[0], balanceAfter: state.balance, rate: exchangeRateLine() };
     state.screen = "exchange-done";
   } else if (exReturn) {
@@ -6414,6 +6442,7 @@ app.addEventListener("click", (event) => {
       if (name === "fill") state.fillSol = "";
       if (name === "wallet") state.walletReturn = null;
       if (name === "exchange-form") {
+        state.exConfirm = false;
         state.exTott = "";
         state.exTp = "";
         state.exMode = "tott";
@@ -6714,7 +6743,9 @@ app.addEventListener("click", (event) => {
     persistWallet();
     toast("토마톡 지갑을 연결했어요.");
   } else if (sheetClose || event.target.classList.contains("sheet-bg")) {
-    state.sheet = null;
+    // 교환 확인 시트만 떠 있으면 그것만 닫는다(결제 시트 상태는 그대로)
+    if (state.exConfirm) state.exConfirm = false;
+    else state.sheet = null;
     state.walletSheet = null;
   } else {
     return;
