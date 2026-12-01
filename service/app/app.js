@@ -1303,10 +1303,10 @@ function rareFan(item, extra = "") {
   return `<span class="rare-fan">${rareBacks(item).map((back) => `<span class="rare-card" aria-hidden="true"><img src="${esc(photo(back))}" alt="" /></span>`).join("")}${gradeBand(true)}${extra}</span>`;
 }
 
-// 레어는 남은 장수를 보여 주지 않는다(구성 숫자 없애기, 2026-12-01). 이 수 이하로 남으면 '마감 임박'만.
+// 레어는 남은 장수를 보여 주지 않는다(구성 숫자 없애기, 2026-12-01). 이 수 이하로 남으면 '소량 재고'만.
 const RARE_LOW = 5;
 
-// 관리자에서 상품마다 '마감 임박' 기준을 바꿀 수 있다(없으면 RARE_LOW).
+// 관리자에서 상품마다 '소량 재고' 기준을 바꿀 수 있다(없으면 RARE_LOW).
 function lowStockOf(item) {
   const value = Number(registerPack(item?.id)?.lowStock);
   return Number.isFinite(value) && value > 0 ? value : RARE_LOW;
@@ -1325,7 +1325,7 @@ function rareTile(item) {
   return `
     <button type="button" class="rare-tile${word ? " sold" : ""}" data-open="${esc(item.id)}" data-hero="rare">
       ${word ? `<span class="rare-stamp">${esc(word)}</span>` : ""}
-      ${rareFan(item, !word && rareLeft(item) <= lowStockOf(item) ? `<span class="rare-hot">마감 임박</span>` : "")}
+      ${rareFan(item, !word && rareLeft(item) <= lowStockOf(item) ? `<span class="rare-hot">소량 재고</span>` : "")}
       <strong class="rare-name">${esc(item.artist)}</strong>
       <span class="rare-row"><b>${listPrice(item.price)}</b></span>
       <span class="rare-chips">${chips}</span>
@@ -3001,9 +3001,9 @@ function detail(item) {
   } else if (state.detailHero === "sflow" && group) {
     hero = `<div class="detail-hero flow-hero sflow-hero">${flowStage(group)}</div>`;
   } else if (rare) {
-    // 상세에서도 홈 카드와 같은 규칙으로 '마감 임박'(RARE 띠 아래) 또는 '품절'을 보여 준다.
+    // 상세에서도 홈 카드와 같은 규칙으로 '소량 재고'(RARE 띠 아래) 또는 '품절'을 보여 준다.
     const word = saleWord(item);
-    const extra = word ? `<span class="rare-stamp">${esc(word)}</span>` : (rareLeft(item) <= lowStockOf(item) ? `<span class="rare-hot">마감 임박</span>` : "");
+    const extra = word ? `<span class="rare-stamp">${esc(word)}</span>` : (rareLeft(item) <= lowStockOf(item) ? `<span class="rare-hot">소량 재고</span>` : "");
     hero = `<div class="detail-hero rare-hero${word ? " sold" : ""}">${rareFan(item, extra)}</div>`;
   }
   return `
