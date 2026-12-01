@@ -1325,16 +1325,14 @@ function rareLeft(item) {
 function rareTile(item) {
   const word = saleWord(item);
   const labels = rareBadgeLabels(item);
-  // 특전 뱃지는 한 줄만(첫 특전 + 나머지 개수). 줄 수가 달라 카드 높이가 들쭉날쭉해지지 않게 한다.
-  const chips = labels.slice(0, 1).map((label) => `<span class="rare-chip">${esc(label)}</span>`).join("")
-    + (labels.length > 1 ? `<span class="rare-chip more">+${labels.length - 1}</span>` : "");
+  // 목록 맨 아래는 구성 종류 수만(특전 묶음 수, 2026-12-01). 특전 이름은 상세 구성에서 보여 준다.
   return `
     <button type="button" class="rare-tile${word ? " sold" : ""}" data-open="${esc(item.id)}" data-hero="rare">
       ${word ? `<span class="rare-stamp">${esc(word)}</span>` : ""}
       ${rareFan(item, !word && rareLeft(item) <= lowStockOf(item) ? `<span class="rare-hot">소량 재고</span>` : "")}
       <strong class="rare-name">${esc(item.artist)}</strong>
       <span class="rare-row"><b>${listPrice(item.price)}</b></span>
-      <span class="rare-chips">${chips}</span>
+      <span class="rare-kinds">특전 ${new Set((item.cards || []).map((card) => card.unitId || card.code)).size || 1}종</span>
     </button>`;
 }
 
