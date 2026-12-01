@@ -1292,10 +1292,10 @@ function rareBadgeLabels(item) {
   return [...new Set(labels.filter(Boolean))];
 }
 
-function rareFan(item) {
+function rareFan(item, extra = "") {
   // 빛은 카드마다 따로 지나간다(카드 모양·기울기를 따라가게). 사각형 하나로 덮지 않는다.
   // 띠는 카드 뒤에 둔다(.rare-card:nth-child 순서가 밀리지 않게).
-  return `<span class="rare-fan">${rareBacks(item).map((back) => `<span class="rare-card" aria-hidden="true"><img src="${esc(photo(back))}" alt="" /></span>`).join("")}${gradeBand(true)}</span>`;
+  return `<span class="rare-fan">${rareBacks(item).map((back) => `<span class="rare-card" aria-hidden="true"><img src="${esc(photo(back))}" alt="" /></span>`).join("")}${gradeBand(true)}${extra}</span>`;
 }
 
 // 레어는 남은 장수를 보여 주지 않는다(구성 숫자 없애기, 2026-12-01). 이 수 이하로 남으면 '마감 임박'만.
@@ -1314,9 +1314,9 @@ function rareTile(item) {
   return `
     <button type="button" class="rare-tile${word ? " sold" : ""}" data-open="${esc(item.id)}" data-hero="rare">
       ${word ? `<span class="rare-stamp">${word === "품절" ? "SOLD OUT" : esc(word)}</span>` : ""}
-      ${rareFan(item)}
+      ${rareFan(item, !word && rareLeft(item) <= RARE_LOW ? `<span class="rare-hot">마감 임박</span>` : "")}
       <strong class="rare-name">${esc(item.artist)}</strong>
-      <span class="rare-row"><b>${listPrice(item.price)}</b><em>${word || (rareLeft(item) <= RARE_LOW ? "마감 임박" : "")}</em></span>
+      <span class="rare-row"><b>${listPrice(item.price)}</b><em>${word || ""}</em></span>
       <span class="rare-chips">${chips}</span>
     </button>`;
 }
