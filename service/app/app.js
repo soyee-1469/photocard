@@ -807,10 +807,11 @@ function productName(item) {
 }
 
 // 구성 종수 기준으로 안내하고, 품절로 지금 뽑을 수 있는 종수가 줄었으면 그것도 같이 적는다.
-function lineup(count, drawable) {
+function lineup(count, drawable, minKinds = MIN_DRAWABLE_KINDS) {
   const base = `${count}종 중 랜덤 1장`;
   if (drawable == null || drawable >= count) return base;
-  if (drawable < MIN_DRAWABLE_KINDS) return `${base} · 뽑을 수 있는 종류가 ${drawable}종뿐이라 판매를 멈췄어요`;
+  if (drawable === 0) return `${base} · 모두 나갔어요`;
+  if (drawable < minKinds) return `${base} · 뽑을 수 있는 종류가 ${drawable}종뿐이라 판매를 멈췄어요`;
   return `${base} · 지금 ${drawable}종 뽑기 가능`;
 }
 
@@ -922,15 +923,26 @@ const SALE_WORD = { on: "", out: "품절", soon: "입고예정", stop: "판매�
 // 뽑을 수 있는 종류가 이 수보다 적으면 자동 판매중지(2026-11-24 결정). 랜덤이 성립하지 않기 때문.
 const MIN_DRAWABLE_KINDS = 2;
 
+// 레어(특전) 상품은 예외: 마지막 1장까지 판다(2026-12-01 결정). 다 나가면 품절.
+function isRareItem(item) {
+  return Boolean(item) && RARE_LIST.some((rare) => rare.id === item.id);
+}
+
+function minDrawableKinds(item) {
+  return isRareItem(item) ? 1 : MIN_DRAWABLE_KINDS;
+}
+
 function autoStopped(item) {
   const cards = packCards(item);
   if (!cards.length || !cards.some(stockTracked)) return false;
-  return drawableCards(item).length < MIN_DRAWABLE_KINDS;
+  return drawableCards(item).length < minDrawableKinds(item);
 }
 
 function saleOf(item) {
   if (!item) return "on";
   const pack = registerPack(item.id);
+  // 레어는 재고가 0이 되면 관리자 상태가 판매중이어도 품절로 보인다.
+  if (isRareItem(item) && packCards(item).some(stockTracked) && !drawableCards(item).length && (!pack || pack.status === "on")) return "out";
   if (pack) {
     if (SALE_WORD[pack.status] != null) return pack.status;
     if (pack.home) return "out";
@@ -2925,7 +2937,7 @@ function detail(item) {
         ${albumNames(group).length ? `<p class="compose-line">${albumNames(group).map((name) => `<span>${esc(name)}</span>`).join("")}</p>` : ""}
         <p class="kind">${esc(summaryLine(item))}</p>
         <div class="detail-offer">
-          <p class="lead">${lineup(item.cards.length, drawableCards(item).length)}</p>
+          <p class="lead">${lineup(item.cards.length, drawableCards(item).length, minDrawableKinds(item))}</p>
           <p class="lead">${priceBlock(item.price)}</p>
         </div>
         <p class="pay-note">TP로 결제해요 · TOTT는 토마톡 지갑에서 TP로 바꿔요</p>
