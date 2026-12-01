@@ -1,0 +1,22 @@
+id,artist_id,album_id,event_name,event_type,tier,perk_type,seller,display_name
+cortis-greengreen-scratch,cortis,cortis-greengreen,스크래치 카드(미개봉),album,normal,,,GREENGREEN 스크래치 카드(미개봉)
+cortis-greengreen,cortis,cortis-greengreen,앨범 수록,album,normal,,,GREENGREEN
+cortis-greengreen-everline-ld,cortis,cortis-greengreen,에버라인 럭키드로우,pob,rare,럭키드로우,에버라인,GREENGREEN 럭키드로우 특전
+cortis-greengreen-pob,cortis,cortis-greengreen,특전(판매처 미확인),pob,rare,특전,판매처 미확인,GREENGREEN 특전
+cortis-greengreen-soundwave-ld,cortis,cortis-greengreen,사운드웨이브 럭키드로우,pob,rare,럭키드로우,사운드웨이브,GREENGREEN 럭키드로우 특전
+seventeen-happy-burstday,seventeen,seventeen-happy-burstday,앨범 수록,album,normal,,,HAPPY BURSTDAY
+seventeen-carat-land-2025,seventeen,seventeen-seventeen-in-carat-land-2025,팬미팅,fansign,normal,팬미팅,,SEVENTEEN in CARAT LAND 2025
+seventeen-new-tour,seventeen,seventeen-world-tour-new,투어,album,normal,,,WORLD TOUR [NEW]
+seventeen-happy-burstday-pob,seventeen,seventeen-happy-burstday,생일력 특전,pob,rare,특전,판매처 미확인,HAPPY BURSTDAY 특전
+twice-this-is-for-incheon,twice,twice-this-is-for,인천 콘서트,album,normal,,,THIS IS FOR WORLD TOUR IN INCHEON
+twice-this-is-for,twice,twice-this-is-for,앨범 수록,album,normal,,,THIS IS FOR
+twice-this-is-for-withmuu-pob,twice,twice-this-is-for,위드뮤 예판 특전,pob,rare,예판특전,위드뮤,THIS IS FOR 예판 특전
+twice-this-is-for-incheon-pob,twice,twice-this-is-for,인천 콘서트 팬즈샵 특전,pob,rare,특전,팬즈샵,THIS IS FOR WORLD TOUR IN INCHEON 특전
+blackpink-deadline,blackpink,blackpink-deadline,앨범 수록,album,normal,,,DEADLINE
+blackpink-deadline-pob-dress,blackpink,blackpink-deadline,드레스 특전,pob,rare,특전,판매처 미확인,DEADLINE 특전 (드레스)
+blackpink-deadline-withmuu-pob,blackpink,blackpink-deadline,위드뮤 예판 특전,pob,rare,예판특전,위드뮤,DEADLINE 예판 특전
+blackpink-deadline-goyang-md,blackpink,blackpink-deadline,고양 콘서트 MD 특전,pob,rare,MD 특전,고양 콘서트,DEADLINE WORLD TOUR IN GOYANG MD 특전
+bts-vt-collab,bts,bts-vt-x-bts,콜라보,unknown,normal,콜라보,VT코스메틱,VT x BTS
+bts-arirang-rooted-in-music,bts,bts-arirang,Rooted in Music ver.,album,normal,,,ARIRANG (Rooted in Music ver.)
+bts-arirang-gyeongbokgung,bts,bts-arirang,경복궁 ver.,album,normal,,,ARIRANG (경복궁 ver.)
+bts-arirang-soundwave-pob,bts,bts-arirang,사운드웨이브 예판 특전,pob,rare,예판특전,사운드웨이브,ARIRANG 예판 특전

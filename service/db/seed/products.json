@@ -1,0 +1,102 @@
+[
+  {
+    "id": "cortis-random",
+    "artist_id": "cortis",
+    "tier": "normal",
+    "name": "CORTIS Photocard",
+    "price_tp": 12000,
+    "status": "on",
+    "home": true,
+    "sort": 0
+  },
+  {
+    "id": "seventeen-random",
+    "artist_id": "seventeen",
+    "tier": "normal",
+    "name": "SEVENTEEN Photocard",
+    "price_tp": 8000,
+    "status": "on",
+    "home": true,
+    "sort": 1
+  },
+  {
+    "id": "twice-random",
+    "artist_id": "twice",
+    "tier": "normal",
+    "name": "TWICE Photocard",
+    "price_tp": 8000,
+    "status": "on",
+    "home": true,
+    "sort": 2
+  },
+  {
+    "id": "blackpink-random",
+    "artist_id": "blackpink",
+    "tier": "normal",
+    "name": "BLACKPINK Photocard",
+    "price_tp": 8000,
+    "status": "on",
+    "home": true,
+    "sort": 3
+  },
+  {
+    "id": "bts-random",
+    "artist_id": "bts",
+    "tier": "normal",
+    "name": "BTS Photocard",
+    "price_tp": 9000,
+    "status": "on",
+    "home": true,
+    "sort": 4
+  },
+  {
+    "id": "cortis-rare",
+    "artist_id": "cortis",
+    "tier": "rare",
+    "name": "CORTIS Rare Photocard",
+    "price_tp": 13000,
+    "status": "on",
+    "home": true,
+    "sort": 5
+  },
+  {
+    "id": "seventeen-rare",
+    "artist_id": "seventeen",
+    "tier": "rare",
+    "name": "SEVENTEEN Rare Photocard",
+    "price_tp": 11000,
+    "status": "on",
+    "home": true,
+    "sort": 6
+  },
+  {
+    "id": "twice-rare",
+    "artist_id": "twice",
+    "tier": "rare",
+    "name": "TWICE Rare Photocard",
+    "price_tp": 11000,
+    "status": "on",
+    "home": true,
+    "sort": 7
+  },
+  {
+    "id": "blackpink-rare",
+    "artist_id": "blackpink",
+    "tier": "rare",
+    "name": "BLACKPINK Rare Photocard",
+    "price_tp": 11000,
+    "status": "on",
+    "home": true,
+    "sort": 8
+  },
+  {
+    "id": "bts-rare",
+    "artist_id": "bts",
+    "tier": "rare",
+    "name": "BTS Rare Photocard",
+    "price_tp": 12000,
+    "status": "on",
+    "home": true,
+    "sort": 9
+  }
+]

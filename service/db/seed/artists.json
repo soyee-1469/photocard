@@ -1,0 +1,32 @@
+[
+  {
+    "id": "cortis",
+    "name": "CORTIS",
+    "kind": "group",
+    "group_photo_path": "/assets/groups/CORTIS_group.jpg"
+  },
+  {
+    "id": "seventeen",
+    "name": "SEVENTEEN",
+    "kind": "group",
+    "group_photo_path": "/assets/groups/SEVENTEEN_group.jpg"
+  },
+  {
+    "id": "twice",
+    "name": "TWICE",
+    "kind": "group",
+    "group_photo_path": "/assets/groups/TWICE_group.jpg"
+  },
+  {
+    "id": "blackpink",
+    "name": "BLACKPINK",
+    "kind": "group",
+    "group_photo_path": "/assets/groups/BLACKPINK_group.jpg"
+  },
+  {
+    "id": "bts",
+    "name": "BTS",
+    "kind": "group",
+    "group_photo_path": "/assets/groups/BTS_group.jpg"
+  }
+]

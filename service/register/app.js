@@ -1,6 +1,8 @@
 const STORAGE_KEY = REGISTER_KEY;
 const LEGACY_KEY = "photocard-register-v4";
-let packs = [];
+let packs = []; // 행사(가수 → 앨범 → 행사). 카드가 여기에 들어 있다.
+let products = []; // 판매 상품(행사 묶음). 2026-12-01
+let bundleId = ""; // 상품 묶기에서 연 상품
 let banners = [];
 let artistEmblems = {};
 let orders = [];
@@ -16,7 +18,7 @@ let lineFilter = "all"; // 상품 구분: all | random(일반 랜덤) | rare(레
 let packSort = "recent";
 let draft = null;
 let cardKey = "";
-let cardView = "list";
+let cardView = "home";
 let orderFilter = "all";
 let orderView = "ship"; // ship(배송 주문) | purchase(뽑기 결제)
 let regionFilter = "all";
@@ -51,26 +53,22 @@ const CARRIERS_DOMESTIC = ["CJ대한통운", "우체국", "기타"];
 const CARRIERS_OVERSEAS = ["DHL", "FedEx", "UPS", "EMS", "기타"];
 function load() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-    // 상품만 비어 있는 저장본: 가수 정보(categories)·배너는 살리고 상품만 시드로 채운다.
-    if (saved && typeof saved === "object" && Array.isArray(saved.packs) && !saved.packs.length && (saved.categories?.length || saved.banners?.length)) {
-      return { ...saved, packs: structuredClone(SEED) };
-    }
-    if (saved && Array.isArray(saved.packs) && saved.packs.length) {
-      // 레어(특전) 상품은 2026-12-01에 생겼다. 그 전에 저장한 브라우저에도 넣어 준다(한 번 지운 것은 다시 넣지 않는다).
-      if (!localStorage.getItem(RARE_SEED_FLAG)) {
-        SEED.filter((item) => RARE_SEED_IDS.includes(item.id) && !saved.packs.some((pack) => pack.id === item.id))
-          .forEach((item) => saved.packs.push(structuredClone(item)));
-        localStorage.setItem(RARE_SEED_FLAG, "1");
+    const saved = Data.get("catalog");
+    if (saved && typeof saved === "object") {
+      // 2026-12-01 구조(행사 packs + 판매 products)로 저장된 것은 그대로. 상품만 비었으면 시드로 채운다.
+      if (Array.isArray(saved.products)) {
+        if (!Array.isArray(saved.packs) || !saved.packs.length) saved.packs = structuredClone(SEED_PACKS);
+        return saved;
       }
-      return saved;
+      // 예전 구조(가수별 상품 = pack)면 행사로 나누고 상품 묶음을 만든다. 가수 정보·배너 등 다른 값은 그대로.
+      if (Array.isArray(saved.packs) && (saved.packs.length || saved.categories?.length || saved.banners?.length)) return migrateToEvents(saved);
     }
   } catch (error) {
     console.warn(error);
   }
-  const fresh = { packs: structuredClone(SEED), banners: [], artistEmblems: {} };
+  const fresh = { packs: structuredClone(SEED_PACKS), products: structuredClone(SEED_PRODUCTS), banners: [], artistEmblems: {} };
   try {
-    const legacy = JSON.parse(localStorage.getItem(LEGACY_KEY) || "null");
+    const legacy = Data.get("catalogV4");
     if (legacy?.banners) fresh.banners = legacy.banners;
     if (legacy?.artistEmblems) fresh.artistEmblems = legacy.artistEmblems;
   } catch (error) {
@@ -79,24 +77,62 @@ function load() {
   return fresh;
 }
 
-const RARE_SEED_FLAG = "photocard-register-rare-seed-2026-12-01";
-const RARE_LIVE_FLAG = "photocard-register-rare-live-2026-12-01";
-// 2026-12-01 가격표 이전 값. 저장된 일반 랜덤 가격이 이 값 그대로면 새 Normal 판매가로 바꾼다.
+// 2026-12-01 가격표 이전 값. 옛 저장본의 상품 가격이 이 값 그대로면 새 가격으로 옮긴다.
 const OLD_RANDOM_PRICES = { "cortis-random": 3500, "seventeen-random": 3900, "twice-random": 3300, "blackpink-random": 8900, "bts-random": 4000 };
 
+// 옛 저장본 → 행사 + 상품 묶음. 카드의 재고·사진·멤버·등급 수정과 상품의 가격·판매·노출·순서·이미지 설정을 옮긴다.
+function migrateToEvents(saved) {
+  const oldPacks = saved.packs || [];
+  const productPacks = oldPacks.filter((item) => SEED_PRODUCT_IDS.includes(item.id));
+  const others = oldPacks.filter((item) => !SEED_PRODUCT_IDS.includes(item.id));
+  const events = structuredClone(SEED_PACKS);
+  productPacks.forEach((old) => {
+    (old.cards || []).forEach((card) => {
+      const target = events.find((entry) => entry.id === card.unitId);
+      if (!target) return;
+      const at = target.cards.findIndex((entry) => cardPCode(entry) && cardPCode(entry) === cardPCode(card));
+      const merged = { ...(at >= 0 ? target.cards[at] : {}), ...card, unitId: target.id };
+      if (at >= 0) target.cards[at] = merged;
+      else target.cards.push(merged);
+    });
+    (old.units || []).forEach((unit) => {
+      const target = events.find((entry) => entry.id === unit.id);
+      if (!target) return;
+      if (unit.badge != null) target.badge = unit.badge;
+      if (unit.eventName != null) target.seller = unit.eventName;
+      if (unit.name) target.unitName = unit.name;
+    });
+  });
+  const bundles = structuredClone(SEED_PRODUCTS).map((product) => {
+    const old = productPacks.find((item) => item.id === product.id);
+    if (!old) return product;
+    const price = OLD_RANDOM_PRICES[product.id] === Number(old.price) ? product.price : Number(old.price) || product.price;
+    return {
+      ...product,
+      price,
+      status: old.status || product.status,
+      home: old.home != null ? Boolean(old.home) : product.home,
+      sort: old.sort != null ? old.sort : product.sort,
+      displayName: old.displayName || product.displayName,
+      lowStock: old.lowStock || null,
+      shelfCovers: old.shelfCovers || [],
+      heroBacks: old.heroBacks || [],
+    };
+  });
+  others.forEach((item) => {
+    item.tier = item.tier || (item.line === "rare" ? "rare" : "normal");
+  });
+  return { ...saved, packs: [...events, ...others], products: bundles };
+}
+
 function prepare(data) {
-  let rareLive = 0;
+  data.products = Array.isArray(data.products) ? data.products : [];
   data.packs.forEach((item, index) => {
     if (item.sort == null) item.sort = index;
-    item.line = item.line === "rare" ? "rare" : "random";
-    // 처음 넣은 레어 상품은 등록중·미노출이었다. 앱에 연결하면서 판매중·노출로 한 번 바꾼다(2026-12-01).
-    if (RARE_SEED_IDS.includes(item.id) && item.status === "draft" && !item.home && !localStorage.getItem(RARE_LIVE_FLAG)) {
-      item.status = "on";
-      item.home = true;
-      rareLive += 1;
-    }
-    const seed = SEED.find((entry) => entry.id === item.id);
-    if (seed && OLD_RANDOM_PRICES[item.id] === Number(item.price)) item.price = seed.price;
+    item.tier = ["normal", "rare", "special"].includes(item.tier) ? item.tier : item.line === "rare" ? "rare" : "normal";
+    item.line = TIERS.find((tier) => tier.id === item.tier)?.line || "random";
+    item.badge = item.badge || "";
+    item.seller = item.seller || "";
     if (item.home == null) item.home = false;
     item.eventNameKo = item.eventNameKo != null ? item.eventNameKo : "";
     item.eventNameEn = item.eventNameEn != null ? item.eventNameEn : (item.eventName || "");
@@ -110,17 +146,52 @@ function prepare(data) {
     // 예전 SPECIAL(특전) 등급은 레어로 바뀌었다(2026-12-01).
     (item.cards || []).forEach((card) => {
       if (card.rarity === "SPECIAL") card.rarity = "RARE";
+      if (!card.unitId) card.unitId = item.id;
     });
+  });
+  data.products.forEach((product, index) => {
+    product.tier = ["normal", "rare", "special"].includes(product.tier) ? product.tier : "normal";
+    product.packIds = Array.isArray(product.packIds) ? product.packIds : [];
+    product.shelfCovers = Array.isArray(product.shelfCovers) ? product.shelfCovers : [];
+    product.heroBacks = Array.isArray(product.heroBacks) ? product.heroBacks : [];
+    if (product.sort == null) product.sort = index;
+    if (product.home == null) product.home = true;
+    product.status = product.status || "draft";
   });
   data.banners = data.banners || [];
   data.artistEmblems = data.artistEmblems || {};
   attachCategories(data);
   resetFormerRare(data);
-  if (rareLive && localStorage.getItem(STORAGE_KEY)) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ packs: data.packs, banners: data.banners, artistEmblems: data.artistEmblems, categories: data.categories }));
-  }
-  localStorage.setItem(RARE_LIVE_FLAG, "1");
+  syncAutoProducts(data);
   return data;
+}
+
+// 판매 상품은 가수 × (일반 / 레어) 로 자동이다(2026-12-01, 자동 등록이 기본).
+//   · 구성 = 그 가수의 같은 구분 행사 전부. 입고로 행사가 늘면 저절로 들어간다.
+//   · 행사는 있는데 상품이 없는 가수(새 가수)는 '등록중·숨김·가격 0'으로 상품을 만든다. 가격을 넣고 판매중으로 바꿔야 앱에 나온다.
+//   · 관리자가 지운 상품은 다시 만들지 않는다.
+function syncAutoProducts(data) {
+  const live = data.packs.filter((item) => !item.deletedAt);
+  const artists = [...new Set(live.map((item) => item.artistId).filter(Boolean))];
+  artists.forEach((artistId) => {
+    ["normal", "rare"].forEach((group) => {
+      const ids = live.filter((item) => item.artistId === artistId && bundleGroupOf(item) === group).map((item) => item.id);
+      const mine = data.products.filter((product) => product.artistId === artistId && bundleGroupOf(product) === group);
+      const product = mine.find((entry) => !entry.deletedAt);
+      if (product) {
+        product.packIds = ids;
+        return;
+      }
+      if (!ids.length || mine.length) return;
+      let id = `${artistId}-${group === "normal" ? "random" : "rare"}`;
+      while (data.products.some((entry) => entry.id === id)) id += "-2";
+      data.products.push({
+        id, artistId, tier: group === "normal" ? "normal" : "rare", displayName: "", price: 0, status: "draft", home: false,
+        sort: Math.max(-1, ...data.products.map((entry) => Number(entry.sort) || 0)) + 1,
+        packIds: ids, shelfCovers: [], heroBacks: [], lowStock: null, created: new Date().toISOString().slice(0, 10),
+      });
+    });
+  });
 }
 
 // 11/24에 시세·팬미팅 기준으로 레어를 붙였던 일반 카드 10장을 일반으로 되돌린다(2026-12-01, 한 번만).
@@ -128,7 +199,7 @@ function prepare(data) {
 const FORMER_RARE_CODES = ["P005", "P023", "P039", "P040", "P041", "P042", "P043", "P044", "P047", "P148"];
 const FORMER_RARE_FLAG = "photocard-register-rare-reset-2026-12-01";
 function resetFormerRare(data) {
-  if (localStorage.getItem(FORMER_RARE_FLAG)) return;
+  if (Data.device.get(FORMER_RARE_FLAG)) return;
   let changed = 0;
   data.packs.forEach((pack) => (pack.cards || []).forEach((card) => {
     if (card.rarity === "RARE" && FORMER_RARE_CODES.includes(cardPCode(card))) {
@@ -136,11 +207,11 @@ function resetFormerRare(data) {
       changed += 1;
     }
   }));
-  if (changed && localStorage.getItem(STORAGE_KEY)) {
-    const { packs: list, banners: bannerList, artistEmblems: emblems, categories: cats } = data;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ packs: list, banners: bannerList, artistEmblems: emblems, categories: cats }));
+  if (changed && Data.get("catalog")) {
+    const { packs: list, products: bundles, banners: bannerList, artistEmblems: emblems, categories: cats } = data;
+    Data.put("catalog", { packs: list, products: bundles, banners: bannerList, artistEmblems: emblems, categories: cats });
   }
-  localStorage.setItem(FORMER_RARE_FLAG, String(changed));
+  Data.device.set(FORMER_RARE_FLAG, String(changed));
 }
 
 function seedCategories(packList) {
@@ -400,8 +471,31 @@ function dayLabel(value) {
 }
 
 function saveRegister() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ packs, banners, artistEmblems, categories }));
+  Data.put("catalog", { packs, products, banners, artistEmblems, categories });
+  savedSnapshot = catalogSnapshot();
 }
+
+// 저장 안 된 변경 표시(2026-12-01). 고친 값은 화면에 바로 반영되지만 '저장'을 눌러야 남는다.
+let savedSnapshot = "";
+function catalogSnapshot() {
+  return JSON.stringify({ packs, products, banners, artistEmblems, categories });
+}
+function hasUnsaved() {
+  return Boolean(savedSnapshot) && catalogSnapshot() !== savedSnapshot;
+}
+function paintSaveState() {
+  const unsaved = hasUnsaved();
+  // 고친 게 없으면 비활성, 하나라도 고치면 활성.
+  document.querySelectorAll("#save").forEach((button) => {
+    button.disabled = !unsaved;
+    button.textContent = "저장하기";
+  });
+}
+window.addEventListener("beforeunload", (event) => {
+  if (!hasUnsaved()) return;
+  event.preventDefault();
+  event.returnValue = "";
+});
 
 function sortedPacks() {
   return activePacks().sort((a, b) => a.sort - b.sort);
@@ -499,6 +593,22 @@ function listedPacks() {
   return activePacks().filter(packVisible).filter(packMatches).sort(comparePacks);
 }
 
+// 앱 특전 뱃지와 같은 규칙(app.js rareBadgeLabels).
+function perkChip(pack) {
+  if (!pack.badge) return "";
+  if (pack.badge === "특전") return pack.seller && pack.seller !== "판매처 미확인" ? `${pack.seller} 특전` : "특전";
+  return [pack.seller, pack.badge].filter(Boolean).join(" ");
+}
+
+function tierLabelOf(id) {
+  return TIERS.find((tier) => tier.id === id)?.label || "일반";
+}
+
+// 상품 이름은 따로 짓지 않는다(2026-12-01): 가수마다 일반·레어 하나씩이라 '가수 + 구분'이면 된다.
+function bundleTitle(product) {
+  return `${artistName(product.artistId)} ${product.tier === "normal" ? "일반" : "레어"} 랜덤`;
+}
+
 function lineWord(item) {
   return PRODUCT_LINES.find((entry) => entry.id === item.line)?.label || "일반 랜덤";
 }
@@ -537,6 +647,12 @@ function blankPack() {
     sort: packs.length,
     saved: false,
   };
+}
+
+// 카드는 어디서나 앞면·뒷면을 한 세트로 보여 준다(카드관리 목록과 같은 모양).
+function cardPair(card, label = "") {
+  const face = (src, word) => src ? `<img src="${escapeAttr(src)}" alt="${word}" />` : `<span class="pair-empty">${word} 없음</span>`;
+  return `<figure class="card-pair${Number(card.stock) > 0 || card.stock === "" || card.stock == null ? "" : " out"}"><span class="pair-faces">${face(card.front, "앞면")}${face(card.back, "뒷면")}</span>${label ? `<figcaption>${escapeAttr(label)}</figcaption>` : ""}</figure>`;
 }
 
 function faceThumb(src) {
@@ -758,12 +874,12 @@ function renderPackInfo(item) {
 // 상품 구성 표 행. 상품 화면과 카드 화면이 같은 표를 쓴다.
 function composeRows(pack) {
   return pack.cards.map((card, index) => `<tr>
-        <td>${escapeAttr(card.code || card.no)}</td>
-        <td class="faces">${faceThumb(card.front)}${faceThumb(card.back)}</td>
+        <td class="open-cell" data-edit-card="${pack.id}:${index}" title="상세 편집"><b class="code-link">${escapeAttr(card.code || card.no)}</b></td>
+        <td class="faces open-cell" data-edit-card="${pack.id}:${index}" title="상세 편집">${faceThumb(card.front)}${faceThumb(card.back)}</td>
         <td><select data-card="${index}" data-card-field="member">${memberOptions(pack.artistId, card.member)}</select></td>
         <td><select data-card="${index}" data-card-field="rarity">${RARITIES.map((rarity) => `<option value="${rarity}" ${rarity === card.rarity ? "selected" : ""}>${RARITY_LABEL[rarity]}</option>`).join("")}</select></td>
         <td><input data-card="${index}" data-card-field="stock" type="number" min="0" value="${escapeAttr(String(card.stock))}" placeholder="남은 장수" /></td>
-        <td class="row-actions"><button class="text-btn" type="button" data-edit-card="${pack.id}:${index}">상세 편집</button><button class="text-btn" type="button" data-remove-card="${index}">빼기</button></td>
+        <td class="row-actions"><button class="text-btn" type="button" data-remove-card="${index}">빼기</button></td>
       </tr>`).join("");
 }
 
@@ -1159,12 +1275,12 @@ function orderLines(order) {
 }
 
 function saveOrders() {
-  localStorage.setItem(ORDERS_KEY, JSON.stringify({ orders }));
+  Data.put("orders", { orders });
 }
 
 function loadOrderStore() {
   try {
-    const saved = JSON.parse(localStorage.getItem(ORDERS_KEY) || "null");
+    const saved = Data.get("orders");
     if (Array.isArray(saved?.orders)) return saved.orders;
   } catch (error) {
     console.warn(error);
@@ -1783,7 +1899,7 @@ const RATES_CONFIG_KEY = "photocard-rates-config-v1";
 
 function loadRatesConfig() {
   try {
-    const saved = JSON.parse(localStorage.getItem(RATES_CONFIG_KEY) || "null") || {};
+    const saved = Data.get("ratesConfig") || {};
     return { api: saved.api || "", tottKrw: saved.tottKrw || "", usdKrw: saved.usdKrw || "" };
   } catch (error) {
     return { api: "", tottKrw: "", usdKrw: "" };
@@ -1796,7 +1912,7 @@ function saveRatesConfig() {
     tottKrw: String(document.getElementById("rates-tott")?.value || "").trim(),
     usdKrw: String(document.getElementById("rates-usd")?.value || "").trim(),
   };
-  localStorage.setItem(RATES_CONFIG_KEY, JSON.stringify(config));
+  Data.put("ratesConfig", config);
 }
 const NOTICE_KEY = "photocard-notices-v1";
 let policy = loadPolicy();
@@ -1827,7 +1943,7 @@ function defaultPolicy() {
 function loadPolicy() {
   const base = defaultPolicy();
   try {
-    const saved = JSON.parse(localStorage.getItem(POLICY_KEY) || "null");
+    const saved = Data.get("shippingPolicy");
     if (!saved) return base;
     return {
       ...base,
@@ -1854,11 +1970,11 @@ function loadNotices() {
 }
 
 function savePolicy() {
-  localStorage.setItem(POLICY_KEY, JSON.stringify(policy));
+  Data.put("shippingPolicy", policy);
 }
 
 function saveNotices() {
-  localStorage.setItem(NOTICE_KEY, JSON.stringify(notices));
+  Data.put("notices", notices);
 }
 
 function stockShortCount() {
@@ -2138,40 +2254,34 @@ function renderCardList() {
   const eventButtons = events.map((item) => {
     const label = eventText(item) || "행사 없음";
     const on = pack && item.id === pack.id ? "on" : "";
-    const rare = item.line === "rare" ? ` <span class="line-badge rare">레어</span>` : "";
+    const rare = item.tier && item.tier !== "normal" ? ` <span class="line-badge rare">${item.tier === "special" ? "스페셜" : "레어"}</span>` : "";
     return `<button type="button" class="${on}" data-pick-event="${escapeAttr(item.eventName || "")}">${escapeAttr(label)}${rare}</button>`;
   }).join("");
   const cards = pack ? composeRows(pack) : "";
+  // 행사 정보(2026-12-01): 구분·특전 종류·판매처. 가격·판매·노출은 '상품 묶기'에서 상품 단위로 정한다.
+  const inProducts = pack ? products.filter((product) => product.packIds.includes(pack.id)) : [];
   const sale = pack ? `
     <div class="grid fields">
-      <label>상품 구분
-        <select data-field="line">
-          ${PRODUCT_LINES.map((entry) => `<option value="${entry.id}" ${entry.id === pack.line ? "selected" : ""}>${entry.label}</option>`).join("")}
+      <label>구분
+        <select data-field="tier">
+          ${TIERS.map((tier) => `<option value="${tier.id}" ${tier.id === pack.tier ? "selected" : ""}>${tier.label}</option>`).join("")}
         </select>
-        <span class="field-help">레어(특전)는 일반 랜덤과 따로 파는 상품이에요.</span>
+        <span class="field-help">일반 = 앨범 수록 등, 레어 = 팬싸·럭키드로우 같은 특전, 스페셜 = 그 위 등급</span>
       </label>
-      <label>뽑기 가격
-        <span class="app-price"><input data-field="price" type="number" min="1" value="${pack.price}" /><em>TP</em></span>
-        <span class="field-help">이 행사를 한 장 뽑는 값이에요. 안의 카드는 같은 값으로 나와요.</span>
-      </label>
-      <label>노출
-        <select data-field="listed">
-          <option value="1" ${pack.home ? "selected" : ""}>노출</option>
-          <option value="0" ${pack.home ? "" : "selected"}>미노출</option>
+      <label>특전 종류
+        <select data-field="badge">
+          ${PERK_TYPES.map((type) => `<option value="${escapeAttr(type)}" ${type === (pack.badge || "") ? "selected" : ""}>${type || "없음 (앨범 수록)"}</option>`).join("")}
         </select>
       </label>
-      <label>판매
-        <select data-field="selling">
-          <option value="draft" ${pack.status === "draft" ? "selected" : ""}>등록중</option>
-          <option value="on" ${pack.status === "on" ? "selected" : ""}>판매중</option>
-          <option value="out" ${pack.status === "out" ? "selected" : ""}>품절</option>
-          <option value="stop" ${pack.status === "stop" ? "selected" : ""}>판매중지</option>
-        </select>
+      <label>판매처
+        <input data-field="seller" value="${escapeAttr(pack.seller || "")}" placeholder="예: 에버라인, YES24, 위드뮤" />
+        <span class="field-help">앱 뱃지: ${escapeAttr(perkChip(pack) || "없음")}</span>
       </label>
-    </div>` : "";
+    </div>
+    <p class="hint">이 행사가 들어간 상품: ${inProducts.length ? inProducts.map((product) => `<button type="button" class="text-btn" data-open-bundle="${escapeAttr(product.id)}">${escapeAttr(bundleTitle(product))}</button>`).join(" · ") : "아직 없어요. '상품 묶기'에서 상품에 넣어야 손님에게 팔려요."}</p>` : "";
   document.getElementById("main").innerHTML = `
     <div class="form-head">
-      <h2>카드</h2>
+      <div><button type="button" class="text-btn" data-card-home>← 전체 행사</button><h2>카드</h2></div>
       <div class="actions">
         <button class="save" id="save" type="button">이 브라우저에 저장</button>
       </div>
@@ -2205,8 +2315,8 @@ function renderCardList() {
         <label>행사명 EN
           <input id="card-event-en" value="${escapeAttr(pack.eventNameEn || pack.eventName || "")}" placeholder="MAKESTAR" />
         </label>
-        <button class="text-btn" id="rename-event" type="button">이름 고치기</button>
-      </div>` : ""}
+      </div>
+      ${sale}` : ""}
       <h4>새 행사 등록 <small>카드 없이 새로 만들어요. 이 행사 카드만 따로 등록해요.</small></h4>
       <div class="album-row">
         <label>행사명 KO
@@ -2219,19 +2329,111 @@ function renderCardList() {
       </div>
     </section>
     ${pack ? `
-      ${sale}
       <div class="card-head">
         <h3>포토카드 ${pack.cards.length}종</h3>
         <button class="save" id="add-card" type="button">+ 카드 등록</button>
       </div>
-      <p class="hint">재고 칸은 입고량이 아니라 지금 남은 장수예요. 카드가 더 들어오면 더한 숫자로 고쳐요. 앞·뒷면 사진은 <b>상세 편집</b>에서 올려요.</p>
+      <p class="hint">재고 칸은 입고량이 아니라 지금 남은 장수예요. 카드가 더 들어오면 더한 숫자로 고쳐요. <b>관리번호나 사진을 누르면</b> 상세 편집이 열려요(앞·뒷면 사진 올리기).</p>
       <table class="compose-table">
         <thead><tr><th>관리번호</th><th>면</th><th>멤버</th><th>등급</th><th title="입고량이 아니라 지금 남은 장수예요">현재 재고</th><th></th></tr></thead>
         <tbody>${cards || `<tr><td class="empty" colspan="6">등록된 카드가 없어요.</td></tr>`}</tbody>
       </table>` : `<p class="empty">행사를 열면 카드를 등록할 수 있어요.</p>`}`;
 }
 
+// 카드관리 첫 화면(2026-12-01): 가수 → 앨범 → 행사 전체를 한눈에. 줄을 누르면 그 행사의 카드 화면으로.
+// 그룹이 많아져도 되게: 가수는 접힌 한 줄씩(요약), 누르면 펼쳐진다. 위 검색으로 가수·앨범·행사·멤버를 바로 찾는다.
+let cardHomeOpen = new Set();
+let cardHomeQuery = "";
+function cardHomeHay(...parts) {
+  return parts.filter(Boolean).join(" ").toLowerCase().replace(/\s+/g, "");
+}
+function renderCardHome() {
+  const stockOf = (item) => item.cards.reduce((n, card) => n + (Number(card.stock) > 0 ? Number(card.stock) : 0), 0);
+  const artists = categories.filter((artist) => activePacks().some((item) => item.artistId === artist.id));
+  const blocks = artists.map((artist) => {
+    const mine = activePacks().filter((item) => item.artistId === artist.id);
+    const albums = [...new Set(mine.map((item) => item.album || "앨범 없음"))];
+    const loose = mine.filter((item) => !products.some((product) => !product.deletedAt && product.packIds.includes(item.id))).length;
+    const open = cardHomeOpen.has(artist.id);
+    const artistHay = cardHomeHay(artist.profileName, artist.name, artist.nameEn, artist.id);
+    return `
+      <section class="ch-artist ${open ? "open" : ""}" data-ch-artist="${escapeAttr(artist.id)}" data-hay="${escapeAttr(artistHay)}">
+        <button type="button" class="ch-artist-head" data-card-home-toggle="${escapeAttr(artist.id)}">
+          <span class="ch-caret">${open ? "▾" : "▸"}</span>
+          ${profileSrc(artist.id, artist.profileImage) ? `<img class="ch-avatar" alt="" src="${escapeAttr(profileSrc(artist.id, artist.profileImage))}" />` : `<span class="ch-avatar empty">${escapeAttr((artist.profileName || artist.name || "?").slice(0, 1))}</span>`}
+          <span class="ch-artist-copy"><b>${escapeAttr(artist.profileName || artist.name)}</b>
+          <small>앨범 ${albums.length} · 행사 ${mine.length} · 카드 ${mine.reduce((n, item) => n + item.cards.length, 0)}종</small></span>
+          ${loose ? `<em class="ch-warn">상품에 안 들어간 행사 ${loose}</em>` : ""}
+        </button>
+        <div class="ch-body">
+        <div class="ch-album">
+          <div class="ch-grid">
+          ${albums.flatMap((album) => mine.filter((item) => (item.album || "앨범 없음") === album)).map((item) => {
+            const album = item.album || "앨범 없음";
+            const inProducts = products.filter((product) => !product.deletedAt && product.packIds.includes(item.id));
+            const faces = item.cards.filter((card) => card.front).slice(0, 3);
+            const hay = cardHomeHay(artistHay, album, item.eventName, item.eventNameKo, item.eventNameEn, item.seller, item.badge, ...item.cards.map((card) => `${card.member} ${card.code}`));
+            const stock = stockOf(item);
+            return `
+          <button type="button" class="ch-tile" data-card-open-event="${escapeAttr(item.id)}" data-hay="${escapeAttr(hay)}">
+            <span class="ch-stack">${faces.map((card, index) => `<img class="s${index}" src="${escapeAttr(card.front)}" alt="" />`).join("") || `<span class="ch-noimg">카드 없음</span>`}</span>
+            <span class="ch-tags"><span class="line-badge ${item.tier !== "normal" ? "rare" : ""}">${escapeAttr(tierLabelOf(item.tier).replace(" (특전)", ""))}</span>${perkChip(item) && perkChip(item) !== item.eventName ? `<em class="be-chip inline">${escapeAttr(perkChip(item))}</em>` : ""}</span>
+            <small class="ch-album-name">${escapeAttr(album)}</small>
+            <b class="ch-title">${escapeAttr(item.eventName || "행사 없음")}</b>
+            <span class="ch-meta">카드 ${item.cards.length}종${stock ? "" : ` · <em class="ch-warn">재고 없음</em>`}</span>
+            <span class="ch-products">${inProducts.length ? escapeAttr(inProducts.map((product) => bundleTitle(product)).join(", ")) : `<em class="ch-warn">상품에 안 들어감</em>`}</span>
+          </button>`;
+          }).join("")}
+          </div>
+        </div>
+        </div>
+      </section>`;
+  }).join("");
+  document.getElementById("main").innerHTML = `
+    <div class="form-head">
+      <h2>카드관리</h2>
+      <div class="actions">
+        <button class="text-btn" type="button" data-card-home-all>${cardHomeOpen.size >= artists.length ? "모두 접기" : "모두 펼치기"}</button>
+        <button class="save" type="button" data-card-new-event>+ 새 행사 등록</button>
+      </div>
+    </div>
+    <input class="ch-search" id="card-home-q" value="${escapeAttr(cardHomeQuery)}" placeholder="가수, 앨범, 행사, 멤버, 관리번호(P003)로 찾기" />
+    <p class="hint">가수를 누르면 앨범과 행사가 펼쳐져요. 행사를 누르면 그 행사의 카드를 고쳐요.</p>
+    <div id="ch-list">${blocks || `<p class="empty">등록된 행사가 없어요.</p>`}</div>
+    <p class="empty" id="ch-none" hidden>찾는 결과가 없어요.</p>`;
+  applyCardHomeQuery();
+}
+
+// 검색은 다시 그리지 않고 보이기만 바꾼다(입력 칸 포커스 유지).
+function applyCardHomeQuery() {
+  const q = cardHomeHay(cardHomeQuery);
+  let any = false;
+  document.querySelectorAll(".ch-artist").forEach((section) => {
+    const artistHit = q && section.dataset.hay.includes(q);
+    let rowsHit = 0;
+    section.querySelectorAll(".ch-tile").forEach((row) => {
+      const hit = !q || artistHit || row.dataset.hay.includes(q);
+      row.hidden = !hit;
+      if (hit) rowsHit += 1;
+    });
+    section.querySelectorAll(".ch-album").forEach((album) => {
+      album.hidden = ![...album.querySelectorAll(".ch-tile")].some((row) => !row.hidden);
+    });
+    section.hidden = Boolean(q) && !rowsHit;
+    section.classList.toggle("open", Boolean(q) ? rowsHit > 0 : cardHomeOpen.has(section.dataset.chArtist));
+    const caret = section.querySelector(".ch-caret");
+    if (caret) caret.textContent = section.classList.contains("open") ? "▾" : "▸";
+    if (!section.hidden) any = true;
+  });
+  const none = document.getElementById("ch-none");
+  if (none) none.hidden = any;
+}
+
 function renderCards() {
+  if (cardView === "home") {
+    renderCardHome();
+    return;
+  }
   if (cardView === "list") {
     renderCardList();
     return;
@@ -2431,8 +2633,12 @@ function paintHeader() {
   const example = document.querySelector("#reg-example");
   const names = {
     dash: "대시보드",
+    intake: "입고",
     category: "가수",
     cards: "카드관리",
+    bundles: "상품 묶기",
+    popular: "인기 상품",
+    "app-display": "앱 화면 설정",
     banner: "배너관리",
     orders: "주문관리",
     policy: "배송정책",
@@ -2450,12 +2656,177 @@ function paintNav() {
   const layout = document.getElementById("layout");
   // 가맹 화면(franchise.js) 중 오른쪽 상세가 있는 화면은 주문관리와 같은 배치를 쓴다.
   const orderScreen = screen === "orders" || frHasPanel(screen);
-  layout.classList.toggle("is-wide", screen === "dash" || screen === "policy" || screen === "banner" || screen === "pack" || (screen === "cards" && cardView === "list") || (frOwns(screen) && !frHasPanel(screen)));
+  layout.classList.toggle("is-wide", screen === "dash" || screen === "policy" || screen === "banner" || screen === "pack" || screen === "bundles" || screen === "intake" || screen === "popular" || screen === "app-display" || (screen === "cards" && (cardView === "list" || cardView === "home")) || (frOwns(screen) && !frHasPanel(screen)));
   layout.classList.toggle("is-orders", orderScreen);
   const detail = document.getElementById("detail");
   detail.hidden = !orderScreen;
   if (!orderScreen) detail.innerHTML = "";
   frPaintRole();
+}
+
+// ── 상품 묶기(2026-12-01) ──
+// 손님이 사는 랜덤 상품 = 행사 여러 개의 묶음. 일반 상품은 묶인 앨범의 이미지로 선반 캐러셀,
+// 레어·스페셜 상품은 묶인 행사의 카드 뒷면으로 부채꼴이 손님 앱에 자동으로 만들어진다.
+const SALE_OPTIONS = [["on", "판매중"], ["out", "품절"], ["stop", "판매중지"], ["draft", "등록중"]];
+
+const BUNDLE_GROUPS = [["normal", "일반"], ["rare", "레어(특전)"]];
+function bundleGroupOf(product) {
+  return product.tier === "normal" ? "normal" : "rare";
+}
+
+function activeBundles() {
+  return products.filter((product) => !product.deletedAt).sort((a, b) => a.sort - b.sort);
+}
+
+function bundlePacks(product) {
+  return product.packIds.map((id) => packs.find((item) => item.id === id && !item.deletedAt)).filter(Boolean);
+}
+
+function bundleStock(product) {
+  return bundlePacks(product).reduce((sum, item) => sum + item.cards.reduce((n, card) => n + (Number(card.stock) > 0 ? Number(card.stock) : 0), 0), 0);
+}
+
+function renderBundles() {
+  const product = products.find((entry) => entry.id === bundleId && !entry.deletedAt);
+  if (product) {
+    renderBundleEditor(product);
+    return;
+  }
+  // 일반과 레어(특전)는 섞이지 않게 묶음별로 보여 주고, 순서는 묶음 안에서만 바꾼다.
+  const rowOf = (entry, index, list) => `
+      <tr data-open-bundle="${escapeAttr(entry.id)}">
+        <td class="move-cell"><button type="button" class="mini-move" data-bundle-move="${escapeAttr(entry.id)}" data-dir="-1" ${index === 0 ? "disabled" : ""}>▲</button><button type="button" class="mini-move" data-bundle-move="${escapeAttr(entry.id)}" data-dir="1" ${index === list.length - 1 ? "disabled" : ""}>▼</button></td>
+        <td><b>${escapeAttr(artistName(entry.artistId))}</b></td>
+        <td><span class="line-badge ${entry.tier !== "normal" ? "rare" : ""}">${escapeAttr(tierLabelOf(entry.tier))}</span></td>
+        <td class="num">${Number(entry.price || 0).toLocaleString("ko-KR")} TP</td>
+        <td>${escapeAttr(SALE_OPTIONS.find((option) => option[0] === entry.status)?.[1] || entry.status)}</td>
+        <td>${entry.home ? "노출" : "미노출"}</td>
+        <td class="num">${bundlePacks(entry).length}개</td>
+        <td class="num">${bundleStock(entry)}장</td>
+      </tr>`;
+  const q = bundleQuery.trim().toLowerCase();
+  const hit = (entry) => !q || [artistName(entry.artistId), entry.artistId, bundleTitle(entry)].some((text) => String(text || "").toLowerCase().includes(q));
+  const rows = BUNDLE_GROUPS.map(([key, label]) => {
+    // 순서(▲▼)는 검색과 상관없이 묶음 전체 기준이라, 검색 중에는 걸러진 줄만 보여 준다.
+    const list = activeBundles().filter((entry) => bundleGroupOf(entry) === key);
+    if (!list.filter(hit).length) return "";
+    return `<tr class="bundle-group-row"><th colspan="8">${label} <small>${list.length}개</small></th></tr>${list.map((entry, index) => (hit(entry) ? rowOf(entry, index, list) : "")).join("")}`;
+  }).join("");
+  document.getElementById("main").innerHTML = `
+    <div class="form-head">
+      <h2>상품 묶기</h2>
+      <div class="actions">
+        <button class="save" id="save" type="button">이 브라우저에 저장</button>
+      </div>
+    </div>
+    <p class="hint">손님이 사는 랜덤 상품이에요. 가수마다 일반·레어(특전) 상품이 자동으로 생기고, 그 가수의 행사가 자동으로 묶여요. 여기서는 가격·판매·노출·순서만 정해요. 순서는 각 묶음 안에서 ▲▼로 바꾸고, 줄을 누르면 설정이 열려요.</p>
+    <div class="bundle-tools"><input id="bundle-q" type="search" placeholder="가수 이름으로 찾기" value="${escapeAttr(bundleQuery)}" /></div>
+    <div class="table-wrap">
+      <table class="product-table bundle-table">
+        <thead><tr><th>순서</th><th>가수</th><th>구분</th><th class="num">가격</th><th>판매</th><th>노출</th><th class="num">행사</th><th class="num">재고</th></tr></thead>
+        <tbody>${rows || `<tr><td class="empty" colspan="8">상품이 없어요.</td></tr>`}</tbody>
+      </table>
+    </div>`;
+}
+
+// 상품 편집(2026-12-01): 손님 앱 상품 상세와 같은 순서로 보여 주고 그 자리에서 고친다.
+// 위: 판매·노출·가수·구분 한 줄 / 왼쪽: 앱 모습(대표 이미지 → 이름·가격 → 구성) / 오른쪽: 누른 항목의 고르기 패널.
+let bundleSheet = "";
+let bundleQuery = ""; // 상품 목록 가수 검색
+
+// 글자 수에 맞춘 입력칸 너비(한글은 두 칸쯤).
+function textWidth(text) {
+  const wide = [...String(text)].reduce((n, ch) => n + (/[\u3131-\uD79D]/.test(ch) ? 1.75 : 1.05), 0);
+  return Math.max(4, Math.ceil(wide) + 1);
+}
+
+// 관리자는 카드를 구분해야 하니 앞면으로 보여 준다(손님 앱은 구매 전 뒷면).
+function bundleCardsHtml(item) {
+  const cards = item.cards.filter((card) => card.front || card.back);
+  const shown = cards.slice(0, 4);
+  return `<div class="be-slots">${shown.map((card) => cardPair(card, card.member || card.code || "")).join("")}${cards.length > shown.length ? `<span class="be-more">+${cards.length - shown.length}</span>` : ""}</div>`;
+}
+
+function bundlePreviewImage(product) {
+  const rare = product.tier !== "normal";
+  if (rare) {
+    const picked = product.heroBacks.length ? product.heroBacks : autoHeroBacks(product);
+    const backs = picked.slice(0, 3);
+    return `<div class="be-fan">${backs.map((src, index) => `<img class="f${index}" src="${escapeAttr(src)}" alt="" />`).join("") || `<span class="be-empty">행사를 넣으면 카드 뒷면으로 만들어져요</span>`}</div>`;
+  }
+  const group = (typeof SHELF_GROUPS !== "undefined" ? SHELF_GROUPS : []).find((entry) => entry.id === product.id);
+  const auto = [...new Set(bundlePacks(product).map((item) => item.cover).filter(Boolean))];
+  const covers = (product.shelfCovers.length ? product.shelfCovers : group?.shelfCovers?.length ? group.shelfCovers : auto).slice(0, 4);
+  return `<div class="be-shelf">${covers.map((src) => `<img src="${escapeAttr(src)}" alt="" />`).join("") || `<span class="be-empty">행사를 넣으면 앨범 이미지로 만들어져요</span>`}</div>`;
+}
+
+function bundlePackPicker(product) {
+  const artistPacks = packs.filter((item) => !item.deletedAt && item.artistId === product.artistId);
+  const albums = [...new Set(artistPacks.map((item) => item.album || "앨범 없음"))];
+  return albums.map((album) => `
+      <div class="bundle-album">
+        <h4>${escapeAttr(album)}</h4>
+        ${artistPacks.filter((item) => (item.album || "앨범 없음") === album).map((item) => `
+        <label class="bundle-pack">
+          <input type="checkbox" data-bundle-pack="${escapeAttr(item.id)}" ${product.packIds.includes(item.id) ? "checked" : ""} />
+          <span><b>${escapeAttr(item.eventName || "행사 없음")}</b> <span class="line-badge ${item.tier !== "normal" ? "rare" : ""}">${escapeAttr(tierLabelOf(item.tier))}</span></span>
+          <small>${item.cards.length}종 · ${item.cards.reduce((n, card) => n + (Number(card.stock) > 0 ? Number(card.stock) : 0), 0)}장</small>
+        </label>`).join("")}
+      </div>`).join("") || `<p class="empty">이 가수의 행사가 없어요. 카드관리에서 먼저 등록해 주세요.</p>`;
+}
+
+function renderBundleEditor(product) {
+  const rare = product.tier !== "normal";
+  const included = bundlePacks(product);
+  const mixed = included.some((item) => item.tier !== product.tier);
+  const artist = categories.find((item) => item.id === product.artistId);
+  const groups = included.map((item) => `
+      <div class="be-group">
+        <header>
+          <div><strong>${escapeAttr(item.eventName || item.unitName || "행사 없음")}</strong>${perkChip(item) && perkChip(item) !== item.eventName ? `<em class="be-chip">${escapeAttr(perkChip(item))}</em>` : ""}
+            <small>${escapeAttr(item.album || "")} · ${item.cards.length}종 · 재고 ${item.cards.reduce((n, card) => n + (Number(card.stock) > 0 ? Number(card.stock) : 0), 0)}장</small></div>
+          <span class="be-group-actions"><button type="button" class="be-link" data-goto-event="${escapeAttr(item.id)}">카드 관리 ›</button></span>
+        </header>
+        ${bundleCardsHtml(item)}
+      </div>`).join("");
+  const sheet = bundleSheet === "packs"
+    ? `<h3>묶을 행사 고르기</h3><p class="hint">${escapeAttr(artistName(product.artistId))}의 행사예요. 체크하면 왼쪽 구성에 바로 들어가요.</p>${bundlePackPicker(product)}`
+    : bundleSheet === "image"
+      ? (rare ? bundleHeroSection(product) : bundleShelfSection(product))
+      : `<div class="be-guide"><b>여기서 정하는 것</b><p>· 판매 상태·앱 노출은 맨 위 줄에서 바꿔요.<br />· 가격은 왼쪽 숫자를 눌러 고쳐요.<br />· 대표 이미지는 자동이에요. 바꾸고 싶을 때만 대표 이미지를 눌러요.</p>
+          <b>자동으로 되는 것</b><p>· 가수·구분은 상품마다 정해져 있어요(가수마다 일반·레어 상품이 하나씩). 상품 이름은 따로 없고 앱에는 '일반 랜덤'·'레어 랜덤'으로 나와요.<br />· 구성은 이 가수의 ${rare ? "특전" : "일반"} 행사 전부예요. 입고로 행사가 늘면 저절로 들어가요.<br />· 카드를 고치려면 행사 옆 <b>카드 관리 ›</b>로 가요.</p></div>`;
+  document.getElementById("main").innerHTML = `
+    <div class="form-head">
+      <div><button type="button" class="text-btn" data-bundle-back>← 상품 목록</button></div>
+      <div class="actions">
+        <button class="save" id="save" type="button">저장하기</button>
+      </div>
+    </div>
+    <div class="be-bar">
+      <select data-bundle-field="status" class="be-status ${product.status}">${SALE_OPTIONS.map(([id, label]) => `<option value="${id}" ${id === product.status ? "selected" : ""}>${label}</option>`).join("")}</select>
+      <button type="button" class="be-toggle ${product.home ? "on" : ""}" data-bundle-home>${product.home ? "앱에 노출" : "숨김"}</button>
+      <span class="be-fixed"><b>${escapeAttr(artist?.profileName || artist?.name || artistName(product.artistId))}</b><span class="line-badge ${rare ? "rare" : ""}">${rare ? "레어(특전)" : "일반"}</span></span>
+    </div>
+    <div class="be-wrap">
+      <div class="be-phone">
+        <div class="be-hero">
+          ${rare ? `<span class="be-band">${product.tier === "special" ? "SPECIAL" : "RARE"}</span>` : `<span class="be-band normal">NORMAL</span>`}
+          ${bundlePreviewImage(product)}
+          <button type="button" class="be-link" data-bundle-sheet="image">${rare ? (product.heroBacks.length ? "대표 이미지 · 직접 고름" : "대표 이미지 · 자동") : "선반 이미지"} ›</button>
+        </div>
+        <p class="be-artist-name">${escapeAttr(artist?.profileName || artist?.name || artistName(product.artistId))}</p>
+        <p class="be-title">${rare ? "레어 랜덤" : "일반 랜덤"}</p>
+        <label class="be-ed price"><input data-bundle-field="price" type="number" min="0" step="100" style="width:${String(Number(product.price || 0)).length + 1.5}ch" value="${Number(product.price || 0)}" /><span>TP</span><i>✎</i></label>
+        ${rare ? `<p class="be-low">재고가 <label class="be-ed mini"><input data-bundle-field="lowStock" type="number" min="1" value="${Number(product.lowStock) || ""}" placeholder="${Number(displaySetting().lowStock) || 5}" /></label>장 이하면 '${escapeAttr(displaySetting().lowStockLabel)}' 표시</p>` : ""}
+        <div class="be-comp-head"><b>구성</b><small>${included.length}개 행사 · ${included.reduce((n, item) => n + item.cards.length, 0)}종 · 재고 ${bundleStock(product)}장</small><span class="be-auto">자동</span></div>
+        ${mixed ? `<p class="hint warn">상품 구분(${escapeAttr(tierLabelOf(product.tier))})과 다른 구분의 행사가 섞여 있어요.</p>` : ""}
+        ${groups || `<p class="be-empty block">아직 이 가수의 ${rare ? "특전" : "일반"} 행사가 없어요. 입고하면 자동으로 들어와요.</p>`}
+      </div>
+      <div class="be-sheet ${bundleSheet ? "open" : ""}">
+        ${bundleSheet ? `<button type="button" class="be-close" data-bundle-sheet="">닫기 ✕</button>` : ""}
+        ${sheet}
+      </div>
+    </div>`;
 }
 
 function render() {
@@ -2469,10 +2840,15 @@ function render() {
   else if (screen === "orders") renderOrders();
   else if (screen === "category") renderCategory();
   else if (screen === "cards") renderCards();
+  else if (screen === "bundles") renderBundles();
+  else if (screen === "intake") renderIntake();
+  else if (screen === "popular") renderPopularScreen();
+  else if (screen === "app-display") renderAppDisplay();
   else if (screen === "policy") renderPolicy();
   else if (screen === "notice") renderNotice();
   else if (frOwns(screen)) frRender();
   else renderMain();
+  paintSaveState();
 }
 
 function toast(message) {
@@ -2484,6 +2860,18 @@ function toast(message) {
 }
 
 document.body.addEventListener("input", (event) => {
+  if (event.target.id === "bundle-q") {
+    bundleQuery = event.target.value;
+    renderBundles();
+    const input = document.getElementById("bundle-q");
+    if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+    return;
+  }
+  if (event.target.id === "card-home-q") {
+    cardHomeQuery = event.target.value;
+    applyCardHomeQuery();
+    return;
+  }
   if (event.target.id === "query") {
     query = event.target.value;
     renderSidebar();
@@ -2529,16 +2917,142 @@ function menuFilter(name) {
 
 function openMenu(name) {
   screen = menuScreen(name);
-  if (screen === "cards") cardView = "list";
+  if (screen === "cards") cardView = "home";
   if (screen === "orders") orderFilter = menuFilter(name) || "all";
 }
 
 document.body.addEventListener("click", (event) => {
+  // 카드관리 첫 화면
+  const homeToggle = event.target.closest("[data-card-home-toggle]");
+  if (homeToggle) {
+    const id = homeToggle.dataset.cardHomeToggle;
+    if (cardHomeOpen.has(id)) cardHomeOpen.delete(id);
+    else cardHomeOpen.add(id);
+    render();
+    return;
+  }
+  if (event.target.closest("[data-card-home-all]")) {
+    const ids = categories.map((artist) => artist.id).filter((id) => activePacks().some((item) => item.artistId === id));
+    cardHomeOpen = cardHomeOpen.size >= ids.length ? new Set() : new Set(ids);
+    render();
+    return;
+  }
+  const openEvent = event.target.closest("[data-card-open-event]");
+  if (openEvent) {
+    const pack = packs.find((item) => item.id === openEvent.dataset.cardOpenEvent);
+    if (!pack) return;
+    cardView = "list";
+    cardArtistId = pack.artistId;
+    cardAlbum = pack.album;
+    cardEvent = pack.eventName || "";
+    cardHomeOpen.add(pack.artistId);
+    render();
+    window.scrollTo(0, 0);
+    return;
+  }
+  if (event.target.closest("[data-card-home]")) {
+    cardView = "home";
+    render();
+    return;
+  }
+  if (event.target.closest("[data-card-new-event]")) {
+    cardView = "list";
+    render();
+    document.getElementById("new-event-ko")?.scrollIntoView({ block: "center" });
+    document.getElementById("new-event-ko")?.focus();
+    return;
+  }
+  // 상품 묶기 → 그 행사의 카드관리로
+  const gotoEvent = event.target.closest("[data-goto-event]");
+  if (gotoEvent) {
+    event.preventDefault();
+    const pack = packs.find((item) => item.id === gotoEvent.dataset.gotoEvent);
+    if (!pack) return;
+    screen = "cards";
+    cardView = "list";
+    cardArtistId = pack.artistId;
+    cardAlbum = pack.album;
+    cardEvent = pack.eventName || "";
+    render();
+    window.scrollTo(0, 0);
+    return;
+  }
+  // 상품 묶기
+  const bundleMove = event.target.closest("[data-bundle-move]");
+  if (bundleMove) {
+    event.stopPropagation();
+    const moving = products.find((entry) => entry.id === bundleMove.dataset.bundleMove);
+    const list = activeBundles().filter((entry) => bundleGroupOf(entry) === bundleGroupOf(moving));
+    const at = list.findIndex((entry) => entry.id === moving.id);
+    const other = list[at + Number(bundleMove.dataset.dir)];
+    if (other) [list[at].sort, other.sort] = [other.sort, list[at].sort];
+    render();
+    return;
+  }
+  const sheetButton = event.target.closest("[data-bundle-sheet]");
+  if (sheetButton) {
+    bundleSheet = bundleSheet === sheetButton.dataset.bundleSheet ? "" : sheetButton.dataset.bundleSheet;
+    render();
+    return;
+  }
+  const removePack = event.target.closest("[data-bundle-remove-pack]");
+  if (removePack) {
+    const product = products.find((entry) => entry.id === bundleId);
+    if (product) product.packIds = product.packIds.filter((id) => id !== removePack.dataset.bundleRemovePack);
+    render();
+    return;
+  }
+  const tierButton = event.target.closest("[data-bundle-tier]");
+  if (tierButton) {
+    const product = products.find((entry) => entry.id === bundleId);
+    if (product) product.tier = tierButton.dataset.bundleTier;
+    render();
+    return;
+  }
+  if (event.target.closest("[data-bundle-home]")) {
+    const product = products.find((entry) => entry.id === bundleId);
+    if (product) product.home = !product.home;
+    render();
+    return;
+  }
+  const openBundle = event.target.closest("[data-open-bundle]");
+  if (openBundle) {
+    screen = "bundles";
+    bundleId = openBundle.dataset.openBundle;
+    bundleSheet = "";
+    render();
+    return;
+  }
+  if (event.target.closest("[data-bundle-back]")) {
+    bundleId = "";
+    render();
+    return;
+  }
+  if (event.target.closest("[data-new-bundle]")) {
+    const artistId = categories[0]?.id || "";
+    const product = { id: `product-${Date.now().toString(36)}`, artistId, tier: "normal", displayName: "", price: 8000, status: "draft", home: false, sort: products.length, packIds: [], shelfCovers: [], heroBacks: [], lowStock: null, created: new Date().toISOString().slice(0, 10) };
+    products.push(product);
+    bundleId = product.id;
+    toast("새 상품을 만들었어요. 행사를 골라 묶고 판매 상태를 바꿔 주세요.");
+    render();
+    return;
+  }
+  const bundleDelete = event.target.closest("[data-bundle-delete]");
+  if (bundleDelete) {
+    const product = products.find((entry) => entry.id === bundleDelete.dataset.bundleDelete);
+    if (product) product.deletedAt = new Date().toISOString();
+    bundleId = "";
+    toast("상품을 지웠어요. 행사와 카드는 그대로 남아요. 저장해야 반영돼요.");
+    render();
+    return;
+  }
   const menu = event.target.closest("[data-menu]");
   if (menu) {
     const asked = menu.dataset.menu;
     screen = menuScreen(asked);
-    if (screen === "cards") cardView = "list";
+    if (screen === "bundles") bundleId = "";
+    if (screen === "app-display") appDisplayDraft = null;
+    if (screen === "cards") cardView = "home";
     if (screen === "orders") {
       orderView = "ship";
       orderFilter = menu.dataset.filter || menuFilter(asked) || "all";
@@ -3045,12 +3559,14 @@ document.body.addEventListener("click", (event) => {
   }
   if (event.target.id === "save") {
     saveRegister();
-    toast("이 브라우저에 저장했다");
+    paintSaveState();
+    toast("저장했어요.");
   }
   if (event.target.id === "reset") {
-    localStorage.removeItem(STORAGE_KEY);
+    Data.remove("catalog");
     const fresh = prepare(load());
     packs = fresh.packs;
+    products = fresh.products;
     banners = fresh.banners;
     artistEmblems = fresh.artistEmblems || {};
     categories = fresh.categories;
@@ -3059,6 +3575,7 @@ document.body.addEventListener("click", (event) => {
     screen = "cards";
     packView = "list";
     draft = null;
+    savedSnapshot = catalogSnapshot();
     render();
   }
   if (event.target.id === "clear-profile") {
@@ -3101,6 +3618,27 @@ function readCover(file, max = 640) {
 
 document.body.addEventListener("change", (event) => {
   const target = event.target;
+  // 행사 이름은 칸을 벗어나면 바로 바뀐다(다른 칸과 같다).
+  if (target.id === "card-event-ko" || target.id === "card-event-en") {
+    renameEventPack();
+    return;
+  }
+  if (target.dataset.bundleField || target.dataset.bundlePack) {
+    const product = products.find((entry) => entry.id === bundleId);
+    if (!product) return;
+    if (target.dataset.bundlePack) {
+      const id = target.dataset.bundlePack;
+      product.packIds = target.checked ? [...new Set([...product.packIds, id])] : product.packIds.filter((entry) => entry !== id);
+    } else {
+      const field = target.dataset.bundleField;
+      if (field === "price" || field === "lowStock") product[field] = Number(target.value) || (field === "lowStock" ? null : 0);
+      else if (field === "home") product.home = target.value === "1";
+      else product[field] = target.value;
+      if (field === "artistId") product.packIds = [];
+    }
+    render();
+    return;
+  }
   if (target.dataset.pickOrder) {
     if (target.checked) selectedOrderIds.add(target.dataset.pickOrder);
     else selectedOrderIds.delete(target.dataset.pickOrder);
@@ -3364,6 +3902,7 @@ document.body.addEventListener("change", (event) => {
     if (field === "listed") setListed(item, target.value === "1");
     else if (field === "selling") setSale(item, target.value);
     else item[field] = field === "price" ? Number(target.value) : target.value;
+    if (field === "tier") item.line = TIERS.find((tier) => tier.id === item.tier)?.line || "random";
     if (field === "artistId") {
       const category = categories.find((entry) => entry.id === item.artistId);
       if (category?.kind) item.kind = category.kind;
@@ -3417,6 +3956,7 @@ document.body.addEventListener("change", (event) => {
 
 const stored = prepare(load());
 packs = stored.packs;
+products = stored.products;
 banners = stored.banners;
 artistEmblems = stored.artistEmblems || {};
 categories = stored.categories;
@@ -3432,7 +3972,7 @@ if (orders.some((order) => order.status === "ready")) {
 }
 currentId = packs[0].id;
 
-const adminMenus = ["dash", "category", "pack", "cards", "banner", "orders", "ship", "track", "policy", "notice", ...FR_HQ_SCREENS, ...FR_MY_SCREENS];
+const adminMenus = ["dash", "intake", "category", "pack", "cards", "bundles", "popular", "app-display", "banner", "orders", "ship", "track", "policy", "notice", ...FR_HQ_SCREENS, ...FR_MY_SCREENS];
 const askedMenu = new URLSearchParams(location.search).get("menu");
 if (adminMenus.includes(askedMenu)) openMenu(askedMenu);
 window.addEventListener("message", (event) => {
@@ -3446,3 +3986,7 @@ window.addEventListener("message", (event) => {
 });
 
 render();
+savedSnapshot = catalogSnapshot();
+paintSaveState();
+// 칸을 고치거나 눌러서 값이 바뀌면(다시 그리지 않는 칸 포함) 저장 버튼 상태를 맞춘다.
+["change", "click"].forEach((type) => document.addEventListener(type, () => setTimeout(paintSaveState)));

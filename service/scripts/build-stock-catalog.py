@@ -18,38 +18,39 @@ COVERS = "/assets/covers"
 
 # 재고표 `앨범/버전` 자유 텍스트 → 앨범/특전 유닛. 그룹별로 위에서부터 첫 매칭.
 # eventType: album | pob | fansign | japan | unknown. badge/eventName은 손님에게 보이는 특전 표기.
+# album/event: 관리자 카드관리의 가수 → 앨범 → 행사 단계(2026-12-01). 상품(판매 묶음)과 따로 관리한다.
 UNIT_RULES = {
     "CORTIS": [
-        ("스크래치 카드", dict(id="cortis-greengreen-scratch", name="GREENGREEN 스크래치 카드(미개봉)", eventType="album", badge="", eventName="", covers=[f"{COVERS}/CORTIS/01_CORTIS_GREENGREEN_cover.jpg"])),
-        ("에버라인", dict(id="cortis-greengreen-everline-ld", name="GREENGREEN 럭키드로우 특전", eventType="pob", badge="럭키드로우", eventName="에버라인", covers=[])),
-        ("사운드웨이브", dict(id="cortis-greengreen-soundwave-ld", name="GREENGREEN 럭키드로우 특전", eventType="pob", badge="럭키드로우", eventName="사운드웨이브", covers=[])),
-        ("특전", dict(id="cortis-greengreen-pob", name="GREENGREEN 특전", eventType="pob", badge="특전", eventName="판매처 미확인", covers=[])),
-        ("GREENGREEN", dict(id="cortis-greengreen", name="GREENGREEN", eventType="album", badge="", eventName="", covers=[f"{COVERS}/CORTIS/01_CORTIS_GREENGREEN_cover.jpg"])),
+        ("스크래치 카드", dict(id="cortis-greengreen-scratch", album="GREENGREEN", event="스크래치 카드(미개봉)", name="GREENGREEN 스크래치 카드(미개봉)", eventType="album", badge="", eventName="", covers=[f"{COVERS}/CORTIS/01_CORTIS_GREENGREEN_cover.jpg"])),
+        ("에버라인", dict(id="cortis-greengreen-everline-ld", album="GREENGREEN", event="에버라인 럭키드로우", name="GREENGREEN 럭키드로우 특전", eventType="pob", badge="럭키드로우", eventName="에버라인", covers=[])),
+        ("사운드웨이브", dict(id="cortis-greengreen-soundwave-ld", album="GREENGREEN", event="사운드웨이브 럭키드로우", name="GREENGREEN 럭키드로우 특전", eventType="pob", badge="럭키드로우", eventName="사운드웨이브", covers=[])),
+        ("특전", dict(id="cortis-greengreen-pob", album="GREENGREEN", event="특전(판매처 미확인)", name="GREENGREEN 특전", eventType="pob", badge="특전", eventName="판매처 미확인", covers=[])),
+        ("GREENGREEN", dict(id="cortis-greengreen", album="GREENGREEN", event="앨범 수록", name="GREENGREEN", eventType="album", badge="", eventName="", covers=[f"{COVERS}/CORTIS/01_CORTIS_GREENGREEN_cover.jpg"])),
     ],
     "SEVENTEEN": [
-        ("HAPPY BURSTDAY (정규5집) 특전", dict(id="seventeen-happy-burstday-pob", name="HAPPY BURSTDAY 특전", eventType="pob", badge="특전", eventName="판매처 미확인", covers=[])),
-        ("HAPPY_BURSTDAY", dict(id="seventeen-happy-burstday", name="HAPPY BURSTDAY", eventType="album", badge="", eventName="", covers=[f"{COVERS}/SEVENTEEN/02_SEVENTEEN_HAPPY_BURSTDAY_cover.jpg"])),
-        ("CARAT LAND", dict(id="seventeen-carat-land-2025", name="SEVENTEEN in CARAT LAND 2025", eventType="fansign", badge="팬미팅", eventName="", covers=[f"{COVERS}/SEVENTEEN/04_SEVENTEEN_CARAT_LAND_poster.jpg"])),
-        ("WORLD TOUR [NEW_]", dict(id="seventeen-new-tour", name="WORLD TOUR [NEW]", eventType="album", badge="", eventName="", covers=[f"{COVERS}/SEVENTEEN/03_SEVENTEEN_NEW_poster.jpg"])),
+        ("HAPPY BURSTDAY (정규5집) 특전", dict(id="seventeen-happy-burstday-pob", album="HAPPY BURSTDAY", event="생일력 특전", name="HAPPY BURSTDAY 특전", eventType="pob", badge="특전", eventName="판매처 미확인", covers=[])),
+        ("HAPPY_BURSTDAY", dict(id="seventeen-happy-burstday", album="HAPPY BURSTDAY", event="앨범 수록", name="HAPPY BURSTDAY", eventType="album", badge="", eventName="", covers=[f"{COVERS}/SEVENTEEN/02_SEVENTEEN_HAPPY_BURSTDAY_cover.jpg"])),
+        ("CARAT LAND", dict(id="seventeen-carat-land-2025", album="SEVENTEEN in CARAT LAND 2025", event="팬미팅", name="SEVENTEEN in CARAT LAND 2025", eventType="fansign", badge="팬미팅", eventName="", covers=[f"{COVERS}/SEVENTEEN/04_SEVENTEEN_CARAT_LAND_poster.jpg"])),
+        ("WORLD TOUR [NEW_]", dict(id="seventeen-new-tour", album="WORLD TOUR [NEW]", event="투어", name="WORLD TOUR [NEW]", eventType="album", badge="", eventName="", covers=[f"{COVERS}/SEVENTEEN/03_SEVENTEEN_NEW_poster.jpg"])),
     ],
     "TWICE": [
-        ("IN INCHEON 특전", dict(id="twice-this-is-for-incheon-pob", name="THIS IS FOR WORLD TOUR IN INCHEON 특전", eventType="pob", badge="특전", eventName="팬즈샵", covers=[])),
-        ("IN INCHEON", dict(id="twice-this-is-for-incheon", name="THIS IS FOR WORLD TOUR IN INCHEON", eventType="album", badge="", eventName="", covers=[f"{COVERS}/TWICE/06_TWICE_THIS_IS_FOR_TOUR_poster.jpg"])),
-        ("위드뮤 예판 특전", dict(id="twice-this-is-for-withmuu-pob", name="THIS IS FOR 예판 특전", eventType="pob", badge="예판특전", eventName="위드뮤", covers=[])),
-        ("THIS IS FOR", dict(id="twice-this-is-for", name="THIS IS FOR", eventType="album", badge="", eventName="", covers=[f"{COVERS}/TWICE/05_TWICE_THIS_IS_FOR_cover.jpg"])),
+        ("IN INCHEON 특전", dict(id="twice-this-is-for-incheon-pob", album="THIS IS FOR", event="인천 콘서트 팬즈샵 특전", name="THIS IS FOR WORLD TOUR IN INCHEON 특전", eventType="pob", badge="특전", eventName="팬즈샵", covers=[])),
+        ("IN INCHEON", dict(id="twice-this-is-for-incheon", album="THIS IS FOR", event="인천 콘서트", name="THIS IS FOR WORLD TOUR IN INCHEON", eventType="album", badge="", eventName="", covers=[f"{COVERS}/TWICE/06_TWICE_THIS_IS_FOR_TOUR_poster.jpg"])),
+        ("위드뮤 예판 특전", dict(id="twice-this-is-for-withmuu-pob", album="THIS IS FOR", event="위드뮤 예판 특전", name="THIS IS FOR 예판 특전", eventType="pob", badge="예판특전", eventName="위드뮤", covers=[])),
+        ("THIS IS FOR", dict(id="twice-this-is-for", album="THIS IS FOR", event="앨범 수록", name="THIS IS FOR", eventType="album", badge="", eventName="", covers=[f"{COVERS}/TWICE/05_TWICE_THIS_IS_FOR_cover.jpg"])),
     ],
     "BLACKPINK": [
-        ("GOYANG", dict(id="blackpink-deadline-goyang-md", name="DEADLINE WORLD TOUR IN GOYANG MD 특전", eventType="pob", badge="MD 특전", eventName="고양 콘서트", covers=[f"{COVERS}/BLACKPINK/08_BLACKPINK_DEADLINE_GOYANG_poster.jpg"])),
-        ("드레스 전신", dict(id="blackpink-deadline-pob-dress", name="DEADLINE 특전 (드레스)", eventType="pob", badge="특전", eventName="판매처 미확인", covers=[])),
-        ("위드뮤 예판 특전", dict(id="blackpink-deadline-withmuu-pob", name="DEADLINE 예판 특전", eventType="pob", badge="예판특전", eventName="위드뮤", covers=[])),
-        ("시기 셀카", dict(id="blackpink-deadline-pob-selfie", name="DEADLINE 특전 (셀카)", eventType="pob", badge="특전", eventName="판매처 미확인", covers=[])),
-        ("DEADLINE", dict(id="blackpink-deadline", name="DEADLINE", eventType="album", badge="", eventName="", covers=[f"{COVERS}/BLACKPINK/07_BLACKPINK_DEADLINE_cover.jpg"])),
+        ("GOYANG", dict(id="blackpink-deadline-goyang-md", album="DEADLINE", event="고양 콘서트 MD 특전", name="DEADLINE WORLD TOUR IN GOYANG MD 특전", eventType="pob", badge="MD 특전", eventName="고양 콘서트", covers=[f"{COVERS}/BLACKPINK/08_BLACKPINK_DEADLINE_GOYANG_poster.jpg"])),
+        ("드레스 전신", dict(id="blackpink-deadline-pob-dress", album="DEADLINE", event="드레스 특전", name="DEADLINE 특전 (드레스)", eventType="pob", badge="특전", eventName="판매처 미확인", covers=[])),
+        ("위드뮤 예판 특전", dict(id="blackpink-deadline-withmuu-pob", album="DEADLINE", event="위드뮤 예판 특전", name="DEADLINE 예판 특전", eventType="pob", badge="예판특전", eventName="위드뮤", covers=[])),
+        ("시기 셀카", dict(id="blackpink-deadline-pob-selfie", album="DEADLINE", event="셀카 특전", name="DEADLINE 특전 (셀카)", eventType="pob", badge="특전", eventName="판매처 미확인", covers=[])),
+        ("DEADLINE", dict(id="blackpink-deadline", album="DEADLINE", event="앨범 수록", name="DEADLINE", eventType="album", badge="", eventName="", covers=[f"{COVERS}/BLACKPINK/07_BLACKPINK_DEADLINE_cover.jpg"])),
     ],
     "BTS": [
-        ("사운드웨이브 예판 특전", dict(id="bts-arirang-soundwave-pob", name="ARIRANG 예판 특전", eventType="pob", badge="예판특전", eventName="사운드웨이브", covers=[])),
-        ("검정 뒷면", dict(id="bts-arirang-rooted-in-music", name="ARIRANG (Rooted in Music ver.)", eventType="album", badge="", eventName="", covers=[f"{COVERS}/BTS/09_BTS_ARIRANG_Rooted_in_Music_cover.jpg"])),
-        ("흰 뒷면", dict(id="bts-arirang-gyeongbokgung", name="ARIRANG (경복궁 ver.)", eventType="album", badge="", eventName="", covers=[f"{COVERS}/BTS/09_BTS_ARIRANG_Rooted_in_Korea_cover.jpg"])),
-        ("VT x BTS", dict(id="bts-vt-collab", name="VT x BTS", eventType="unknown", badge="콜라보", eventName="VT코스메틱", covers=[])),
+        ("사운드웨이브 예판 특전", dict(id="bts-arirang-soundwave-pob", album="ARIRANG", event="사운드웨이브 예판 특전", name="ARIRANG 예판 특전", eventType="pob", badge="예판특전", eventName="사운드웨이브", covers=[])),
+        ("검정 뒷면", dict(id="bts-arirang-rooted-in-music", album="ARIRANG", event="Rooted in Music ver.", name="ARIRANG (Rooted in Music ver.)", eventType="album", badge="", eventName="", covers=[f"{COVERS}/BTS/09_BTS_ARIRANG_Rooted_in_Music_cover.jpg"])),
+        ("흰 뒷면", dict(id="bts-arirang-gyeongbokgung", album="ARIRANG", event="경복궁 ver.", name="ARIRANG (경복궁 ver.)", eventType="album", badge="", eventName="", covers=[f"{COVERS}/BTS/09_BTS_ARIRANG_Rooted_in_Korea_cover.jpg"])),
+        ("VT x BTS", dict(id="bts-vt-collab", album="VT x BTS", event="콜라보", name="VT x BTS", eventType="unknown", badge="콜라보", eventName="VT코스메틱", covers=[])),
     ],
 }
 
@@ -234,7 +235,7 @@ def build_catalog() -> None:
                 "unit": unit,
                 "group": group,
                 "member": clean_name(row.get("멤버")),
-                # 등급: 재고표 `등급` 열(NORMAL 일반 / RARE 레어 / SUPER_RARE 희귀). 비어 있으면 특전은 RARE, 나머지는 NORMAL (2026-12-01).
+                # 등급: 재고표 `등급` 열(NORMAL 일반 / RARE 레어 / SUPER_RARE 스페셜). 비어 있으면 특전은 RARE, 나머지는 NORMAL (2026-12-01).
                 "rarity": (row.get("등급") or "").strip().upper() or ("RARE" if unit["eventType"] == "pob" else "NORMAL"),
                 "album": clean_name(row.get("앨범/버전")),
                 # 공식 종수: 재고표 `공식종수` 열(앨범/버전의 공식 포토카드 전체 종수). 같은 유닛의 어느 줄에 적어도 된다.
@@ -315,7 +316,7 @@ def build_catalog() -> None:
                 "artist": meta["artist"],
                 "artistId": meta["artistId"],
                 "album": meta["artist"],
-                "displayName": f"{meta['artist']} Photocard",
+                "displayName": "",  # 상품 이름은 가수 + 구분으로 앱이 만든다(2026-12-01)
                 "eventType": "album",
                 "eventName": "",
                 "cover": meta["covers"][0],
@@ -335,7 +336,7 @@ def build_catalog() -> None:
                     "artist": meta["artist"],
                     "artistId": meta["artistId"],
                     "album": meta["artist"],
-                    "displayName": f"{meta['artist']} Rare Photocard",
+                    "displayName": "",
                     "eventType": "pob",
                     "eventName": "특전",
                     "cover": meta["covers"][0],
@@ -378,7 +379,80 @@ def build_catalog() -> None:
         encoding="utf-8",
     )
     sync_assets(referenced)
+    print("db", export_db(products, scan_files, stock_products, rare_products), "->", DB_DIR)
     print("assets", len(list(PC.glob("P*.jpg"))), "units", len(album_units), "cards", sum(len(p["cards"]) for p in stock_products), "rare", sum(len(p["cards"]) for p in rare_products), "->", OUT)
+
+
+# ── DB용 정리(2026-12-01) ──
+# 재고표 스냅샷을 DB 테이블 모양으로 나눠 service/db/seed/에 CSV·JSON으로 쓴다.
+# artists → albums → packs(행사) → cards(P번호 = 실물 봉투 라벨, 기본키) / products(판매 묶음) ↔ product_packs
+DB_DIR = ROOT / "service" / "db" / "seed"
+TIER_BY_EVENT = {"pob": "rare"}  # 특전은 레어, 그 밖은 일반. 스페셜은 재고표 `등급`=SUPER_RARE로 정한다.
+
+
+def slug(text: str) -> str:
+    s = re.sub(r"[^0-9a-zA-Z]+", "-", str(text or "").lower()).strip("-")
+    return s or "x"
+
+
+def write_table(name: str, rows: list[dict], columns: list[str]) -> None:
+    import csv
+    DB_DIR.mkdir(parents=True, exist_ok=True)
+    with open(DB_DIR / f"{name}.csv", "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=columns)
+        w.writeheader()
+        for r in rows:
+            w.writerow({k: ("; ".join(r[k]) if isinstance(r.get(k), list) else r.get(k, "")) for k in columns})
+    (DB_DIR / f"{name}.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def export_db(rows: list[dict], scan_files: set[str], stock_products: list[dict], rare_products: list[dict]) -> dict:
+    artists, albums, packs, cards = {}, {}, {}, []
+    for group, meta in GROUP_META.items():
+        artists[meta["artistId"]] = {"id": meta["artistId"], "name": group, "kind": "group", "group_photo_path": meta["groupPhoto"]}
+    for row in rows:
+        group = row["그룹"]
+        meta = GROUP_META.get(group)
+        if not meta:
+            continue
+        artist_id = meta["artistId"]
+        _, unit = unit_for(group, row.get("앨범/버전") or "", (row.get("구분") or "") == "특전")
+        album_name = unit.get("album") or unit.get("name") or "미분류"
+        album_id = f"{artist_id}-{slug(album_name)}"
+        albums.setdefault(album_id, {"id": album_id, "artist_id": artist_id, "name": album_name, "cover_path": (unit.get("covers") or [""])[0]})
+        rarity = (row.get("등급") or "").strip().upper() or ("RARE" if unit["eventType"] == "pob" else "NORMAL")
+        tier = {"RARE": "rare", "SUPER_RARE": "special"}.get(rarity, "normal")
+        packs.setdefault(unit["id"], {
+            "id": unit["id"], "artist_id": artist_id, "album_id": album_id,
+            "event_name": unit.get("event") or "", "event_type": unit["eventType"], "tier": tier,
+            "perk_type": unit.get("badge") or "", "seller": unit.get("eventName") or "",
+            "display_name": unit.get("name") or "",
+        })
+        code = row["제품번호"]
+        fronts = sorted(f for f in scan_files if f.startswith(code + "_") and "_1앞" in f)
+        backs = sorted(f for f in scan_files if f.startswith(code + "_") and "_2뒤" in f)
+        cards.append({
+            "code": code, "pack_id": unit["id"], "artist_id": artist_id, "album_id": album_id,
+            "member": clean_name(row.get("멤버")), "rarity": rarity, "stock": int(row["수량"] or 0),
+            "received_at": row.get("수령일") or "", "confidence": row.get("확신도") or "",
+            "front_paths": [f"/assets/photocards/{x}" for x in fronts], "back_paths": [f"/assets/photocards/{x}" for x in backs],
+            "market_price": row.get("시세(원)") or "", "market_source": row.get("시세 출처") or "", "market_checked_at": row.get("시세 확인일") or "",
+            "memo": row.get("메모") or "", "sheet_title": row.get("앨범/버전") or "", "sheet_name": row.get("제품명") or "",
+        })
+    products, product_packs = [], []
+    for sort, prod in enumerate(stock_products + rare_products):
+        tier = "rare" if prod.get("line") == "rare" else "normal"
+        products.append({"id": prod["id"], "artist_id": prod["artistId"], "tier": tier, "name": prod.get("displayName") or "",
+                         "price_tp": prod["price"], "status": "on", "home": True, "sort": sort})
+        for unit_id in dict.fromkeys(c["unitId"] for c in prod["cards"]):
+            product_packs.append({"product_id": prod["id"], "pack_id": unit_id})
+    write_table("artists", list(artists.values()), ["id", "name", "kind", "group_photo_path"])
+    write_table("albums", list(albums.values()), ["id", "artist_id", "name", "cover_path"])
+    write_table("packs", list(packs.values()), ["id", "artist_id", "album_id", "event_name", "event_type", "tier", "perk_type", "seller", "display_name"])
+    write_table("cards", cards, ["code", "pack_id", "artist_id", "album_id", "member", "rarity", "stock", "received_at", "confidence", "front_paths", "back_paths", "market_price", "market_source", "market_checked_at", "memo", "sheet_title", "sheet_name"])
+    write_table("products", products, ["id", "artist_id", "tier", "name", "price_tp", "status", "home", "sort"])
+    write_table("product_packs", product_packs, ["product_id", "pack_id"])
+    return {"artists": len(artists), "albums": len(albums), "packs": len(packs), "cards": len(cards), "products": len(products), "product_packs": len(product_packs)}
 
 
 if __name__ == "__main__":

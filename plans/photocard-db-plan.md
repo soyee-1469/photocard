@@ -37,7 +37,11 @@
 | `artist_members` | artist_id, name, sort | 그룹 멤버. 개인은 본인 1행. 카드의 멤버는 여기서만 고른다 |
 | `albums` | artist_id, name, name_ko, name_en, jacket_image_path, sort | 가수 등록 때 앨범+자켓을 같이 올리는 지금 방식 그대로 |
 | `packs` | id, artist_id, album_id, event_type(album/pob/fansign/japan/unknown), event_name, event_name_ko/en, cover_image_path, price_tott, status(draft/on/out/soon), home(bool), sort, sale_start_at, sale_end_at, deleted_at, created_at, updated_at | 상품. 판매 전 필수값 검사는 `draft→on` 전이 때 서버에서 확인 |
-| `cards` | pack_id, no, member_id→artist_members, front_image_path, back_image_path, version(unset/standard/compact/weverse/japan/pob), rarity(NORMAL/RARE/SPECIAL), stock(미입력=null), weight, management_code(unique) | 팩 안 슬롯. 재고 0이면 추첨 제외. 관리코드는 가수+앨범+번호로 생성 |
+| `cards` | pack_id, no, member_id→artist_members, front_image_path, back_image_path, version(unset/standard/compact/weverse/japan/pob), rarity(NORMAL/RARE/SUPER_RARE), stock(미입력=null), weight, management_code(unique) | 팩 안 슬롯. 재고 0이면 추첨 제외. 관리코드는 재고표 P번호(실물 봉투 라벨) |
+| `products` | id, artist_id, tier(normal/rare/special), name, price_tp, status, home, sort, low_stock, shelf_cover_paths, hero_back_paths | **판매 상품**(2026-12-01 추가). 손님이 사는 단위. 행사(`packs`) 여러 개를 묶는다 |
+| `product_packs` | product_id, pack_id | 상품 ↔ 행사 묶음. 뽑기 풀 = 묶인 행사의 카드 전부 |
+
+> 2026-12-01: `packs`는 이제 **행사**(가수 → 앨범 → 행사: 앨범 수록, 에버라인 럭키드로우 …)이고, 가격·판매·노출은 `products`가 갖는다. `packs`에 tier, perk_type(특전 종류), seller(판매처)를 더한다. 재고표를 이 모양으로 정리한 시드는 `service/db/seed/` (README 참고). 등급 이름은 NORMAL 일반 / RARE 레어(특전) / SUPER_RARE 스페셜.
 
 ### 콘텐츠
 
@@ -93,7 +97,7 @@ banners / notices / shipping_* (독립)
 ## 상태값 (지금 코드 기준, 임의로 늘리지 않음)
 
 - 팩: `draft` 등록중 · `on` 판매중 · `out` 품절 · `soon` 입고예정
-- 카드 등급: `NORMAL` · `RARE` · `SPECIAL`
+- 카드 등급: `NORMAL` 일반 · `RARE` 레어(특전) · `SUPER_RARE` 스페셜 (옛 저장값 `SPECIAL`은 특전이라 RARE로 옮긴다)
 - 배송: `shipping_requested` 신규 · `preparing` 준비중 · `ready` 발송대기 · `shipped` 배송중 · `delivered` 완료. 문제 주문은 상태가 아니라 `is_problem` + `exception` 플래그 (지금 관리자 필터가 그렇게 본다)
 
 ## 꼭 지켜야 하는 규칙

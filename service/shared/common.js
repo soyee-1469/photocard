@@ -97,11 +97,11 @@ const DEFAULT_NOTICES = [
 // 저장된 공지를 읽는다. 2026-12-01 이전 공지는 한 번 지우고 기본 공지로 바꾼다.
 function readNoticeStore() {
   try {
-    if (!localStorage.getItem(NOTICE_RESET_FLAG)) {
-      localStorage.setItem(NOTICE_STORE_KEY, JSON.stringify(DEFAULT_NOTICES));
-      localStorage.setItem(NOTICE_RESET_FLAG, "1");
+    if (!Data.device.get(NOTICE_RESET_FLAG)) {
+      Data.put("notices", DEFAULT_NOTICES);
+      Data.device.set(NOTICE_RESET_FLAG, "1");
     }
-    const saved = JSON.parse(localStorage.getItem(NOTICE_STORE_KEY) || "null");
+    const saved = Data.get("notices");
     if (Array.isArray(saved)) {
       // 기본 공지가 고쳐졌으면(rev) 저장된 옛 기본 공지만 새 내용으로 바꾼다. 관리자가 쓴 다른 공지는 그대로.
       let changed = false;
@@ -112,7 +112,7 @@ function readNoticeStore() {
           changed = true;
         }
       });
-      if (changed) localStorage.setItem(NOTICE_STORE_KEY, JSON.stringify(saved));
+      if (changed) Data.put("notices", saved);
       return saved;
     }
   } catch (error) {
@@ -128,7 +128,7 @@ const STATS_KEY = "photocard-stats-v1";
 const STATS_MAX = 20000;
 function readStats() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STATS_KEY) || "null");
+    const saved = Data.get("stats");
     if (saved && Array.isArray(saved.events)) return saved;
   } catch (error) {
     console.warn(error);
@@ -141,7 +141,7 @@ function trackStat(type, productId, n = 1) {
     const store = readStats();
     store.events.push({ t: Date.now(), type, id: productId, n: Number(n) || 1 });
     if (store.events.length > STATS_MAX) store.events.splice(0, store.events.length - STATS_MAX);
-    localStorage.setItem(STATS_KEY, JSON.stringify(store));
+    Data.put("stats", store);
   } catch (error) {
     console.warn(error);
   }
@@ -151,7 +151,20 @@ function trackStat(type, productId, n = 1) {
 function adminUnitOf(id) {
   if (!id) return null;
   try {
-    const store = JSON.parse(localStorage.getItem(REGISTER_KEY) || "null");
+    const store = Data.get("catalog");
+    // 2026-12-01 구조: 행사(pack)가 곧 묶음 단위. 특전 종류(badge)·판매처(seller)를 앱 유닛 모양으로 돌려준다.
+    if (Array.isArray(store?.products)) {
+      const event = (store.packs || []).find((pack) => pack.id === id);
+      if (!event) return null;
+      return {
+        id: event.id,
+        artistId: event.artistId,
+        name: event.unitName || [event.album, event.eventName].filter(Boolean).join(" "),
+        badge: event.badge || "",
+        eventName: event.seller || "",
+        eventType: event.eventType || (event.tier && event.tier !== "normal" ? "pob" : "album"),
+      };
+    }
     for (const pack of store?.packs || []) {
       const found = (pack.units || []).find((unit) => unit.id === id);
       if (found) return found;
@@ -170,7 +183,7 @@ const DEFAULT_DISPLAY = {
   rareSub: "특전 카드만 나와요",
   normalTitle: "일반 랜덤",
   normalSub: "아티스트별 포토카드 중 랜덤으로 한 장씩 나와요",
-  superTitle: "희귀 랜덤",
+  superTitle: "스페셜 랜덤", // 등급 SUPER_RARE의 화면 이름(2026-12-01: 희귀 → 스페셜, 기능명세의 Special)
   lowStockLabel: "소량 재고",
   lowStock: 5, // 레어 '소량 재고' 기본 기준(상품별 값이 있으면 그것이 먼저)
   showRareKinds: true, // 레어 목록 '특전 N종'
@@ -188,7 +201,7 @@ const DEFAULT_DISPLAY = {
 };
 function displaySetting() {
   try {
-    const saved = JSON.parse(localStorage.getItem(DISPLAY_KEY) || "null");
+    const saved = Data.get("display");
     return { ...DEFAULT_DISPLAY, ...(saved && typeof saved === "object" ? saved : {}) };
   } catch (error) {
     console.warn(error);

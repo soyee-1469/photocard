@@ -4074,7 +4074,7 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .detail-hero.sflow-hero .flow-stage.on-shelf { height: 212px; }
 .detail-hero.sflow-hero .shelf-ledge { left: 2%; right: 2%; }
 
-/* 카드 등급 뱃지: NORMAL(일반) 회색, RARE(레어=특전) 파랑, SUPER_RARE(희귀) 보라. 결과·구성·보유 카드 상세에 같이 쓴다. */
+/* 카드 등급 뱃지: NORMAL(일반) 회색, RARE(레어=특전) 파랑, SUPER_RARE(스페셜) 보라. 결과·구성·보유 카드 상세에 같이 쓴다. */
 .rarity {
   display: inline-block;
   padding: 1px 6px;
@@ -4391,7 +4391,7 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .shelf-kinds { display: block; margin-top: 4px; color: #8f9bb0; font-size: 12px; font-weight: 600; }
 
 
-/* 가수 페이지 배너형(일반 / 레어 / 희귀 한 줄씩) */
+/* 가수 페이지 배너형(일반 / 레어 / 스페셜 한 줄씩) */
 .artist-banners { display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 28px; }
 .artist-banner { position: relative; display: grid; grid-template-columns: 1fr 52%; align-items: center; height: 140px; padding: 0 0 0 18px; border: 0; border-radius: 16px; overflow: hidden; color: #fff; font: inherit; text-align: left; background: #141417; }
 .artist-banner.is-normal { background: linear-gradient(100deg, #18181b 40%, #202024); }

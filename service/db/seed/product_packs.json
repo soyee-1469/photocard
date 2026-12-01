@@ -1,0 +1,86 @@
+[
+  {
+    "product_id": "cortis-random",
+    "pack_id": "cortis-greengreen"
+  },
+  {
+    "product_id": "cortis-random",
+    "pack_id": "cortis-greengreen-scratch"
+  },
+  {
+    "product_id": "seventeen-random",
+    "pack_id": "seventeen-happy-burstday"
+  },
+  {
+    "product_id": "seventeen-random",
+    "pack_id": "seventeen-new-tour"
+  },
+  {
+    "product_id": "seventeen-random",
+    "pack_id": "seventeen-carat-land-2025"
+  },
+  {
+    "product_id": "twice-random",
+    "pack_id": "twice-this-is-for"
+  },
+  {
+    "product_id": "twice-random",
+    "pack_id": "twice-this-is-for-incheon"
+  },
+  {
+    "product_id": "blackpink-random",
+    "pack_id": "blackpink-deadline"
+  },
+  {
+    "product_id": "bts-random",
+    "pack_id": "bts-arirang-rooted-in-music"
+  },
+  {
+    "product_id": "bts-random",
+    "pack_id": "bts-arirang-gyeongbokgung"
+  },
+  {
+    "product_id": "bts-random",
+    "pack_id": "bts-vt-collab"
+  },
+  {
+    "product_id": "cortis-rare",
+    "pack_id": "cortis-greengreen-everline-ld"
+  },
+  {
+    "product_id": "cortis-rare",
+    "pack_id": "cortis-greengreen-soundwave-ld"
+  },
+  {
+    "product_id": "cortis-rare",
+    "pack_id": "cortis-greengreen-pob"
+  },
+  {
+    "product_id": "seventeen-rare",
+    "pack_id": "seventeen-happy-burstday-pob"
+  },
+  {
+    "product_id": "twice-rare",
+    "pack_id": "twice-this-is-for-incheon-pob"
+  },
+  {
+    "product_id": "twice-rare",
+    "pack_id": "twice-this-is-for-withmuu-pob"
+  },
+  {
+    "product_id": "blackpink-rare",
+    "pack_id": "blackpink-deadline-goyang-md"
+  },
+  {
+    "product_id": "blackpink-rare",
+    "pack_id": "blackpink-deadline-withmuu-pob"
+  },
+  {
+    "product_id": "blackpink-rare",
+    "pack_id": "blackpink-deadline-pob-dress"
+  },
+  {
+    "product_id": "bts-rare",
+    "pack_id": "bts-arirang-soundwave-pob"
+  }
+]

@@ -57,7 +57,7 @@ const FR_I18N = {
     m_none: "아직 기록이 없어요. 입고·판매·조정이 생기면 여기에 쌓여요.", m_at: "일시", m_group: "그룹", m_change: "변동", m_reason: "사유",
     r_in: "발주 입고", r_sale: "기기 판매", r_sale_fix: "기기 판매 수정", r_hq_in: "본사 입고 수정", r_hq_sale: "판매 수정", r_fix: "실사 조정",
     o_hint: "그룹 사진을 보고 장수를 넣어요. 그룹마다 1장 가격이 달라요. 카드 디자인과 등급은 본사가 검수한 뒤 정해서 보내요.", o_group: "아이돌", o_have: "매장 보유", o_qty: "발주 수량", o_low: "부족", o_none: "지금 발주할 수 있는 그룹이 없어요.", o_off: "지금 공급이 안 되는 그룹: {list}",
-    o_sum: "합계", o_est: "예상", o_price_note: "(본사 확인 때 확정)", o_per: "1장 {price}", o_have_n: "보유 {n}장", o_place: "발주하기", o_recent: "최근 발주", o_no: "발주번호", o_lines: "그룹별 수량", o_date: "요청일", o_status: "상태", o_empty: "발주가 없어요.", o_placed: "{id} 발주를 넣었어요. 본사가 확인하면 금액이 정해져요.",
+    o_sum: "합계", o_est: "예상", o_price_note: "(본사 확인 때 확정)", o_per: "1장 {price}", o_have_n: "보유 {n}장", o_place: "발주하기", o_recent: "최근 발주", o_no: "발주번호", o_lines: "그룹별 수량", o_more: "외 {n}팀", o_date: "요청일", o_status: "상태", o_empty: "발주가 없어요.", o_placed: "{id} 발주를 넣었어요. 본사가 확인하면 금액이 정해져요.",
     s_hint: "본사에 넣은 발주의 진행과 배송을 봐요. 카드가 도착하면 입고 처리를 눌러요.", s_cards: "장수", s_track: "송장", s_pick: "발주를 고르면 상세가 나와요.", s_amount: "금액", s_price: "단가", s_price_tbd: "본사 확인 때 확정", s_shipped_on: "출고일", s_done_on: "입고일", s_ordered: "주문", s_sent: "보냄",
     s_design_note: "카드 디자인과 등급은 본사가 정해서 보내요.", s_next: "다음 할 일", s_receive_hint: "카드가 도착했으면 입고 처리해요. 보낸 수량만큼 매장 재고가 늘어나요.", s_receive: "입고 처리 ({n}장)",
     s_todo_requested: "본사가 확인하고 있어요.", s_todo_confirmed: "본사가 카드를 준비하고 있어요.", s_todo_supplier: "본사가 카드를 준비하고 있어요.", s_todo_received: "본사가 검수를 마치고 보낼 준비를 하고 있어요.", s_todo_done: "입고가 끝났어요.", s_todo_rejected: "본사가 반려했어요.", s_received_toast: "입고 처리했어요. 매장 재고가 늘었어요.",
@@ -78,7 +78,7 @@ const FR_I18N = {
     m_none: "No history yet. Receipts, sales and corrections will show here.", m_at: "Time", m_group: "Group", m_change: "Change", m_reason: "Reason",
     r_in: "Order received", r_sale: "Machine sales", r_sale_fix: "Sales corrected", r_hq_in: "HQ correction (+)", r_hq_sale: "HQ correction (−)", r_fix: "Stock count adjustment",
     o_hint: "Pick a group and enter a quantity. Each group has its own price per card. HQ picks the card designs and grades after inspection.", o_group: "Group", o_have: "In store", o_qty: "Quantity", o_low: "Low", o_none: "No groups available to order right now.", o_off: "Not available right now: {list}",
-    o_sum: "Total", o_est: "est.", o_price_note: "(final when HQ confirms)", o_per: "{price} per card", o_have_n: "In store: {n}", o_place: "Place order", o_recent: "Recent orders", o_no: "Order no.", o_lines: "Quantities", o_date: "Requested", o_status: "Status", o_empty: "No orders yet.", o_placed: "Order {id} sent. HQ will confirm the amount.",
+    o_sum: "Total", o_est: "est.", o_price_note: "(final when HQ confirms)", o_per: "{price} per card", o_have_n: "In store: {n}", o_place: "Place order", o_recent: "Recent orders", o_no: "Order no.", o_lines: "Quantities", o_more: "+{n} more", o_date: "Requested", o_status: "Status", o_empty: "No orders yet.", o_placed: "Order {id} sent. HQ will confirm the amount.",
     s_hint: "Track your orders to HQ. Press Receive when the cards arrive.", s_cards: "Cards", s_track: "Tracking", s_pick: "Select an order to see details.", s_amount: "Amount", s_price: "Unit price", s_price_tbd: "final when HQ confirms", s_shipped_on: "Shipped", s_done_on: "Received", s_ordered: "Ordered", s_sent: "Sent",
     s_design_note: "HQ chooses the card designs and grades.", s_next: "Next step", s_receive_hint: "When the cards arrive, receive them. Store stock goes up by the quantity sent.", s_receive: "Receive ({n} cards)",
     s_todo_requested: "HQ is reviewing your order.", s_todo_confirmed: "HQ is preparing the cards.", s_todo_supplier: "HQ is preparing the cards.", s_todo_received: "Cards checked. Getting ready to ship.", s_todo_done: "Received.", s_todo_rejected: "HQ rejected this order.", s_received_toast: "Received. Store stock updated.",
@@ -99,7 +99,7 @@ const FR_I18N = {
     m_none: "Chưa có lịch sử. Nhập hàng, bán hàng và điều chỉnh sẽ hiện ở đây.", m_at: "Thời gian", m_group: "Nhóm", m_change: "Thay đổi", m_reason: "Lý do",
     r_in: "Nhập hàng từ đơn", r_sale: "Bán qua máy", r_sale_fix: "Sửa doanh thu", r_hq_in: "Trụ sở điều chỉnh (+)", r_hq_sale: "Trụ sở điều chỉnh (−)", r_fix: "Điều chỉnh kiểm kê",
     o_hint: "Chọn nhóm và nhập số lượng. Mỗi nhóm có giá riêng cho một thẻ. Trụ sở sẽ chọn mẫu thẻ và hạng sau khi kiểm hàng.", o_group: "Nhóm", o_have: "Trong cửa hàng", o_qty: "Số lượng", o_low: "Sắp hết", o_none: "Hiện chưa có nhóm nào để đặt.", o_off: "Tạm thời không cung cấp: {list}",
-    o_sum: "Tổng", o_est: "dự kiến", o_price_note: "(chốt khi trụ sở xác nhận)", o_per: "{price}/thẻ", o_have_n: "Tồn: {n} thẻ", o_place: "Đặt hàng", o_recent: "Đơn gần đây", o_no: "Mã đơn", o_lines: "Số lượng theo nhóm", o_date: "Ngày đặt", o_status: "Trạng thái", o_empty: "Chưa có đơn.", o_placed: "Đã gửi đơn {id}. Trụ sở sẽ xác nhận số tiền.",
+    o_sum: "Tổng", o_est: "dự kiến", o_price_note: "(chốt khi trụ sở xác nhận)", o_per: "{price}/thẻ", o_have_n: "Tồn: {n} thẻ", o_place: "Đặt hàng", o_recent: "Đơn gần đây", o_no: "Mã đơn", o_lines: "Số lượng theo nhóm", o_more: "+{n} nhóm", o_date: "Ngày đặt", o_status: "Trạng thái", o_empty: "Chưa có đơn.", o_placed: "Đã gửi đơn {id}. Trụ sở sẽ xác nhận số tiền.",
     s_hint: "Theo dõi đơn đã đặt với trụ sở. Bấm Nhận hàng khi thẻ về đến.", s_cards: "Số thẻ", s_track: "Mã vận đơn", s_pick: "Chọn một đơn để xem chi tiết.", s_amount: "Số tiền", s_price: "Đơn giá", s_price_tbd: "chốt khi trụ sở xác nhận", s_shipped_on: "Ngày gửi", s_done_on: "Ngày nhận", s_ordered: "Đặt", s_sent: "Đã gửi",
     s_design_note: "Trụ sở chọn mẫu thẻ và hạng.", s_next: "Bước tiếp theo", s_receive_hint: "Khi thẻ về đến, hãy bấm nhận hàng. Tồn kho tăng theo số lượng đã gửi.", s_receive: "Nhận hàng ({n} thẻ)",
     s_todo_requested: "Trụ sở đang xem đơn.", s_todo_confirmed: "Trụ sở đang chuẩn bị thẻ.", s_todo_supplier: "Trụ sở đang chuẩn bị thẻ.", s_todo_received: "Đã kiểm hàng, đang chuẩn bị gửi.", s_todo_done: "Đã nhận hàng.", s_todo_rejected: "Trụ sở đã từ chối đơn này.", s_received_toast: "Đã nhận hàng. Tồn kho đã cập nhật.",
@@ -207,7 +207,7 @@ function frSeed() {
 
 function frLoad() {
   try {
-    const stored = JSON.parse(localStorage.getItem(FR_KEY) || "null");
+    const stored = Data.get("franchise");
     if (stored && Array.isArray(stored.franchises)) {
       if (!Array.isArray(stored.groups)) {
         stored.groups = Object.entries(stored.supply || {}).map(([id, item]) => ({ id, ko: ARTIST_I18N?.[id]?.ko || id, en: ARTIST_I18N?.[id]?.en || id, orderable: Boolean(item.orderable), checkedOn: item.checkedOn || "", appArtistId: id }));
@@ -223,7 +223,7 @@ function frLoad() {
 }
 
 let fr = frLoad();
-let frRole = localStorage.getItem(FR_ROLE_KEY) || "hq"; // "hq" 또는 가맹점 id
+let frRole = Data.device.get(FR_ROLE_KEY) || "hq"; // "hq" 또는 가맹점 id
 const frUi = {
   storeId: "", orderId: "", orderTab: "list", orderStep: "all", orderStore: "", stockStore: "",
   salesMonth: frDay().slice(0, 7), salesStore: "", salesKey: "", settleMonth: frDay().slice(0, 7),
@@ -235,7 +235,7 @@ const frUi = {
   if (frRole !== "hq" && !fr.franchises.some((item) => item.id === frRole)) frRole = "hq";
 })();
 
-function frSave() { localStorage.setItem(FR_KEY, JSON.stringify(fr)); }
+function frSave() { Data.put("franchise", fr); }
 function frIsStore() { return frRole !== "hq"; }
 function frMe() { return fr.franchises.find((item) => item.id === frRole); }
 function frStore(id) { return fr.franchises.find((item) => item.id === id); }
@@ -276,6 +276,13 @@ function frShipQtyOf(order, groupId) {
 }
 function frShipQty(order) { return order.lines.reduce((sum, line) => sum + frShipQtyOf(order, line.artistId), 0); }
 function frLinesText(order) { return order.lines.map((line) => `${frGroupName(line.artistId)} ${line.qty}`).join(" · "); }
+// 목록 칸: 그룹이 많아도 한 줄. 많이 시킨 순으로 2팀만 보이고 나머지는 '외 N팀'. 전체는 마우스를 올리거나 상세에서 본다.
+function frLinesCell(order) {
+  const lines = order.lines.slice().sort((a, b) => b.qty - a.qty);
+  const shown = lines.slice(0, 2).map((line) => `${esc(frGroupName(line.artistId))} <b>${line.qty}</b>`).join(" · ");
+  const more = lines.length > 2 ? ` <span class="fr-more">${esc(ft("o_more", { n: lines.length - 2 }))}</span>` : "";
+  return `<td class="fr-lines" title="${esc(frLinesText(order))}">${shown}${more}</td>`;
+}
 function frBadge(status) { return `<span class="obadge ${FR_BADGE[status] || ""}">${esc(frStatusText(status))}</span>`; }
 
 function frMove(storeId, groupId, delta, reason, memo, by) {
@@ -526,7 +533,7 @@ function frRenderOrders() {
     <tr class="${order.id === frUi.orderId ? "on" : ""}" data-fr-pick-order="${esc(order.id)}">
       <td class="id">${esc(order.id)}</td>
       <td>${esc(frStoreName(order.franchiseId))}</td>
-      <td>${esc(frLinesText(order))}</td>
+      ${frLinesCell(order)}
       <td class="num">${frQty(order)}장</td>
       <td class="num">${order.total ? frKrw(order.total) : `<span class="dim">확인 전</span>`}</td>
       <td>${esc(order.requestedOn.slice(5))}</td>
@@ -983,7 +990,7 @@ function frRenderMyOrder() {
     <section class="policy-block">
       <h3>${ft("o_recent")}</h3>
       <table class="order-table fr-table"><thead><tr><th>${ft("o_no")}</th><th>${ft("o_lines")}</th><th>${ft("s_amount")}</th><th>${ft("o_date")}</th><th>${ft("o_status")}</th></tr></thead>
-      <tbody>${frMyOrders().slice().reverse().slice(0, 5).map((order) => `<tr data-fr-open-my="${esc(order.id)}"><td class="id">${esc(order.id)}</td><td>${esc(frLinesText(order))}</td><td class="num">${frKrw(order.total || frLinesTotal(order))}</td><td>${esc(order.requestedOn)}</td><td>${frBadge(order.status)}</td></tr>`).join("") || `<tr><td class="empty" colspan="5">${ft("o_empty")}</td></tr>`}</tbody></table>
+      <tbody>${frMyOrders().slice().reverse().slice(0, 5).map((order) => `<tr data-fr-open-my="${esc(order.id)}"><td class="id">${esc(order.id)}</td>${frLinesCell(order)}<td class="num">${frKrw(order.total || frLinesTotal(order))}</td><td>${esc(order.requestedOn)}</td><td>${frBadge(order.status)}</td></tr>`).join("") || `<tr><td class="empty" colspan="5">${ft("o_empty")}</td></tr>`}</tbody></table>
     </section>`;
 }
 
@@ -1030,7 +1037,7 @@ function frRenderMyShip() {
     <div class="table-wrap">
       <table class="order-table fr-table">
         <thead><tr><th>${ft("o_no")}</th><th>${ft("o_lines")}</th><th>${ft("s_cards")}</th><th>${ft("s_track")}</th><th>${ft("o_date")}</th><th>${ft("o_status")}</th></tr></thead>
-        <tbody>${list.map((order) => `<tr class="${order.id === frUi.myOrderId ? "on" : ""}" data-fr-pick-my="${esc(order.id)}"><td class="id">${esc(order.id)}</td><td>${esc(frLinesText(order))}</td><td class="num">${frQty(order)}</td><td class="ship">${order.tracking ? `${esc(order.carrier)} <small>${esc(order.tracking)}</small>` : `<span class="dim">—</span>`}</td><td>${esc(order.requestedOn.slice(5))}</td><td>${frBadge(order.status)}</td></tr>`).join("") || `<tr><td class="empty" colspan="6">${ft("o_empty")}</td></tr>`}</tbody>
+        <tbody>${list.map((order) => `<tr class="${order.id === frUi.myOrderId ? "on" : ""}" data-fr-pick-my="${esc(order.id)}"><td class="id">${esc(order.id)}</td>${frLinesCell(order)}<td class="num">${frQty(order)}</td><td class="ship">${order.tracking ? `${esc(order.carrier)} <small>${esc(order.tracking)}</small>` : `<span class="dim">—</span>`}</td><td>${esc(order.requestedOn.slice(5))}</td><td>${frBadge(order.status)}</td></tr>`).join("") || `<tr><td class="empty" colspan="6">${ft("o_empty")}</td></tr>`}</tbody>
       </table>
     </div>`;
   const order = fr.orders.find((item) => item.id === frUi.myOrderId);
@@ -1123,7 +1130,7 @@ document.addEventListener("click", (event) => {
   const action = button.dataset.fr;
   const order = fr.orders.find((item) => item.id === (frIsStore() ? frUi.myOrderId : frUi.orderId));
 
-  if (roleView) { frRole = roleView.dataset.store; localStorage.setItem(FR_ROLE_KEY, frRole); screen = "my-dash"; render(); return; }
+  if (roleView) { frRole = roleView.dataset.store; Data.device.set(FR_ROLE_KEY, frRole); screen = "my-dash"; render(); return; }
   if (action === "add-store") {
     const id = `store-${Date.now().toString(36)}`;
     fr.franchises.push({ id, name: "새 가맹점", loginId: `store${fr.franchises.length + 1}`, owner: "", phone: "", email: "", country: "베트남", address: "", devices: 1, groups: [], lang: "vi", status: "pending", createdOn: frDay(), lastLogin: "" });
@@ -1418,7 +1425,7 @@ document.addEventListener("change", (event) => {
   const target = event.target;
   if (target.id === "fr-role") {
     frRole = target.value;
-    localStorage.setItem(FR_ROLE_KEY, frRole);
+    Data.device.set(FR_ROLE_KEY, frRole);
     screen = frIsStore() ? "my-dash" : "dash";
     render();
     return;

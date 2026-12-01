@@ -6,7 +6,7 @@
     <title>포토카드 관리자</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-    <link rel="stylesheet" href="./styles.css?v=75" />
+    <link rel="stylesheet" href="./styles.css?v=102" />
   </head>
   <body>
     <div class="office">
@@ -14,8 +14,12 @@
       <p class="kicker">포토카드 관리자</p>
       <button type="button" data-menu="dash" data-role="hq">대시보드</button>
       <p class="group" data-role="hq">상품</p>
+      <button type="button" data-menu="intake" data-role="hq">입고</button>
       <button type="button" data-menu="category" data-role="hq">가수</button>
       <button type="button" data-menu="cards" data-role="hq">카드관리</button>
+      <button type="button" data-menu="bundles" data-role="hq">상품 묶기</button>
+      <button type="button" data-menu="popular" data-role="hq">인기 상품</button>
+      <button type="button" data-menu="app-display" data-role="hq">앱 화면 설정</button>
       <p class="group" data-role="hq">주문/배송</p>
       <button type="button" data-menu="orders" data-role="hq">주문관리</button>
       <p class="group" data-role="hq">가맹</p>
@@ -69,10 +73,9 @@
     </div>
     </div>
     </div>
-    <script src="../shared/stock-catalog.js?v=11"></script>
-    <script src="../shared/common.js?v=9"></script>
-    <script src="./data.js?v=21"></script>
-    <script src="./franchise.js?v=10"></script>
-    <script src="./app.js?v=79"></script>
+    <script src="../shared/stock-catalog.js?v=13"></script>
+    <script src="../shared/data.js?v=1"></script>
+    <script src="../shared/common.js?v=12"></script>
+    <script>Data.boot(["./data.js?v=23", "./franchise.js?v=12", "./insights.js?v=8", "./intake.js?v=4", "./app.js?v=99"]);</script>
   </body>
 </html>

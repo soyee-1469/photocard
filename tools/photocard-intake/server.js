@@ -8,6 +8,7 @@ const vm = require("vm");
 const crypto = require("crypto");
 const { spawn, spawnSync, execFile } = require("child_process");
 const lookup = require("./lookup");
+const match = require("./match");
 
 const ROOT = __dirname;
 const PROJECT = path.resolve(ROOT, "..", "..");
@@ -53,7 +54,9 @@ function identifiedHints() { const h = readJson(FILES.identified, {}); delete h[
 function loadCatalog() {
   const src = fs.readFileSync(path.join(PROJECT, "service", "register", "data.js"), "utf8");
   const ctx = {};
-  vm.runInNewContext(`${src}\n;__out = { ARTISTS, ALIASES, ARTIST_I18N, SEED, HOLDING_ID, VERSIONS, EVENT_TYPES, RARITIES };`, ctx);
+  // 관리자 data.js가 바뀌어도(2026-12-01 ARTIST_I18N은 shared/common.js로 옮겨짐) 죽지 않게 없는 값은 비워 둔다.
+  const pick = (name, fallback) => `typeof ${name} !== "undefined" ? ${name} : ${fallback}`;
+  vm.runInNewContext(`${src}\n;__out = { ARTISTS: ${pick("ARTISTS", "[]")}, ALIASES: ${pick("ALIASES", "{}")}, ARTIST_I18N: ${pick("ARTIST_I18N", "{}")}, SEED: ${pick("SEED", "[]")}, HOLDING_ID: ${pick("HOLDING_ID", '""')}, VERSIONS: ${pick("VERSIONS", "[]")}, EVENT_TYPES: ${pick("EVENT_TYPES", "[]")}, RARITIES: ${pick("RARITIES", "[]")} };`, ctx);
   const out = ctx.__out;
   const albums = {};
   out.SEED.forEach((p) => { if (p.album) (albums[p.artistId] ||= new Set()).add(p.album); });
@@ -551,6 +554,15 @@ function thumbnail(abs, size) {
   });
 }
 
+function matchPending() {
+  const p = match.pendingPackage();
+  return { stock: p.stock.length, ready: p.ready.length, waiting: p.waiting.map((w) => ({ front: path.basename(w.front), missing: w.missing })), root: match.PACKAGE_ROOT };
+}
+function matchLast() {
+  const file = path.join(match.OUT_DIR, "last.json");
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+}
+
 // ---------- HTTP ----------
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml" };
 function send(res, status, body, type = "application/json; charset=utf-8") {
@@ -578,14 +590,27 @@ const server = http.createServer(async (req, res) => {
       let abs;
       if (src === "scan") abs = safeScan(url.searchParams.get("name"));
       else if (src === "ref") { abs = path.join(PROJECT, url.searchParams.get("rel") || ""); if (!abs.startsWith(path.join(PROJECT, "assets"))) throw new Error("경로 오류"); }
+      else if (src === "match") {
+        // 비교 화면: 기존 카드 스캔 폴더나 방금 비교한 새 스캔 폴더 안의 파일만 연다.
+        abs = path.resolve(url.searchParams.get("path") || "");
+        const last = matchLast();
+        const roots = [match.REF_DIR, settings.folder, last?.folder].filter(Boolean).map((d) => path.resolve(d) + path.sep);
+        if (!roots.some((root) => abs.startsWith(root)) || !fs.existsSync(abs)) throw new Error("경로 오류");
+      }
       else if (src === "card") { const c = inventory.cards.find((x) => x.id === url.searchParams.get("id")); if (!c) throw new Error("카드 없음"); abs = path.join(DATA, "cards", c.id, url.searchParams.get("face") === "back" ? c.back : c.front); }
       else throw new Error("src 오류");
       const file = size ? await thumbnail(abs, size) : abs;
       res.writeHead(200, { "Content-Type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream", "Cache-Control": "max-age=3600" });
       return fs.createReadStream(file).pipe(res);
     }
+    if (p === "/api/match/last") return send(res, 200, { ok: true, last: matchLast(), folder: settings.folder, thresholds: match.thresholds, pending: matchPending() });
     if (req.method === "POST") {
       const body = await readBody(req);
+      // 새 스캔 ↔ 기존 카드 비교(match.js). 비교는 파일을 건드리지 않고, 반영은 고른 결정만 적용한다.
+      if (p === "/api/match/run") { const out = await match.matchFolder(body.folder || settings.folder, { report: false }); return send(res, 200, { ok: true, last: out }); }
+      if (p === "/api/match/apply") return send(res, 200, { ok: true, result: match.applyDecisions(body.decisions || []), last: matchLast(), pending: matchPending() });
+      // 입고 폴더(입고표.xlsx + 이미지/) 만들기. 관리자 '입고'에 그대로 올린다.
+      if (p === "/api/match/package") { const r = match.buildPackage(); execFile("open", [r.dir]); return send(res, 200, { ok: true, result: r, pending: matchPending() }); }
       if (p === "/api/settings") { if (body.folder) settings.folder = body.folder.replace(/\/$/, ""); writeJson(FILES.settings, settings); return send(res, 200, { ok: true, settings }); }
       if (p === "/api/pick-folder") {
         return execFile("osascript", ["-e", 'POSIX path of (choose folder with prompt "스캐너 저장 폴더를 고르세요")'], (err, out) => {
@@ -633,7 +658,7 @@ const server = http.createServer(async (req, res) => {
       throw new Error("알 수 없는 요청");
     }
     // 정적 파일
-    const file = path.join(PUBLIC, p === "/" ? "index.html" : p);
+    const file = path.join(PUBLIC, p === "/" ? "index.html" : p === "/match" ? "match.html" : p);
     if (!file.startsWith(PUBLIC) || !fs.existsSync(file)) return send(res, 404, "없음", "text/plain; charset=utf-8");
     res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-store" });
     return fs.createReadStream(file).pipe(res);

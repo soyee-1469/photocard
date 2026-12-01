@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>기존 카드와 비교</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    .sum { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .chip { padding: 6px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 13px; cursor: pointer; }
+    .chip.is-on { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .chip b { margin-left: 4px; }
+    .m-item { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; display: grid; grid-template-columns: 200px 1fr; gap: 18px; }
+    .m-item.v-check { border-color: var(--amber); }
+    .m-faces { display: flex; gap: 6px; }
+    .m-faces img, .m-cand img { width: 94px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 8px; background: #eee; display: block; }
+    .m-name { font-size: 11px; color: var(--muted); margin-top: 6px; word-break: break-all; }
+    .m-verdict { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; margin-right: 6px; }
+    .v-same .m-verdict { background: var(--green); } .v-new .m-verdict { background: #2c4fa8; } .v-check .m-verdict { background: var(--amber); }
+    .m-reason { font-size: 13px; }
+    .m-cands { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+    .m-cand { border: 2px solid var(--line); border-radius: 12px; padding: 8px; cursor: pointer; background: #fff; text-align: left; font: inherit; }
+    .m-cand .pics { display: flex; gap: 4px; }
+    .m-cand .pics img { width: 70px; }
+    .m-cand small { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; max-width: 160px; }
+    .m-cand.is-on { border-color: var(--green); background: #effaf3; }
+    .m-choices { display: flex; gap: 6px; margin-top: 10px; }
+    .m-choices .btn.is-on { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .applybar { position: sticky; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 12px 20px; display: flex; gap: 12px; align-items: center; justify-content: flex-end; }
+    .result { background: #effaf3; border: 1px solid #bfe6cd; border-radius: var(--radius); padding: 12px 16px; margin-bottom: 14px; font-size: 13px; }
+    .result.err { background: #fff4f4; border-color: #f0c4c4; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <h1>포토카드 스캔 정리</h1>
+    <nav class="tabs">
+      <a class="tab" href="/">스캔 정리</a>
+      <a class="tab is-on" href="/match">기존 카드와 비교</a>
+    </nav>
+    <div id="status" class="status"></div>
+  </header>
+  <main class="page is-on">
+    <section class="bar">
+      <label class="folder">새 스캔 폴더 <input id="folder" type="text" /></label>
+      <button id="run" class="btn primary">비교하기</button>
+    </section>
+    <p class="hint">새 스캔을 기존 카드(P번호) 이미지와 앞·뒷면 모두 비교해요. 파일 이름은 보지 않아요. 비교만으로는 아무 파일도 바뀌지 않고, 아래에서 확인한 뒤 「반영하기」를 눌러야 재고에 들어가요.</p>
+    <div id="result"></div>
+    <section id="pkg" class="block"></section>
+    <div id="sum" class="sum"></div>
+    <div id="list"></div>
+  </main>
+  <div class="applybar"><span id="plan" class="muted"></span><button id="apply" class="btn red" disabled>반영하기</button></div>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const img = (abs) => abs ? `<img loading="lazy" src="/api/image?src=match&size=300&path=${encodeURIComponent(abs)}" alt="" />` : "";
+    const WORD = { same: "재고 추가", new: "새 카드", check: "확인 필요" };
+    let last = null;
+    let filter = "all";
+    const choice = {}; // id → "P012" | "new" | "skip"
+
+    function defaultChoice(item) {
+      if (item.result.verdict === "same") return item.result.p;
+      if (item.result.verdict === "new") return "new";
+      return ""; // 확인 필요는 사람이 고른다
+    }
+
+    function render() {
+      if (!last) { $("sum").innerHTML = ""; $("list").innerHTML = `<p class="muted">아직 비교한 적이 없어요.</p>`; paintPlan(); return; }
+      const c = last.count;
+      $("sum").innerHTML = [["all", "전체", last.items.length], ["check", "확인 필요", c.check], ["same", "재고 추가", c.same], ["new", "새 카드", c.new]]
+        .map(([key, label, n]) => `<button class="chip ${filter === key ? "is-on" : ""}" data-filter="${key}">${label}<b>${n}</b></button>`).join("")
+        + (last.skipped ? `<span class="muted" style="align-self:center">이미 반영한 ${last.skipped}장은 뺐어요</span>` : "");
+      const order = { check: 0, same: 1, new: 2 };
+      const items = last.items.filter((it) => filter === "all" || it.result.verdict === filter).sort((a, b) => order[a.result.verdict] - order[b.result.verdict]);
+      $("list").innerHTML = items.map((it) => {
+        const pick = choice[it.id];
+        const cands = it.top.map((t) => `
+          <button class="m-cand ${pick === t.p ? "is-on" : ""}" data-id="${esc(it.id)}" data-to="${esc(t.p)}">
+            <div class="pics">${img(t.nearF)}${img(t.nearB)}</div>
+            <b>${esc(t.p)}</b> <span class="muted">${t.copies}장</span>
+            <small>${esc(t.title)}</small>
+            <small>앞 ${t.dF.toFixed(2)} · 뒤 ${t.dB == null ? "-" : t.dB.toFixed(2)}</small>
+          </button>`).join("");
+        return `<div class="m-item v-${it.result.verdict}">
+          <div><div class="m-faces">${img(it.front)}${img(it.back)}</div><div class="m-name">${esc(it.front.split("/").pop())}${it.back ? " / " + esc(it.back.split("/").pop()) : ""}</div></div>
+          <div><span class="m-verdict">${WORD[it.result.verdict]}</span><span class="m-reason">${esc(it.result.reason)}</span>
+            <div class="muted" style="margin-top:8px">같은 카드면 아래에서 눌러 고르세요</div>
+            <div class="m-cands">${cands}</div>
+            <div class="m-choices">
+              <button class="btn small ${pick === "new" ? "is-on" : ""}" data-id="${esc(it.id)}" data-to="new">다른 카드예요(새 카드)</button>
+              <button class="btn small ${pick === "skip" || !pick ? "is-on" : ""}" data-id="${esc(it.id)}" data-to="skip">이번엔 보류</button>
+            </div>
+          </div></div>`;
+      }).join("") || `<p class="muted">해당하는 스캔이 없어요.</p>`;
+      paintPlan();
+    }
+
+    function paintPlan() {
+      const picks = Object.values(choice);
+      const stock = picks.filter((v) => /^P\d+/.test(v)).length;
+      const fresh = picks.filter((v) => v === "new").length;
+      const hold = (last?.items.length || 0) - stock - fresh;
+      $("plan").textContent = last ? `반영하면: 재고 추가 ${stock}짝 · 새 카드로 넘김 ${fresh}짝 · 보류 ${hold}짝` : "";
+      $("apply").disabled = !stock && !fresh;
+    }
+
+    async function api(url, body) {
+      const res = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "실패");
+      return data;
+    }
+    function setLast(next) {
+      last = next;
+      for (const key of Object.keys(choice)) delete choice[key];
+      (last?.items || []).forEach((it) => { const d = defaultChoice(it); if (d) choice[it.id] = d; });
+      render();
+    }
+
+    document.addEventListener("click", async (event) => {
+      const f = event.target.closest("[data-filter]");
+      if (f) { filter = f.dataset.filter; render(); return; }
+      const pick = event.target.closest("[data-to]");
+      if (pick) { choice[pick.dataset.id] = pick.dataset.to; render(); return; }
+    });
+    $("run").onclick = async (event) => {
+      $("status").textContent = "비교 중… (새 스캔 장당 1초 이내)"; $("status").classList.add("busy");
+      if (event) $("result").innerHTML = ""; // 반영 직후 다시 비교할 때는 반영 결과를 남겨 둔다
+      try { setLast((await api("/api/match/run", { folder: $("folder").value.trim() })).last); }
+      catch (e) { $("result").innerHTML = `<div class="result err">${esc(e.message)}</div>`; }
+      $("status").textContent = ""; $("status").classList.remove("busy");
+    };
+    $("apply").onclick = async () => {
+      const decisions = Object.entries(choice).filter(([, to]) => to && to !== "skip").map(([id, to]) => ({ id, to }));
+      try {
+        const { result, pending } = await api("/api/match/apply", { decisions });
+        paintPending(pending);
+        const lines = [];
+        if (result.stock.length) lines.push(`재고 추가 ${result.stock.length}짝: ${result.stock.map((s) => `${s.p} → ${s.qty}장`).join(", ")}`);
+        if (result.new.length) lines.push(`새 카드 ${result.new.length}짝을 AI 조사 목록에 넣었어요`);
+        if (result.errors.length) lines.push(`못 한 것: ${result.errors.join(" / ")}`);
+        $("result").innerHTML = `<div class="result ${result.errors.length ? "err" : ""}">${lines.map(esc).join("<br>") || "반영할 게 없었어요"}</div>`;
+        $("run").onclick();
+      } catch (e) { $("result").innerHTML = `<div class="result err">${esc(e.message)}</div>`; }
+    };
+    // 입고 폴더: 반영한 재고 추가 + AI 조사가 끝난 새 카드를 관리자에 올릴 형식으로 묶는다.
+    function paintPending(p) {
+      if (!p) return;
+      const waiting = p.waiting.length ? `<div class="muted" style="margin-top:6px">AI 조사를 기다리는 새 카드 ${p.waiting.length}장: ${p.waiting.map((w) => esc(w.front)).join(", ")} — 조사가 끝나야 입고 폴더에 들어가요.</div>` : "";
+      $("pkg").innerHTML = `<h2>입고 폴더 만들기</h2>
+        <div>넘길 준비: <b>재고 추가 ${p.stock}장</b> · <b>새 카드 ${p.ready}장</b>(조사 끝)</div>${waiting}
+        <p class="hint">「${esc(p.root)}/입고_날짜/」에 입고표.xlsx 와 이미지/ 폴더를 만들어요. 그 폴더를 관리자 「입고」에 그대로 올리면 돼요. 엑셀 수량은 이번에 들어온 장수예요. 있는 카드는 제품번호가, 새 카드는 제품번호 없이 제품명만 들어가요(번호는 관리자가 매겨요).</p>
+        <button id="package" class="btn primary" ${p.stock || p.ready ? "" : "disabled"}>입고 폴더 만들기</button>`;
+    }
+    document.addEventListener("click", async (event) => {
+      if (event.target.id !== "package") return;
+      try {
+        const { result, pending } = await api("/api/match/package", {});
+        $("result").innerHTML = `<div class="result">입고 폴더를 만들었어요: ${esc(result.dir)}<br>재고 추가 ${result.stockCards}장 · 새 카드 ${result.newKinds}종 ${result.newCards}장 (입고표 ${result.rows}줄)${result.waiting ? ` · 조사 대기 ${result.waiting}장은 다음에` : ""}${result.skipped.length ? `<br>넘기지 않은 것: ${result.skipped.map(esc).join(" / ")}` : ""}<br>새 카드는 제품번호 칸이 비어 있어요. 관리자에 올리면 번호가 자동으로 매겨져요.</div>`;
+        paintPending(pending);
+      } catch (e) { $("result").innerHTML = `<div class="result err">${esc(e.message)}</div>`; }
+    });
+    api("/api/match/last").then((data) => { $("folder").value = data.last?.folder || data.folder || ""; setLast(data.last); paintPending(data.pending); });
+  </script>
+</body>
+</html>

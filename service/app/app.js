@@ -13,7 +13,7 @@ function shippingPolicy() {
     zones: [],
   };
   try {
-    const saved = JSON.parse(localStorage.getItem("photocard-shipping-policy-v1") || "null");
+    const saved = Data.get("shippingPolicy");
     if (!saved) return base;
     return {
       ...base,
@@ -227,7 +227,7 @@ const state = {
   openPhase: "pack",
   openCut: "idle",
   owned: seedOwned(),
-  // 포인트 교환(mock). TP와 교환 내역은 localStorage에 남긴다.
+  // 포인트 교환(mock). TP와 교환 내역은 Data(wallet)에 남긴다.
   // TP는 지갑마다 따로 있다. state.tp는 지금 선택된 지갑(결제·교환에 쓰는 지갑)의 TP를 읽고 쓴다.
   get tp() { return Number(currentWallet()?.tp) || 0; },
   set tp(value) { const w = currentWallet(); if (w) w.tp = Number(value) || 0; },
@@ -266,7 +266,7 @@ const ONBOARD_KEY = "photocard-onboard-v1";
 // 최소 교환 수량. 환율은 시세 모듈(rates)에서 온다: TP는 원화 1:1이라 1 TOTT = tottKrw TP.
 const EXCHANGE_MIN = 50;
 
-// 지갑 목록 시드(디자인 2025-08 지갑 화면). 이름·순서·대표·연결·잔액은 localStorage에 남기고 NFT는 시드에서만 온다.
+// 지갑 목록 시드(디자인 2025-08 지갑 화면). 이름·순서·대표·연결·잔액은 Data(wallet)에 남기고 NFT는 시드에서만 온다.
 const WALLET_SEED = [
   { id: "phantom-1", name: "메인 지갑", full: "0x5961c3f0a8d14e7b92ab2485", balance: 123456.789123, tp: TP_SEED, sol: 3.25, main: true, connected: true, nfts: ["토마톡 링", "스테이킹"] },
   { id: "phantom-2", name: "개인 지갑", full: "0x3a8f71c0de4b9a2f5c6e921f", balance: 82340.11, tp: 35000, sol: 0.8, main: false, connected: true, nfts: [] },
@@ -297,7 +297,7 @@ function seedWallets() {
 function loadWallet() {
   state.wallets = seedWallets();
   try {
-    const saved = JSON.parse(localStorage.getItem(WALLET_KEY) || "null");
+    const saved = Data.get("wallet");
     if (saved) {
       state.exchanges = Array.isArray(saved.exchanges) ? saved.exchanges : [];
       state.fills = Array.isArray(saved.fills) ? saved.fills : [];
@@ -331,13 +331,13 @@ function loadWallet() {
 }
 
 function persistWallet() {
-  localStorage.setItem(WALLET_KEY, JSON.stringify({
+  Data.put("wallet", {
     exchanges: state.exchanges,
     fills: state.fills,
     walletId: state.walletId,
     walletConnected: state.walletConnected,
     wallets: state.wallets.map(({ id, name, full, balance, tp, sol, main, connected }) => ({ id, name, full, balance, tp, sol, main, connected })),
-  }));
+  });
 }
 
 // 대표 지갑 먼저, 그 다음 연결된 지갑 순서(지갑 관리에서 끌어서 바꾼 순서)
@@ -373,7 +373,7 @@ function shortAddr(full) {
 
 function loadOnboard() {
   try {
-    const saved = JSON.parse(localStorage.getItem(ONBOARD_KEY) || "null");
+    const saved = Data.device.json(ONBOARD_KEY);
     return saved && typeof saved === "object" ? saved : {};
   } catch (error) {
     console.warn(error);
@@ -382,7 +382,7 @@ function loadOnboard() {
 }
 
 function saveOnboard(patch) {
-  localStorage.setItem(ONBOARD_KEY, JSON.stringify({ ...loadOnboard(), ...patch }));
+  Data.device.putJson(ONBOARD_KEY, { ...loadOnboard(), ...patch });
 }
 
 loadWallet();
@@ -407,7 +407,7 @@ const RATES_DEFAULT = { tottKrw: 1, usdKrw: 1400, at: "" };
 
 function ratesConfig() {
   try {
-    const saved = JSON.parse(localStorage.getItem(RATES_CONFIG_KEY) || "null") || {};
+    const saved = Data.get("ratesConfig") || {};
     return {
       api: String(saved.api || "").trim(),
       tottKrw: Number(saved.tottKrw) > 0 ? Number(saved.tottKrw) : RATES_DEFAULT.tottKrw,
@@ -422,7 +422,7 @@ function ratesConfig() {
 function rates() {
   const config = ratesConfig();
   try {
-    const saved = JSON.parse(localStorage.getItem(RATES_KEY) || "null");
+    const saved = Data.device.json(RATES_KEY);
     if (saved && Number(saved.tottKrw) > 0 && Number(saved.usdKrw) > 0) {
       return { tottKrw: Number(saved.tottKrw), usdKrw: Number(saved.usdKrw), at: saved.at || "", fetchedAt: Number(saved.fetchedAt) || 0 };
     }
@@ -442,7 +442,7 @@ async function fetchRates() {
     const tottKrw = Number(data.tottKrw);
     const usdKrw = Number(data.usdKrw);
     if (!(tottKrw > 0) || !(usdKrw > 0)) return false;
-    localStorage.setItem(RATES_KEY, JSON.stringify({ tottKrw, usdKrw, at: data.at || new Date().toISOString(), fetchedAt: Date.now() }));
+    Data.device.putJson(RATES_KEY, { tottKrw, usdKrw, at: data.at || new Date().toISOString(), fetchedAt: Date.now() });
     paintPrices();
     return true;
   } catch (error) {
@@ -537,11 +537,11 @@ function persistOrders() {
     cardIds: order.cardIds,
     cards: order.cards?.length ? order.cards : orderCards(order.cardIds),
   }));
-  localStorage.setItem(ORDERS_KEY, JSON.stringify({ orders: [...purchases, ...ships] }));
+  Data.put("orders", { orders: [...purchases, ...ships] });
 }
 
 function readOrderStore() {
-  const saved = readJSON(ORDERS_KEY, null);
+  const saved = Data.get("orders");
   return Array.isArray(saved?.orders) ? saved.orders : [];
 }
 
@@ -561,7 +561,7 @@ function seedPurchases(owned) {
       status: "paid",
       purchasedOn: cards.find((card) => card.purchasedOn)?.purchasedOn || isoDate(),
       productId: item?.id || "",
-      productName: item ? productName(item) : `${cards[0].album} Photocard`,
+      productName: item ? productName(item) : cards[0].album,
       artist: cards[0].artist,
       album: cards[0].album,
       count: cards.length,
@@ -582,7 +582,7 @@ function seedPurchases(owned) {
 function persistPurchase(record) {
   const orders = readOrderStore().filter((order) => order.id !== record.id);
   orders.unshift(record);
-  localStorage.setItem(ORDERS_KEY, JSON.stringify({ orders }));
+  Data.put("orders", { orders });
 }
 
 function loadOrders() {
@@ -625,7 +625,7 @@ function ensurePurchases() {
   if (orders.some((order) => order.kind === "purchase")) return;
   const purchases = seedPurchases(state.owned);
   const ships = orders.filter((order) => order.kind !== "purchase");
-  localStorage.setItem(ORDERS_KEY, JSON.stringify({ orders: [...purchases, ...ships] }));
+  Data.put("orders", { orders: [...purchases, ...ships] });
 }
 
 const app = document.querySelector("#app");
@@ -639,8 +639,31 @@ const ARTIST_NAMES = {
   holding: "미분류",
 };
 
+// 선반 묶음: 카탈로그의 SHELF_GROUPS + 관리자에서 새로 만든 일반 상품(묶인 행사의 앨범 이미지로 선반을 만든다).
+function shelfGroupsAll() {
+  const store = registerStore();
+  const extra = [];
+  (store?.products || []).forEach((entry) => {
+    if (entry.deletedAt || entry.tier !== "normal" || SHELF_GROUPS.some((group) => group.id === entry.id)) return;
+    const sources = (entry.packIds || []).map((id) => (store.packs || []).find((source) => source.id === id)).filter(Boolean);
+    const covers = [...new Set(sources.map((source) => source.cover).filter(Boolean))];
+    extra.push({
+      id: entry.id,
+      artistId: entry.artistId,
+      artist: ARTIST_NAMES[entry.artistId] || entry.artistId,
+      price: entry.price,
+      kinds: sources.reduce((n, source) => n + (source.cards || []).length, 0),
+      covers,
+      shelfCovers: [],
+      extra: [],
+      groupPhoto: "",
+    });
+  });
+  return [...SHELF_GROUPS, ...extra];
+}
+
 function shelfGroupOf(id) {
-  return SHELF_GROUPS.find((group) => group.id === id) || null;
+  return shelfGroupsAll().find((group) => group.id === id) || null;
 }
 
 const FACTS = {
@@ -674,19 +697,8 @@ const SHEET_NOTES = [
   "동일 카드가 중복으로 뽑힐 수 있습니다.",
 ];
 
-// localStorage JSON 읽기. 깨진 값은 경고만 남기고 기본값을 돌려준다.
-function readJSON(key, fallback) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) || "null");
-    return saved == null ? fallback : saved;
-  } catch (error) {
-    console.warn(error);
-    return fallback;
-  }
-}
-
 function registerStore() {
-  return readJSON(REGISTER_KEY, null);
+  return Data.get("catalog");
 }
 
 function linesOf(value, fallback) {
@@ -786,10 +798,24 @@ function applyPack(item) {
 function catalog() {
   const saved = registerStore();
   const packs = (saved?.packs || []).filter((pack) => !pack.deletedAt);
-  const removed = new Set((saved?.packs || []).filter((pack) => pack.deletedAt).map((pack) => pack.id));
+  // 지운 상품: 새 구조는 products의 deletedAt, 예전 구조는 packs의 deletedAt.
+  const removed = new Set((Array.isArray(saved?.products) ? saved.products : saved?.packs || []).filter((entry) => entry.deletedAt).map((entry) => entry.id));
   const base = [...PRODUCTS, ...RARE_LIST];
   const known = new Set(base.map((item) => item.id));
   const merged = base.map(applyPack).filter((item) => !removed.has(item.id));
+  if (Array.isArray(saved?.products)) {
+    // 관리자 '상품 묶기'에서 새로 만든 상품
+    saved.products.filter((entry) => !entry.deletedAt && !known.has(entry.id) && entry.home).forEach((entry) => {
+      const bundle = bundleFromStore(saved, entry);
+      const first = (saved.packs || []).find((source) => entry.packIds?.includes(source.id));
+      merged.push({
+        ...packToProduct({ ...bundle, album: ARTIST_NAMES[entry.artistId] || entry.artistId, cover: first?.cover || "" }),
+        tier: entry.tier,
+        displayName: entry.displayName || "",
+      });
+    });
+    return merged;
+  }
   packs.forEach((pack) => {
     if (known.has(pack.id) || !pack.home) return;
     merged.push(packToProduct(pack));
@@ -801,11 +827,14 @@ function product(id) {
   return catalog().find((item) => item.id === id) || null;
 }
 
+// 상품 이름(2026-12-01): 상품은 가수마다 일반·레어 하나씩이라 따로 이름을 짓지 않는다.
+//   상세·결제 제목은 kindName(가수는 바로 위에 보인다), 가수가 안 보이는 곳(주문·공유·카드 상세)은 productName.
+function kindName(item) {
+  return isRare(item) ? "레어 랜덤" : "일반 랜덤";
+}
 function productName(item) {
-  if (item?.displayName) return item.displayName;
-  const eventName = eventTitle(item);
-  const which = eventName ? `${albumTitle(item)} ${eventName}` : albumTitle(item);
-  return `${which} Photocard`;
+  if (!item) return "";
+  return `${shownArtist(item, item.artist)} ${kindName(item)}`;
 }
 
 // 구성 종수 기준으로 안내하고, 품절로 지금 뽑을 수 있는 종수가 줄었으면 그것도 같이 적는다.
@@ -860,15 +889,12 @@ function priceBlock(amount) {
 }
 
 function setTitle(item) {
-  if (item?.displayName) return item.displayName;
-  return `${shortTitle(item)} Random Photocard`;
+  return productName(item);
 }
 
 // 홈 타일용 짧은 제목: "Random Photocard"는 옆의 "랜덤 1장"이 대신한다.
 function shortTitle(item) {
-  if (item?.displayName) return item.displayName;
-  const eventName = eventTitle(item);
-  return eventName ? `${albumTitle(item)} ${eventName}` : albumTitle(item);
+  return shownArtist(item, item?.artist);
 }
 
 function photo(file) {
@@ -918,8 +944,24 @@ function eventBanners() {
 }
 
 
+// 관리자 저장본에서 상품 하나를 찾는다.
+// 2026-12-01 구조: products(판매 상품) + packs(행사). 상품의 카드 = 묶인 행사의 카드 전부(unitId = 행사 id).
+// 예전 구조(products 없음)는 packs에서 같은 id를 찾는다.
+function bundleFromStore(store, product) {
+  const cards = (product.packIds || []).flatMap((id) => {
+    const source = (store.packs || []).find((entry) => entry.id === id && !entry.deletedAt);
+    return (source?.cards || []).map((card) => ({ ...card, unitId: id }));
+  });
+  return { ...product, cards, units: [] };
+}
+
 function registerPack(id) {
-  return (registerStore()?.packs || []).find((entry) => entry.id === id) || null;
+  const store = registerStore();
+  if (Array.isArray(store?.products)) {
+    const product = store.products.find((entry) => entry.id === id);
+    return product ? bundleFromStore(store, product) : null;
+  }
+  return (store?.packs || []).find((entry) => entry.id === id) || null;
 }
 
 function listed(item) {
@@ -988,12 +1030,6 @@ function drawableCards(item) {
   const cards = packCards(item);
   if (!cards.some(stockTracked)) return cards;
   return cards.filter((card) => cardStock(card) > 0);
-}
-
-function consumeCardStock(card) {
-  if (!stockTracked(card)) return;
-  const next = Math.max(0, Number(card.stock) - 1);
-  card.stock = next;
 }
 
 // 재고를 하나도 정하지 않은 상품은 재고 제한 없이 연속 뽑기가 가능하다.
@@ -1262,8 +1298,12 @@ function artistRandomTile(group) {
 
 // ── 레어 특전 섹션(2026-12-01 시안 1) ──
 // 가수마다 실제 특전 뒷면 3장을 부채꼴로 겹친다. 앞면은 구매 전 비공개 규칙 그대로 쓰지 않는다.
+// 레어·스페셜 상품인가: 관리자 상품 구분(tier)이 먼저, 없으면 카탈로그(RARE_PRODUCTS).
 function isRare(item) {
-  return Boolean(item) && RARE_LIST.some((rare) => rare.id === item.id);
+  if (!item) return false;
+  const tier = registerPack(item.id)?.tier || item.tier;
+  if (tier) return tier !== "normal";
+  return RARE_LIST.some((rare) => rare.id === item.id);
 }
 
 // 상품 이미지 등급 띠(2026-12-01): 일반 랜덤은 NORMAL, 레어 랜덤은 RARE.
@@ -1353,7 +1393,7 @@ function shownOnHome(id) {
 
 function homeRareItems(query) {
   return catalog()
-    .filter((item) => RARE_LIST.some((rare) => rare.id === item.id))
+    .filter((item) => isRare(item))
     .filter((item) => shownOnHome(item.id) && saleOf(item) !== "draft")
     .sort((a, b) => homeOrder(a.id) - homeOrder(b.id))
     .filter((item) => !query || `${item.artist} ${item.artistId} ${rareBadgeLabels(item).join(" ")}`.toLowerCase().includes(query));
@@ -1446,7 +1486,7 @@ function rareListPage() {
 }
 
 function homeShelfGroups(query) {
-  return SHELF_GROUPS.filter((group) => shownOnHome(group.id)).sort((a, b) => homeOrder(a.id) - homeOrder(b.id)).filter((group) => {
+  return shelfGroupsAll().filter((group) => shownOnHome(group.id) && !isRare(product(group.id))).sort((a, b) => homeOrder(a.id) - homeOrder(b.id)).filter((group) => {
     if (!query) return true;
     const hay = `${group.artist} ${group.artistId} ${group.kinds}종`.toLowerCase();
     return hay.includes(query);
@@ -1670,8 +1710,8 @@ function artistFilterBar() {
     </div>`;
 }
 
-// 가수 페이지(2026-12-01): 가수별 상품은 일반 / 레어 / 희귀 세 가지만 등록된다.
-// 상품마다 가로 배너 한 줄: 왼쪽 글(등급 · 가격 · 종류 수), 오른쪽 이미지(일반 선반 커버 / 레어 특전 부채꼴). 순서 일반 → 레어 → 희귀.
+// 가수 페이지(2026-12-01): 가수별 상품은 일반 / 레어 / 스페셜 세 가지만 등록된다.
+// 상품마다 가로 배너 한 줄: 왼쪽 글(등급 · 가격 · 종류 수), 오른쪽 이미지(일반 선반 커버 / 레어 특전 부채꼴). 순서 일반 → 레어 → 스페셜.
 function tierLabel(kind) {
   const set = displaySetting();
   return { normal: set.normalTitle, rare: set.rareTitle, super: set.superTitle }[kind] || "";
@@ -1687,7 +1727,7 @@ function artistProductCard(kind, item, group) {
   return `
       <button type="button" class="artist-banner is-${kind}${word ? " sold" : ""}" data-open="${esc(item.id)}" data-hero="${rare ? "rare" : "sflow"}">
         <span class="artist-banner-copy">
-          <em class="tier">${kind === "normal" ? "NORMAL" : kind === "rare" ? "RARE" : "SUPER RARE"}</em>
+          <em class="tier">${kind === "normal" ? "NORMAL" : kind === "rare" ? "RARE" : "SPECIAL"}</em>
           <b>${esc(tierLabel(kind))}</b>
           <span class="price">${listPrice(item.price)}</span>
           <small>${[displaySetting().showArtistKinds ? `${rare ? "특전 포토카드" : "포토카드"} ${kinds}종` : "", low ? `<i class="low">${esc(displaySetting().lowStockLabel)}</i>` : "", word ? esc(word) : ""].filter(Boolean).join(" · ")}</small>
@@ -1701,7 +1741,7 @@ function artistPage() {
   if (!profile) return home();
   const rare = homeRareItems("").filter((item) => item.artistId === profile.id);
   const groups = homeShelfGroups("").filter((group) => group.artistId === profile.id);
-  // 순서: 일반 → 레어 → 희귀(희귀 상품이 생기면 kind "super"로 붙인다).
+  // 순서: 일반 → 레어 → 스페셜(스페셜 상품이 생기면 kind "super"로 붙인다).
   const normalCards = groups.map((group) => artistProductCard("normal", product(group.id), group));
   const rareCards = rare.map((item) => artistProductCard("rare", item));
   const cards = displaySetting().artistOrder === "rare-first" ? [...rareCards, ...normalCards] : [...normalCards, ...rareCards];
@@ -2232,7 +2272,7 @@ function feeNote(cart, place, abroad) {
 
 function loadAddresses() {
   try {
-    const saved = JSON.parse(localStorage.getItem(ADDRESS_KEY) || "null");
+    const saved = Data.get("addresses");
     return Array.isArray(saved) ? saved.filter((item) => item && item.id && item.region) : [];
   } catch (error) {
     console.warn(error);
@@ -2243,7 +2283,7 @@ function loadAddresses() {
 let addresses = loadAddresses();
 
 function persistAddresses() {
-  localStorage.setItem(ADDRESS_KEY, JSON.stringify(addresses));
+  Data.put("addresses", addresses);
 }
 
 function addressesFor(region) {
@@ -2758,7 +2798,7 @@ const INQUIRY_CATS = ["주문·결제", "뽑기·개봉", "지갑·TP", "배송"
 
 function loadInquiries() {
   try {
-    const saved = JSON.parse(localStorage.getItem(INQUIRY_KEY) || "[]");
+    const saved = Data.get("inquiries", []);
     return Array.isArray(saved) ? saved : [];
   } catch (error) {
     return [];
@@ -2766,7 +2806,7 @@ function loadInquiries() {
 }
 
 function saveInquiries(list) {
-  localStorage.setItem(INQUIRY_KEY, JSON.stringify(list));
+  Data.put("inquiries", list);
 }
 
 function inquiryWhen(iso) {
@@ -3133,7 +3173,7 @@ function detail(item) {
             <button type="button" data-share="${item.id}" aria-label="공유하기">${icon("share")}</button>
           </span>
         </div>
-        <h2>${esc(productName(item))}</h2>
+        <h2>${esc(kindName(item))}</h2>
         ${albumNames(group).length ? `<p class="compose-line">${albumNames(group).map((name) => `<span>${esc(name)}</span>`).join("")}</p>` : ""}
         <p class="kind">${esc(summaryLine(item))}</p>
         <div class="detail-offer">
@@ -3483,7 +3523,7 @@ function openBar(note) {
     </header>`;
 }
 
-// 등급 뱃지. 등급 NORMAL 일반 / RARE 레어(특전) / SUPER_RARE 희귀는 데이터에 남기되 손님에게는 아직 보여주지 않는다(2026-11-24 결정).
+// 등급 뱃지. 등급 NORMAL 일반 / RARE 레어(특전) / SUPER_RARE 스페셜은 데이터에 남기되 손님에게는 아직 보여주지 않는다(2026-11-24 결정).
 // 기준이 공식 한정·공개 규칙으로 정해지면 SHOW_RARITY를 켠다.
 const SHOW_RARITY = false;
 function rarityBadge(card) {
@@ -3646,7 +3686,7 @@ function sheet() {
       <div class="sheet">
         <span class="sheet-grab"></span>
         <div class="sheet-who">${artistMark(item)}</div>
-        <h2>${esc(productName(item))}</h2>
+        <h2>${esc(kindName(item))}</h2>
         <p class="sheet-lineup">${esc(lineupFor(item))}</p>
         ${payPicker}
         <div class="sheet-box">
@@ -3695,27 +3735,11 @@ function moveStored(ids) {
 
 // 관리자 저장본(registerStore)에 있는 상품은 뽑을 때마다 그 재고를 줄여 다시 저장한다.
 // 예전에는 매번 새로 읽은 사본만 줄여서 재고가 안 줄고 같은 카드가 연속으로 나올 수 있었다.
-function saveRegisterStock(item, cards) {
-  const store = registerStore();
-  const pack = (store?.packs || []).find((entry) => entry.id === item.id);
-  if (!pack) return;
-  pack.cards = cards;
-  try {
-    localStorage.setItem(REGISTER_KEY, JSON.stringify(store));
-  } catch (error) {
-    console.warn(error);
-  }
-}
-
 function draw(item, count) {
   const picked = [];
-  const stockCards = packCards(item); // 한 번 읽어 같은 배열에서 줄인다
-  const tracked = stockCards.some(stockTracked);
-  for (let i = 0; i < count; i += 1) {
-    const pool = tracked ? stockCards.filter((entry) => cardStock(entry) > 0) : stockCards;
-    if (!pool.length) break;
-    const card = pool[Math.floor(Math.random() * pool.length)];
-    consumeCardStock(card);
+  // 추첨·재고 차감은 데이터 창구(shared/data.js)가 한다. 서버가 붙으면 그쪽 트랜잭션으로 바뀐다.
+  const drawn = Data.drawCards({ productId: item.id, count, pool: packCards(item) });
+  drawn.forEach((card) => {
     const owned = own({
       artist: item.artist,
       album: item.album,
@@ -3728,9 +3752,8 @@ function draw(item, count) {
     });
     picked.push(owned);
     state.owned.push(owned);
-  }
+  });
   if (!picked.length) return;
-  if (tracked) saveRegisterStock(item, stockCards);
   trackStat("sale", item.id, picked.length);
   persistPurchase({
     id: `PU_${Date.now()}`,

@@ -1,0 +1,459 @@
+// ── 입고(2026-12-01) ──
+// 대표가 Mac 스캔 도구(tools/photocard-intake 「기존 카드와 비교」)로 만든 입고 폴더를 올리는 곳.
+//   입고_YYYY-MM-DD/입고표.xlsx + 이미지/P###_..._NN_1앞|2뒤.jpg
+// 규칙
+//   · 수량은 '이번에 들어온 장수'다. 서버 재고는 판매로 줄어드니 더하기만 한다(총수량으로 덮어쓰지 않는다).
+//   · 제품번호가 있으면 → 그 카드에 재고만 더한다(없는 번호면 막는다).
+//   · 제품번호가 없으면 → 제품명으로 기존 카드를 찾아 재고만 더하고, 못 찾으면 새 카드로 제품번호를 자동으로 매긴다.
+//     (서버가 생기면 번호는 서버가 매긴다.) '입고 구분' 칸은 쓰지 않는다.
+//   · 같은 입고 폴더는 한 번만 반영한다.
+// 서버가 생기기 전이라 「반영」은 확인 기록만 남긴다. 실제 반영은 INTAKE_SERVER.apply 한 곳만 서버에 연결하면 된다.
+
+const INTAKE_HISTORY_KEY = "photocard-intake-history";
+const INTAKE_IMAGE_MAX = 1000; // 앱에 쓰는 크기. 600dpi 스캔 원본(장당 3MB쯤)은 대표 Mac에 둔다.
+let intakeBatch = null; // { name, files: Map(파일명 → File), rows: [...], sheetName, error }
+
+// 서버 연결 자리. 개발팀은 여기만 채우면 된다.
+const INTAKE_SERVER = {
+  connected: false,
+  // batch.rows 중 ok 인 줄만 넘어온다. 줄마다 images: [{ name, file }] 가 붙어 있다.
+  // 해야 할 일(한 트랜잭션): 같은 폴더(batch.name) 반영 기록 확인 → 이미지 업로드(intakeResize 로 줄여서)
+  //   → 신규: 새 제품번호를 서버에서 다시 매겨(동시에 올려도 겹치지 않게) cards 행 추가(수량 = 이번 입고 수량), 이미지는 images[].target 이름으로
+  //   / 추가: row.code 재고 += 이번 입고 수량 → 반영 기록 남기기
+  async apply(batch) {
+    return { ok: false, reason: "서버 연결 전이라 재고·이미지는 아직 바뀌지 않았어요. 확인 기록만 남겼어요." };
+  },
+};
+
+// 앱용으로 줄인 JPEG(가로세로 긴 쪽 INTAKE_IMAGE_MAX). 서버 업로드 때 쓴다.
+async function intakeResize(file, max = INTAKE_IMAGE_MAX) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+}
+
+// ── .xlsx 읽기(패키지 없이). 엑셀에서 다시 저장한 파일(공유 문자열)도 읽는다. ──
+async function intakeUnzip(buffer) {
+  const view = new DataView(buffer);
+  let eocd = -1;
+  for (let i = buffer.byteLength - 22; i >= Math.max(0, buffer.byteLength - 65557); i -= 1) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("엑셀 파일을 열 수 없어요(.xlsx 가 아니에요).");
+  const count = view.getUint16(eocd + 10, true);
+  let at = view.getUint32(eocd + 16, true);
+  const out = {};
+  const decoder = new TextDecoder();
+  for (let n = 0; n < count; n += 1) {
+    const method = view.getUint16(at + 10, true);
+    const size = view.getUint32(at + 20, true);
+    const nameLen = view.getUint16(at + 28, true);
+    const extraLen = view.getUint16(at + 30, true);
+    const commentLen = view.getUint16(at + 32, true);
+    const local = view.getUint32(at + 42, true);
+    const name = decoder.decode(new Uint8Array(buffer, at + 46, nameLen));
+    at += 46 + nameLen + extraLen + commentLen;
+    if (!name.endsWith(".xml")) continue;
+    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    const raw = new Uint8Array(buffer, start, size);
+    if (method === 0) out[name] = decoder.decode(raw);
+    else if (method === 8) out[name] = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+  }
+  return out;
+}
+
+function intakeColIndex(ref) {
+  const letters = String(ref).replace(/\d+/g, "");
+  return [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+}
+
+async function intakeReadXlsx(file) {
+  const parts = await intakeUnzip(await file.arrayBuffer());
+  const xml = (text) => new DOMParser().parseFromString(text, "application/xml");
+  const shared = parts["xl/sharedStrings.xml"] ? [...xml(parts["xl/sharedStrings.xml"]).getElementsByTagName("si")].map((si) => [...si.getElementsByTagName("t")].map((t) => t.textContent).join("")) : [];
+  const sheetName = Object.keys(parts).filter((name) => /^xl\/worksheets\/sheet\d+\.xml$/.test(name)).sort()[0];
+  if (!sheetName) throw new Error("엑셀에 시트가 없어요.");
+  const grid = [...xml(parts[sheetName]).getElementsByTagName("row")].map((row) => {
+    const cells = [];
+    [...row.getElementsByTagName("c")].forEach((c) => {
+      const type = c.getAttribute("t");
+      let value = "";
+      if (type === "inlineStr") value = [...c.getElementsByTagName("t")].map((t) => t.textContent).join("");
+      else {
+        const v = c.getElementsByTagName("v")[0]?.textContent ?? "";
+        value = type === "s" ? shared[Number(v)] ?? "" : v;
+      }
+      cells[intakeColIndex(c.getAttribute("r"))] = value;
+    });
+    return cells;
+  });
+  return intakeTableToRows(grid);
+}
+
+function intakeReadCsv(text) {
+  const grid = [];
+  let row = [], cell = "", quoted = false;
+  const src = text.replace(/^﻿/, "");
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"' && src[i + 1] === '"') { cell += '"'; i += 1; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && src[i + 1] === "\n") i += 1;
+      row.push(cell); grid.push(row); row = []; cell = "";
+    } else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); grid.push(row); }
+  return intakeTableToRows(grid);
+}
+
+function intakeTableToRows(grid) {
+  const [header = [], ...body] = grid;
+  const keys = header.map((h) => String(h ?? "").trim());
+  return body
+    .filter((cells) => cells.some((v) => String(v ?? "").trim()))
+    .map((cells, index) => ({ line: index + 2, ...Object.fromEntries(keys.map((k, i) => [k, String(cells[i] ?? "").trim()])) }));
+}
+
+// ── 입고표 양식(.xlsx) 내려받기 ──
+// 열은 Mac 스캔 도구(tools/photocard-intake/match.js INTAKE_COLUMNS)가 만드는 입고표와 같다. 바꾸면 둘 다 바꾼다.
+const INTAKE_COLUMNS = ["제품번호", "수령일", "구분", "그룹", "앨범/버전", "멤버", "제품명", "등급", "이번 입고 수량", "앞면 파일", "뒷면 파일", "확신도", "시세(원)", "시세 출처", "시세 확인일", "메모"];
+const INTAKE_GUIDE = [
+  ["칸", "적는 법"],
+  ["제품번호", "있는 카드면 P001 처럼 적어요. 새 카드면 비워 두세요. 관리자가 자동으로 매겨요."],
+  ["제품명", "카드마다 하나뿐인 이름. 제품번호가 비었을 때 이 이름으로 기존 카드를 찾고, 없으면 새 카드로 등록해요. 예: TWICE_THIS_IS_FOR_Sana_v1"],
+  ["구분", "일반 또는 특전"],
+  ["그룹 · 앨범/버전 · 멤버", "새 카드는 꼭 적어요. 앨범/버전에는 이름만 적고 근거·추정은 메모에 적어요."],
+  ["등급", "NORMAL · RARE · SUPER_RARE"],
+  ["이번 입고 수량", "이번에 들어온 장수만(총수량 아님). 재고에 더해져요."],
+  ["앞면 파일 · 뒷면 파일", "이미지 폴더 안의 파일 이름. 여러 장이면 쉼표로 이어 적고, 앞면 개수 = 수량 = 뒷면 개수."],
+  ["폴더", "입고_날짜/ 안에 입고표.xlsx 와 이미지/ 폴더를 두고 폴더째 올려요."],
+  [],
+  ["예시", ""],
+  INTAKE_COLUMNS,
+  ["P001", "2026-12-05", "일반", "CORTIS", "GREENGREEN 스크래치 카드 (미개봉, 핑크 로고)", "스크래치(미개봉)", "CORTIS_GREENGREEN_SCRATCH-PINK", "NORMAL", 2, "P001_CORTIS_GREENGREEN_SCRATCH-PINK_05_1앞.jpg, P001_CORTIS_GREENGREEN_SCRATCH-PINK_06_1앞.jpg", "P001_CORTIS_GREENGREEN_SCRATCH-PINK_05_2뒤.jpg, P001_CORTIS_GREENGREEN_SCRATCH-PINK_06_2뒤.jpg", "높음", "", "", "", "있는 카드 → 재고 +2"],
+  ["", "2026-12-05", "일반", "TWICE", "THIS IS FOR", "Sana", "TWICE_THIS_IS_FOR_Sana_v3", "NORMAL", 1, "NEW_TWICE_THIS_IS_FOR_Sana_v3_01_1앞.jpg", "NEW_TWICE_THIS_IS_FOR_Sana_v3_01_2뒤.jpg", "중간", "3000", "번개장터", "2026-12-05", "새 카드 → 제품번호 자동"],
+];
+
+function intakeCrc32(bytes) {
+  let crc = -1;
+  for (let i = 0; i < bytes.length; i += 1) {
+    crc ^= bytes[i];
+    for (let k = 0; k < 8; k += 1) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return (crc ^ -1) >>> 0;
+}
+
+// 압축 없이 묶는 zip(.xlsx 는 zip 이다)
+function intakeZip(entries) {
+  const enc = new TextEncoder();
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  for (const [name, text] of entries) {
+    const nameBytes = enc.encode(name);
+    const data = enc.encode(text);
+    const crc = intakeCrc32(data);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(6, 0x0800, true);
+    local.setUint32(14, crc, true); local.setUint32(18, data.length, true); local.setUint32(22, data.length, true); local.setUint16(26, nameBytes.length, true);
+    chunks.push(new Uint8Array(local.buffer), nameBytes, data);
+    const head = new DataView(new ArrayBuffer(46));
+    head.setUint32(0, 0x02014b50, true); head.setUint16(4, 20, true); head.setUint16(6, 20, true); head.setUint16(8, 0x0800, true);
+    head.setUint32(16, crc, true); head.setUint32(20, data.length, true); head.setUint32(24, data.length, true); head.setUint16(28, nameBytes.length, true); head.setUint32(42, offset, true);
+    central.push(new Uint8Array(head.buffer), nameBytes);
+    offset += 30 + nameBytes.length + data.length;
+  }
+  const size = central.reduce((n, c) => n + c.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint32(12, size, true); end.setUint32(16, offset, true);
+  return new Blob([...chunks, ...central, new Uint8Array(end.buffer)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+
+function intakeSheetXml(rows, widths) {
+  const x = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const col = (i) => { let s = ""; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
+  const cols = widths ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>` : "";
+  const body = rows.map((row, r) => `<row r="${r + 1}">${row.map((v, c) => {
+    const ref = `${col(c)}${r + 1}`;
+    if (v === "" || v == null) return "";
+    if (typeof v === "number") return `<c r="${ref}"><v>${v}</v></c>`;
+    return `<c r="${ref}" t="inlineStr"${r === 0 ? ' s="1"' : ""}><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+  }).join("")}</row>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${body}</sheetData></worksheet>`;
+}
+
+function intakeTemplateBlob() {
+  const ns = 'xmlns="http://schemas.openxmlformats.org/package/2006/relationships"';
+  const widths = [10, 12, 8, 12, 34, 14, 34, 11, 13, 46, 46, 8, 10, 14, 12, 26];
+  return intakeZip([
+    ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships ${ns}><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="입고표" sheetId="1" r:id="rId1"/><sheet name="작성법" sheetId="2" r:id="rId2"/></sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships ${ns}><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf fontId="1" applyFont="1"/></cellXfs></styleSheet>`],
+    ["xl/worksheets/sheet1.xml", intakeSheetXml([INTAKE_COLUMNS], widths)],
+    ["xl/worksheets/sheet2.xml", intakeSheetXml(INTAKE_GUIDE, [22, 90])],
+  ]);
+}
+
+function intakeDownloadTemplate() {
+  const url = URL.createObjectURL(intakeTemplateBlob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: "입고표_양식.xlsx" });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ── 폴더 받기 ──
+async function intakeFromFiles(fileList, folderName) {
+  const files = new Map();
+  let sheet = null;
+  for (const file of fileList) {
+    const name = file.name;
+    if (name.startsWith(".") || name.startsWith("~$")) continue;
+    if (/\.xlsx$/i.test(name) || /\.csv$/i.test(name)) { if (!sheet || /입고표/.test(name)) sheet = file; continue; }
+    if (/\.(jpe?g|png|webp)$/i.test(name)) files.set(name.normalize("NFC"), file);
+  }
+  const rel = fileList[0]?.webkitRelativePath || "";
+  const name = folderName || rel.split("/")[0] || "입고";
+  if (!sheet) return { name, files, rows: [], error: "폴더에 입고표(.xlsx)가 없어요." };
+  try {
+    const rows = /\.csv$/i.test(sheet.name) ? intakeReadCsv(await sheet.text()) : await intakeReadXlsx(sheet);
+    return { name, files, rows: intakeCheck(rows, files, name), sheetName: sheet.name };
+  } catch (error) {
+    return { name, files, rows: [], error: error.message };
+  }
+}
+
+// 드래그한 폴더 안을 모두 펼친다(하위 폴더 포함).
+async function intakeEntries(entry) {
+  if (entry.isFile) return [await new Promise((resolve, reject) => entry.file(resolve, reject))];
+  const reader = entry.createReader();
+  const all = [];
+  for (;;) {
+    const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+    if (!batch.length) break;
+    all.push(...batch);
+  }
+  return (await Promise.all(all.map(intakeEntries))).flat();
+}
+
+// ── 검사 ──
+const INTAKE_NEEDED = ["제품번호", "제품명", "이번 입고 수량", "앞면 파일"];
+const intakeList = (text) => String(text || "").split(/[,\n]/).map((s) => s.trim().normalize("NFC")).filter(Boolean);
+
+// 관리자에 있는 카드: 제품번호 → 카드, 제품명(파일 이름의 P번호 뒤 부분) → 제품번호
+function intakeKnownCodes() {
+  const codes = new Map();
+  const byTitle = new Map();
+  packs.filter((item) => !item.deletedAt).forEach((item) => (item.cards || []).forEach((card) => {
+    if (!card.code) return;
+    codes.set(card.code, { pack: item, card });
+    [card.front, ...(card.stockFiles || [])].forEach((file) => {
+      const m = String(file || "").normalize("NFC").split("/").pop().match(/^(P\d{3,})_(.+)_\d{2}_1앞\./); // 경로(/assets/photocards/…)면 파일 이름만
+      if (m && m[1] === card.code) byTitle.set(m[2], card.code);
+    });
+  }));
+  return { codes, byTitle };
+}
+
+function intakeHistory() {
+  try { return JSON.parse(localStorage.getItem(INTAKE_HISTORY_KEY) || "[]"); } catch { return []; }
+}
+
+const intakeNum = (code) => Number(String(code || "").replace(/^P/, "")) || 0;
+const intakeCode = (n) => `P${String(n).padStart(3, "0")}`;
+
+// 줄마다 검사하고 제품번호를 정한다(맨 위 규칙).
+function intakeCheck(rows, files, name) {
+  const { codes: known, byTitle } = intakeKnownCodes();
+  const history = intakeHistory();
+  // 서버 전에는 관리자가 매긴 번호가 카드 목록에 아직 없으니 반영 기록에서도 찾는다.
+  history.forEach((entry) => Object.entries(entry.titles || {}).forEach(([title, code]) => { if (!byTitle.has(title)) byTitle.set(title, code); }));
+  const done = history.some((entry) => entry.name === name);
+  let next = Math.max(0, ...[...known.keys()].map(intakeNum), ...history.flatMap((entry) => Object.values(entry.titles || {})).map(intakeNum)) + 1;
+  const headerMissing = rows.length ? INTAKE_NEEDED.filter((key) => !(key in rows[0])) : [];
+  const seen = new Set();
+  const newTitles = new Map(); // 같은 입고표 안에서 같은 새 카드가 두 줄이면 같은 번호
+  return rows.map((row) => {
+    const problems = [];
+    const notes = [];
+    if (headerMissing.length) problems.push(`엑셀에 ${headerMissing.join(", ")} 열이 없어요`);
+    const excelCode = String(row["제품번호"] || "").trim().toUpperCase();
+    const qty = Number(row["이번 입고 수량"]);
+    const fronts = intakeList(row["앞면 파일"]);
+    const backs = intakeList(row["뒷면 파일"]);
+    const title = String(row["제품명"] || "").trim().normalize("NFC").replace(/[\/:*?"<>|\s]+/g, "_").replace(/^_+|_+$/g, "");
+    let code = "";
+    let kind = "";
+    if (excelCode) {
+      kind = "추가";
+      if (known.has(excelCode) || [...byTitle.values()].includes(excelCode)) code = excelCode;
+      else problems.push(`없는 제품번호예요(${excelCode}). 새 카드면 제품번호 칸을 비워 주세요`);
+    } else if (title && byTitle.has(title)) {
+      kind = "추가";
+      code = byTitle.get(title);
+      notes.push(`제품명으로 기존 ${code}를 찾았어요`);
+    } else if (title) {
+      kind = "신규";
+      code = newTitles.get(title) || intakeCode(next++);
+      newTitles.set(title, code);
+      notes.push(`새 카드 · 제품번호 ${code} 자동 등록`);
+      ["그룹", "멤버", "앨범/버전"].forEach((key) => { if (!row[key]) problems.push(`새 카드에 ${key}가 비어 있어요`); });
+    } else problems.push("제품번호도 제품명도 없어요");
+    if (kind === "추가" && code) {
+      if (seen.has(code)) problems.push(`${code}가 두 줄이에요`);
+      seen.add(code);
+    }
+    if (!Number.isInteger(qty) || qty < 1) problems.push("이번 입고 수량이 1 이상 정수가 아니에요");
+    else if (fronts.length !== qty) problems.push(`수량 ${qty}장인데 앞면 파일이 ${fronts.length}개예요`);
+    if (backs.length && backs.length !== fronts.length) problems.push(`앞면 ${fronts.length}개 · 뒷면 ${backs.length}개로 짝이 안 맞아요`);
+    if (!backs.length) problems.push("뒷면 파일이 없어요");
+    const missing = [...fronts, ...backs].filter((file) => !files.has(file));
+    if (missing.length) problems.push(`이미지 폴더에 없는 파일: ${missing.slice(0, 3).join(", ")}${missing.length > 3 ? ` 외 ${missing.length - 3}개` : ""}`);
+    if (done) problems.push("이미 반영한 입고 폴더예요");
+    const current = known.get(code);
+    // 올릴 때 쓸 이름: 파일 이름 맨 앞(P### 또는 NEW)을 정해진 제품번호로 바꾼다.
+    const target = (file) => (code ? file.replace(/^(P\d{3,}|NEW)_/, `${code}_`) : file);
+    return {
+      ...row, code, excelCode, title, kind, qty, fronts, backs, problems, notes,
+      ok: !problems.length,
+      currentStock: kind === "추가" && current ? Number(current.card.stock) || 0 : null,
+      currentName: current ? `${artistName(current.pack.artistId)} · ${current.card.member || ""}` : "",
+      images: [...fronts, ...backs].filter((file) => files.has(file)).map((file) => ({ name: file, target: target(file), file: files.get(file) })),
+    };
+  });
+}
+
+// ── 화면 ──
+const intakeUrls = new Map();
+function intakeThumb(file) {
+  if (!file) return `<span class="ik-noimg">없음</span>`;
+  if (!intakeUrls.has(file)) intakeUrls.set(file, URL.createObjectURL(file));
+  return `<img loading="lazy" src="${intakeUrls.get(file)}" alt="" />`;
+}
+
+function renderIntake() {
+  const main = document.getElementById("main");
+  const history = intakeHistory();
+  const batch = intakeBatch;
+  let body = "";
+  if (batch?.error) body = `<p class="ik-alert">${escapeAttr(batch.error)}</p>`;
+  else if (batch) {
+    const ok = batch.rows.filter((row) => row.ok);
+    const bad = batch.rows.filter((row) => !row.ok);
+    const sum = (list, kind) => list.filter((row) => row.kind === kind).reduce((n, row) => n + (row.qty || 0), 0);
+    const kinds = (list, kind) => list.filter((row) => row.kind === kind).length;
+    body = `
+      <div class="ik-summary">
+        <div><span>폴더</span><b>${escapeAttr(batch.name)}</b><small>${escapeAttr(batch.sheetName || "")} · 이미지 ${batch.files.size}장</small></div>
+        <div><span>재고 추가</span><b>${sum(ok, "추가")}장</b><small>${kinds(ok, "추가")}종</small></div>
+        <div><span>신규 카드</span><b>${kinds(ok, "신규")}종</b><small>${sum(ok, "신규")}장</small></div>
+        <div class="${bad.length ? "is-bad" : ""}"><span>문제</span><b>${bad.length}줄</b><small>${bad.length ? "이 줄은 반영하지 않아요" : "없어요"}</small></div>
+      </div>
+      <div class="table-wrap">
+        <table class="ik-table">
+          <thead><tr><th>상태</th><th>제품번호</th><th>구분</th><th>카드</th><th>그룹 · 멤버</th><th>앨범/버전</th><th class="num">이번 입고</th><th class="num">반영 후 재고</th><th>확인할 것</th></tr></thead>
+          <tbody>${batch.rows.map((row) => {
+            const firstFront = row.images.find((img) => img.name === row.fronts[0])?.file;
+            const firstBack = row.images.find((img) => img.name === row.backs[0])?.file;
+            const after = !row.ok ? "-" : row.kind === "추가" && row.currentStock != null ? `${row.currentStock} → ${row.currentStock + (row.qty || 0)}장` : row.kind === "신규" ? `${row.qty || 0}장(새로)` : "-";
+            return `<tr class="${row.ok ? "" : "is-bad"}">
+              <td><span class="ik-state ${row.ok ? "ok" : "bad"}">${row.ok ? "정상" : "문제"}</span></td>
+              <td><b>${escapeAttr(row.code || row.excelCode || "-")}</b><small>${row.kind === "신규" && row.code ? "자동 번호" : `${row.line}행`}</small></td>
+              <td><span class="line-badge ${row.kind === "신규" ? "rare" : ""}">${escapeAttr(row.kind || "-")}</span></td>
+              <td><div class="ik-pair">${intakeThumb(firstFront)}${intakeThumb(firstBack)}</div></td>
+              <td>${escapeAttr(row["그룹"] || "")} · ${escapeAttr(row["멤버"] || "")}${row.kind === "추가" && row.currentName ? `<small>관리자: ${escapeAttr(row.currentName)}</small>` : ""}</td>
+              <td>${escapeAttr(row["앨범/버전"] || "")}</td>
+              <td class="num">${row.qty || "-"}장</td>
+              <td class="num">${after}</td>
+              <td>${row.problems.map((p) => `<div class="ik-problem">${escapeAttr(p)}</div>`).join("")}${row.notes.map((n) => `<div class="ik-note">${escapeAttr(n)}</div>`).join("")}${row.problems.length || row.notes.length ? "" : `<span class="muted">-</span>`}</td>
+            </tr>`;
+          }).join("")}</tbody>
+        </table>
+      </div>
+      <div class="ik-actions">
+        <button class="text-btn" type="button" data-intake-clear>다른 폴더 올리기</button>
+        <button class="save" type="button" data-intake-apply ${ok.length ? "" : "disabled"}>정상 ${ok.length}줄 반영</button>
+      </div>`;
+  }
+  main.innerHTML = `
+    <div class="form-head"><h2>입고</h2><div class="actions"><button class="text-btn" type="button" data-intake-template>입고표 양식 받기</button></div></div>
+    <p class="hint">Mac 스캔 도구의 「기존 카드와 비교」에서 만든 입고 폴더(입고표.xlsx + 이미지/)를 올려요. 엑셀 수량은 이번에 들어온 장수라 재고에 더하기만 해요. 제품번호가 있으면 그 카드에 재고만 더하고, 제품번호가 없으면 제품명으로 기존 카드를 찾아요. 그래도 없으면 새 카드로 제품번호를 자동으로 매겨요.</p>
+    ${batch ? "" : `
+    <label class="ik-drop" id="intake-drop">
+      <input type="file" id="intake-input" webkitdirectory multiple hidden />
+      <b>입고 폴더를 여기로 끌어다 놓거나 눌러서 고르세요</b>
+      <span>예: 입고_2026-12-05 (입고표.xlsx + 이미지 폴더)</span>
+    </label>`}
+    ${body}
+    <h3 class="ik-h">반영 기록</h3>
+    ${history.length ? `<div class="table-wrap"><table class="ik-table ik-history"><thead><tr><th>폴더</th><th>올린 때</th><th class="num">재고 추가</th><th class="num">신규</th><th>서버</th></tr></thead><tbody>${history.slice().reverse().map((entry) => `
+      <tr><td><b>${escapeAttr(entry.name)}</b></td><td>${escapeAttr(entry.at.slice(0, 16).replace("T", " "))}</td><td class="num">${entry.stock}장</td><td class="num">${entry.fresh}종</td><td>${entry.server ? "반영됨" : `<span class="muted">서버 연결 전(확인만)</span>`}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">아직 없어요.</p>`}`;
+}
+
+async function intakeLoad(files, folderName) {
+  if (!files.length) return;
+  document.getElementById("main").insertAdjacentHTML("afterbegin", `<p class="ik-alert">읽는 중…</p>`);
+  intakeBatch = await intakeFromFiles(files, folderName);
+  renderIntake();
+}
+
+document.addEventListener("change", (event) => {
+  if (event.target.id === "intake-input") intakeLoad([...event.target.files]);
+});
+document.addEventListener("dragover", (event) => {
+  const zone = event.target.closest?.("#intake-drop");
+  if (!zone) return;
+  event.preventDefault();
+  zone.classList.add("is-over");
+});
+document.addEventListener("dragleave", (event) => event.target.closest?.("#intake-drop")?.classList.remove("is-over"));
+document.addEventListener("drop", async (event) => {
+  const zone = event.target.closest?.("#intake-drop");
+  if (!zone) return;
+  event.preventDefault();
+  const entries = [...event.dataTransfer.items].map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
+  const folder = entries.find((entry) => entry.isDirectory);
+  const files = (await Promise.all(entries.map(intakeEntries))).flat();
+  intakeLoad(files, folder?.name);
+});
+document.addEventListener("click", async (event) => {
+  if (event.target.closest("[data-intake-template]")) { intakeDownloadTemplate(); return; }
+  if (event.target.closest("[data-intake-clear]")) {
+    intakeUrls.forEach((url) => URL.revokeObjectURL(url));
+    intakeUrls.clear();
+    intakeBatch = null;
+    renderIntake();
+    return;
+  }
+  if (event.target.closest("[data-intake-apply]")) {
+    const ok = intakeBatch.rows.filter((row) => row.ok);
+    const result = await INTAKE_SERVER.apply({ name: intakeBatch.name, rows: ok });
+    const history = intakeHistory();
+    history.push({
+      name: intakeBatch.name,
+      at: new Date().toISOString(),
+      stock: ok.filter((row) => row.kind === "추가").reduce((n, row) => n + row.qty, 0),
+      fresh: ok.filter((row) => row.kind === "신규").length,
+      // 새 카드 제품명 → 매긴 번호. 서버 전까지 같은 번호를 다시 매기지 않고, 다음 입고 때 제품명으로 찾는다.
+      titles: Object.fromEntries(ok.filter((row) => row.kind === "신규").map((row) => [row.title, row.code])),
+      server: Boolean(result.ok),
+    });
+    localStorage.setItem(INTAKE_HISTORY_KEY, JSON.stringify(history));
+    toast(result.ok ? "반영했어요." : result.reason);
+    intakeBatch = null;
+    renderIntake();
+  }
+});

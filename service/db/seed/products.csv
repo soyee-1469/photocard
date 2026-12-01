@@ -1,0 +1,11 @@
+id,artist_id,tier,name,price_tp,status,home,sort
+cortis-random,cortis,normal,CORTIS Photocard,12000,on,True,0
+seventeen-random,seventeen,normal,SEVENTEEN Photocard,8000,on,True,1
+twice-random,twice,normal,TWICE Photocard,8000,on,True,2
+blackpink-random,blackpink,normal,BLACKPINK Photocard,8000,on,True,3
+bts-random,bts,normal,BTS Photocard,9000,on,True,4
+cortis-rare,cortis,rare,CORTIS Rare Photocard,13000,on,True,5
+seventeen-rare,seventeen,rare,SEVENTEEN Rare Photocard,11000,on,True,6
+twice-rare,twice,rare,TWICE Rare Photocard,11000,on,True,7
+blackpink-rare,blackpink,rare,BLACKPINK Rare Photocard,11000,on,True,8
+bts-rare,bts,rare,BTS Rare Photocard,12000,on,True,9

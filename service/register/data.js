@@ -33,9 +33,10 @@ const VERSIONS = [
   { id: "pob", label: "특전" },
 ];
 
-// 등급(2026-12-01): 일반=지금 올린 앨범 카드, 레어=특전(예전 SPECIAL), 희귀=따로 올릴 예정(아직 입고 없음).
+// 등급(2026-12-01): 일반=앨범 등 일반 카드, 레어=특전(예전 저장값 SPECIAL은 레어로 바뀜), 스페셜=따로 올릴 최상위 등급(아직 입고 없음).
+// 스페셜의 내부 값은 SUPER_RARE다. 예전 특전 저장값 SPECIAL과 섞이지 않게 이름을 다르게 둔다.
 const RARITIES = ["NORMAL", "RARE", "SUPER_RARE"];
-const RARITY_LABEL = { NORMAL: "일반 (Normal)", RARE: "레어 (Rare)", SUPER_RARE: "희귀 (Super Rare)" };
+const RARITY_LABEL = { NORMAL: "일반 (Normal)", RARE: "레어 (Rare)", SUPER_RARE: "스페셜 (Special)" };
 
 function pack(partial) {
   return {
@@ -49,44 +50,99 @@ function pack(partial) {
   };
 }
 
-// 상품 구분(2026-12-01): random = 일반 랜덤(앨범 카드), rare = 레어(특전) 상품. 둘은 따로 등록·판매한다.
+// 상품 구분(2026-12-01): random = 일반 랜덤, rare = 레어(특전). 스페셜(special)은 아직 상품이 없다.
 const PRODUCT_LINES = [
   { id: "random", label: "일반 랜덤" },
   { id: "rare", label: "레어 (특전)" },
 ];
+// 행사·상품 등급(tier). 기능명세의 일반 / 희귀(Rare) / 스페셜(Special)과 같다.
+const TIERS = [
+  { id: "normal", label: "일반", line: "random" },
+  { id: "rare", label: "레어 (특전)", line: "rare" },
+  { id: "special", label: "스페셜", line: "special" },
+];
+// 특전 종류(행사의 badge). '앨범 수록'은 빈 값.
+const PERK_TYPES = ["", "럭키드로우", "예판특전", "특전", "MD 특전", "공용 특전", "팬사인", "팬미팅", "콜라보", "기타"];
 
-// 스캔 재고 카탈로그를 관리자 시드로 쓴다. 일반 랜덤은 STOCK_PRODUCTS, 레어(특전)는 RARE_PRODUCTS.
-// 레어 상품도 판매중·노출로 시작한다. 손님 앱 홈 위쪽 '레어 특전' 섹션에 나온다(2026-12-01).
-const RARE_SEED_IDS = (typeof RARE_PRODUCTS !== "undefined" ? RARE_PRODUCTS : []).map((item) => item.id);
-const SEED = [
+function seedCard(entry) {
+  return {
+    no: entry.no,
+    code: entry.code || "", // 재고표 제품번호(P003). 실물 봉투 라벨과 같다.
+    member: entry.member === "Group" ? "단체" : entry.member || "",
+    front: entry.front?.startsWith("/") ? entry.front : `/assets/photocards/${entry.front}`,
+    back: entry.back?.startsWith("/") ? entry.back : `/assets/photocards/${entry.back}`,
+    version: "unset",
+    unitId: entry.unitId || "",
+    rarity: entry.rarity || "NORMAL",
+    stock: entry.stock,
+    weight: 1,
+  };
+}
+
+// 2026-12-01 구조: 관리자는 가수 → 앨범 → 행사(pack) → 카드로 등록하고, 판매는 '상품 묶기'(products)로 행사를 묶는다.
+// SEED_PACKS = 행사(재고표 유닛), SEED_PRODUCTS = 지금 앱의 가수별 일반·레어 랜덤.
+const SOURCE_PRODUCTS = [
   ...(typeof STOCK_PRODUCTS !== "undefined" ? STOCK_PRODUCTS : []),
   ...(typeof RARE_PRODUCTS !== "undefined" ? RARE_PRODUCTS : []),
-].map((item) =>
-  pack({
-    id: item.id,
-    line: item.line || "random",
-    artistId: item.artistId,
-    album: item.album || item.artist,
-    cover: item.cover || "",
-    eventType: item.eventType || "album",
-    eventName: item.eventName || "",
+];
+const SEED_PRODUCT_IDS = SOURCE_PRODUCTS.map((item) => item.id);
+const RARE_SEED_IDS = (typeof RARE_PRODUCTS !== "undefined" ? RARE_PRODUCTS : []).map((item) => item.id);
+
+function seedPackFromUnit(unit, cards, product) {
+  return pack({
+    id: unit.id,
+    artistId: unit.artistId,
+    album: unit.album || unit.name || "",
+    eventName: unit.event || "",
+    eventNameKo: unit.event || "",
+    eventNameEn: "",
+    eventType: unit.eventType || "album",
+    tier: unit.eventType === "pob" ? "rare" : "normal",
+    line: unit.eventType === "pob" ? "rare" : "random",
+    badge: unit.badge || "",
+    seller: unit.eventName || "",
+    unitName: unit.name || "",
+    cover: (unit.covers || [])[0] || product?.cover || "",
     home: true,
     status: "on",
-    price: item.price,
-    cards: (item.cards || []).map((entry) => ({
-      no: entry.no,
-      code: entry.code || "", // 재고표 제품번호(P003). 실물 봉투 라벨과 같다.
-      member: entry.member === "Group" ? "단체" : entry.member || "",
-      front: entry.front?.startsWith("/") ? entry.front : `/assets/photocards/${entry.front}`,
-      back: entry.back?.startsWith("/") ? entry.back : `/assets/photocards/${entry.back}`,
-      version: "unset",
-      unitId: entry.unitId || "",
-      rarity: entry.rarity || "NORMAL",
-      stock: entry.stock,
-      weight: 1,
-    })),
-  }),
-);
+    price: product?.price || 0,
+    cards,
+  });
+}
+
+const SEED_PACKS = [];
+SOURCE_PRODUCTS.forEach((product) => {
+  (product.cards || []).forEach((entry) => {
+    const unitId = entry.unitId || `${product.id}-misc`;
+    let target = SEED_PACKS.find((item) => item.id === unitId);
+    if (!target) {
+      const unit = (typeof ALBUM_UNITS !== "undefined" ? ALBUM_UNITS : []).find((u) => u.id === unitId) || { id: unitId, artistId: product.artistId, name: product.album, album: product.album };
+      target = seedPackFromUnit(unit, [], product);
+      SEED_PACKS.push(target);
+    }
+    target.cards.push(seedCard({ ...entry, unitId }));
+  });
+});
+
+const SHELF_BY_ID = Object.fromEntries((typeof SHELF_GROUPS !== "undefined" ? SHELF_GROUPS : []).map((group) => [group.id, group]));
+const SEED_PRODUCTS = SOURCE_PRODUCTS.map((product, index) => ({
+  id: product.id,
+  artistId: product.artistId,
+  tier: product.line === "rare" ? "rare" : "normal",
+  displayName: product.displayName || "",
+  price: product.price,
+  status: "on",
+  home: true,
+  sort: index,
+  packIds: [...new Set((product.cards || []).map((card) => card.unitId).filter(Boolean))],
+  shelfCovers: [],
+  heroBacks: [],
+  lowStock: null,
+  created: "2026-12-01",
+}));
+
+// 예전 코드 호환: SEED는 행사 목록.
+const SEED = SEED_PACKS;
 
 // 멤버 목록은 스캔 카드에 적힌 멤버 이름(영문)으로 채운다. 이름이 다르면 카드관리 멤버 칸이 '미확인'으로 보인다.
 SEED.forEach((item) => {

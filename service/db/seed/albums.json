@@ -1,0 +1,50 @@
+[
+  {
+    "id": "cortis-greengreen",
+    "artist_id": "cortis",
+    "name": "GREENGREEN",
+    "cover_path": "/assets/covers/CORTIS/01_CORTIS_GREENGREEN_cover.jpg"
+  },
+  {
+    "id": "seventeen-happy-burstday",
+    "artist_id": "seventeen",
+    "name": "HAPPY BURSTDAY",
+    "cover_path": "/assets/covers/SEVENTEEN/02_SEVENTEEN_HAPPY_BURSTDAY_cover.jpg"
+  },
+  {
+    "id": "seventeen-seventeen-in-carat-land-2025",
+    "artist_id": "seventeen",
+    "name": "SEVENTEEN in CARAT LAND 2025",
+    "cover_path": "/assets/covers/SEVENTEEN/04_SEVENTEEN_CARAT_LAND_poster.jpg"
+  },
+  {
+    "id": "seventeen-world-tour-new",
+    "artist_id": "seventeen",
+    "name": "WORLD TOUR [NEW]",
+    "cover_path": "/assets/covers/SEVENTEEN/03_SEVENTEEN_NEW_poster.jpg"
+  },
+  {
+    "id": "twice-this-is-for",
+    "artist_id": "twice",
+    "name": "THIS IS FOR",
+    "cover_path": "/assets/covers/TWICE/06_TWICE_THIS_IS_FOR_TOUR_poster.jpg"
+  },
+  {
+    "id": "blackpink-deadline",
+    "artist_id": "blackpink",
+    "name": "DEADLINE",
+    "cover_path": "/assets/covers/BLACKPINK/07_BLACKPINK_DEADLINE_cover.jpg"
+  },
+  {
+    "id": "bts-vt-x-bts",
+    "artist_id": "bts",
+    "name": "VT x BTS",
+    "cover_path": ""
+  },
+  {
+    "id": "bts-arirang",
+    "artist_id": "bts",
+    "name": "ARIRANG",
+    "cover_path": "/assets/covers/BTS/09_BTS_ARIRANG_Rooted_in_Music_cover.jpg"
+  }
+]
