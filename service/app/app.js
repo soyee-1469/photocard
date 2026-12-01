@@ -1593,7 +1593,7 @@ function home() {
         ${rareRail}
       </section>` : ""}
       <section class="home-section album-section flow-section sflow-section">
-        <h2>앨범별 랜덤</h2>
+        <h2>일반</h2>
         ${groups.length ? `<div class="flow rows">${homeShelfFlowRows(query)}</div>` : `<p class="empty">찾는 상품이 없어요.</p>`}
       </section>`;
   const header = state.searchOpen
@@ -2802,7 +2802,7 @@ function purchases() {
   `;
 }
 
-// 찜 목록: 홈의 앨범별 랜덤과 같은 선반 캐러셀 줄. 선반 정보가 없는 상품(등록 전 데모)은 예전 줄로.
+// 찜 목록: 홈의 일반(선반 캐러셀)과 같은 선반 캐러셀 줄. 선반 정보가 없는 상품(등록 전 데모)은 예전 줄로.
 function wished() {
   const items = state.wished.map((id) => product(id)).filter(Boolean);
   const rows = items.length
@@ -5747,12 +5747,12 @@ function demoScene(kind) {
     .slice(0, 6);
   if (kind === "pick") {
     // 목록에서 앨범을 누르면 포장 5개가 부채꼴로 펼쳐지고, 그중 하나를 고른다.
-    // 홈의 앨범별 랜덤(선반 캐러셀) 두 줄을 축소해서 보여준다.
+    // 홈의 일반(선반 캐러셀) 두 줄을 축소해서 보여준다.
     const rows = (typeof SHELF_GROUPS !== "undefined" ? SHELF_GROUPS : []).slice(0, 2).map(shelfFlowRow).join("");
     return `
       <div class="demo demo-pick" aria-hidden="true">
         <div class="demo-screen demo-list">
-          <span class="demo-list-head">앨범별 랜덤</span>
+          <span class="demo-list-head">일반</span>
           <div class="demo-rows">${rows}</div>
         </div>
         <div class="demo-screen demo-deck">

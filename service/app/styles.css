@@ -4206,13 +4206,14 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
   left: 50%;
   width: 84px;
   aspect-ratio: 55 / 85;
-  object-fit: cover;
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  /* 실물 포카 모서리(폭의 약 9%)만큼 둥글게. 가로/세로 %를 따로 줘서 원형 모서리가 된다.
+     스캔 모서리의 흰 배경이 보이지 않게 이미지를 살짝 키워 가장자리를 잘라 낸다. */
+  border-radius: 9% / 5.8%;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
   transform-origin: 50% 120%;
 }
-.rare-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rare-card img { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(1.04); }
 /* 카드마다 대각선 빛이 지나간다. 카드 안에서만 보이고(overflow hidden) 카드와 같이 기운다. */
 .rare-card::after {
   content: "";
