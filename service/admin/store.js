@@ -29,9 +29,9 @@ function loadStore() {
   } catch (error) {
     console.warn(error);
   }
-  if (!store || !Array.isArray(store.packs) || !store.packs.length) {
-    store = { packs: structuredClone(SEED), banners: [], artistEmblems: {} };
-  }
+  // 상품만 비어 있으면 가수 정보·배너 등 다른 저장값은 살리고 상품만 기본값으로 채운다.
+  if (!store || typeof store !== "object") store = { banners: [], artistEmblems: {} };
+  if (!Array.isArray(store.packs) || !store.packs.length) store.packs = structuredClone(SEED);
   // 예전 저장본에 빠진 레어 상품은 시드에서 채운다(기존 관리자와 같은 규칙).
   SEED.forEach((seed, index) => {
     if (!store.packs.some((pack) => pack.id === seed.id)) store.packs.push(structuredClone(seed));

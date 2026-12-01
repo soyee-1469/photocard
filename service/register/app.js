@@ -52,6 +52,10 @@ const CARRIERS_OVERSEAS = ["DHL", "FedEx", "UPS", "EMS", "기타"];
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    // 상품만 비어 있는 저장본: 가수 정보(categories)·배너는 살리고 상품만 시드로 채운다.
+    if (saved && typeof saved === "object" && Array.isArray(saved.packs) && !saved.packs.length && (saved.categories?.length || saved.banners?.length)) {
+      return { ...saved, packs: structuredClone(SEED) };
+    }
     if (saved && Array.isArray(saved.packs) && saved.packs.length) {
       // 레어(특전) 상품은 2026-12-01에 생겼다. 그 전에 저장한 브라우저에도 넣어 준다(한 번 지운 것은 다시 넣지 않는다).
       if (!localStorage.getItem(RARE_SEED_FLAG)) {

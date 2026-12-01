@@ -140,3 +140,11 @@ td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: t
 .switch-row { display: flex; align-items: center; gap: 10px; color: #dcdce2; cursor: pointer; }
 .switch-row input { width: 18px; height: 18px; accent-color: var(--accent); }
 .grid small.muted { font-size: 11px; }
+/* 표 머리와 데이터 열 맞춤: 숫자 열은 머리도 오른쪽, 모든 칸 세로 가운데 */
+th.num { text-align: right; }
+th, td { vertical-align: middle; }
+.list td:nth-child(6), .list td:nth-child(7) { white-space: nowrap; }
+/* 재고 칸: 숫자 아래에 소량 재고(빨강)·품절 표시 */
+.stock-flag { display: block; margin-top: 3px; font-style: normal; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.stock-flag.low { color: #ff5a5a; }
+.stock-flag.out { color: #8d8d96; }

@@ -127,7 +127,7 @@ function renderProducts() {
         <td>${thumb ? `<img class="thumb ${item.line}" src="${esc(img(thumb))}" alt="" />` : `<span class="thumb empty"></span>`}</td>
         <td><b>${esc(artistLabel(item.artistId))}</b><small>${esc(productName(item))}</small></td>
         <td class="num">${Number(item.price || 0).toLocaleString("ko-KR")} TP</td>
-        <td class="num">${left}장${item.line === "rare" && left > 0 && left <= (Number(item.lowStock) || Number(displaySetting().lowStock) || DEFAULT_LOW_STOCK) ? `<em class="tag warm">소량 재고</em>` : ""}${left === 0 ? `<em class="tag">품절</em>` : ""}</td>
+        <td class="num stock-cell">${left}장${item.line === "rare" && left > 0 && left <= (Number(item.lowStock) || Number(displaySetting().lowStock) || DEFAULT_LOW_STOCK) ? `<em class="stock-flag low">● ${esc(displaySetting().lowStockLabel)}</em>` : ""}${left === 0 ? `<em class="stock-flag out">품절</em>` : ""}</td>
         <td>${esc(SALE_STATES.find((entry) => entry[0] === item.status)?.[1] || item.status)}</td>
         <td>${item.home ? "노출" : `<em class="tag">미노출</em>`}</td>
         <td class="num">${(row.view || 0).toLocaleString()}</td>
@@ -148,7 +148,7 @@ function renderProducts() {
       <button type="button" data-tab="rare" class="${tab === "rare" ? "on" : ""}">레어 특전 <small>${linePacks("rare").length}</small></button>
     </div>
     <table class="list">
-      <thead><tr><th>순서</th><th></th><th>상품</th><th>가격</th><th>재고</th><th>판매</th><th>홈</th><th>조회</th><th>판매 장수</th><th>전환율</th></tr></thead>
+      <thead><tr><th>순서</th><th></th><th>상품</th><th class="num">가격</th><th class="num">재고</th><th>판매</th><th>홈</th><th class="num">조회</th><th class="num">판매 장수</th><th class="num">전환율</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="10" class="empty">상품이 없어요.</td></tr>`}</tbody>
     </table>
     ${savebar()}`;
@@ -204,7 +204,7 @@ function renderEditor() {
     <section class="box">
       <h2>구성 묶음 <small>특전 종류·판매처를 정하면 앱의 특전 뱃지와 구성 묶음이 바뀌어요</small></h2>
       <table class="units">
-        <thead><tr><th>묶음 이름 (앱 구성 제목)</th><th>특전 종류</th><th>판매처</th><th>카드</th><th>앱 뱃지 미리보기</th></tr></thead>
+        <thead><tr><th>묶음 이름 (앱 구성 제목)</th><th>특전 종류</th><th>판매처</th><th class="num">카드</th><th>앱 뱃지 미리보기</th></tr></thead>
         <tbody>${units.map((unit) => `
           <tr>
             <td><input data-unit="${esc(unit.id)}" data-uf="name" value="${esc(unit.name || "")}" /></td>
@@ -336,7 +336,7 @@ function renderPopular() {
       <div><span>상품</span><b>${items.length}개</b></div>
     </div>
     <table class="list rank">
-      <thead><tr><th>순위</th><th>상품</th><th>구분</th><th class="bar-col"></th><th>조회</th><th>뽑기 클릭</th><th>판매 장수</th><th>전환율</th></tr></thead>
+      <thead><tr><th class="num">순위</th><th>상품</th><th>구분</th><th class="bar-col"></th><th class="num">조회</th><th class="num">뽑기 클릭</th><th class="num">판매 장수</th><th class="num">전환율</th></tr></thead>
       <tbody>${items.map((entry, index) => `
         <tr data-edit="${esc(entry.item.id)}">
           <td class="num">${index + 1}</td>
