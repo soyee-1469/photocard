@@ -4223,9 +4223,9 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
   background-size: 300% 100%;
   animation: rare-shine 3.2s linear infinite;
 }
-.rare-card:nth-child(1) { transform: translateX(-50%) rotate(-14deg) translateX(-14px); }
+.rare-card:nth-child(1) { transform: translateX(-50%) rotate(-10deg) translateX(-4px); }
 .rare-card:nth-child(2) { transform: translateX(-50%); z-index: 2; }
-.rare-card:nth-child(3) { transform: translateX(-50%) rotate(14deg) translateX(14px); z-index: 1; }
+.rare-card:nth-child(3) { transform: translateX(-50%) rotate(10deg) translateX(4px); z-index: 1; }
 .rare-card:nth-child(1)::after { animation-delay: -0.4s; }
 .rare-card:nth-child(3)::after { animation-delay: 0.4s; }
 @keyframes rare-shine { from { background-position: 150% 0; } to { background-position: -150% 0; } }
