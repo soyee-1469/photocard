@@ -3042,7 +3042,6 @@ function detail(item) {
         </div>
         <section class="section">
           <h3>${rare ? "포토카드 구성" : `포토카드 구성 ${item.cards.length}종`}</h3>
-          ${SHOW_CARD_SOLDOUT ? "" : `<p class="compose-note">${icon("info")}<span>판매 상황에 따라 일부 카드는 이미 소진되었을 수 있어요.</span></p>`}
           ${composition}
         </section>
         <section class="section">
