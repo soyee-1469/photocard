@@ -2108,7 +2108,7 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 }
 @keyframes card-hang {
   0% { transform: rotateX(18deg) rotateZ(-16deg) rotateY(180deg); }
-  100% { transform: rotateX(18deg) rotateZ(-16deg) rotateY(2542deg); }
+  100% { transform: rotateX(18deg) rotateZ(-16deg) rotateY(1462deg); } /* 3.5바퀴. 6.5바퀴(2542deg)는 너무 빨라서 줄였다(2026-12-03) */
 }
 @keyframes card-zoom {
   from { opacity: 1; top: 16%; transform: translate(-44%, -10%) scale(0.94); }

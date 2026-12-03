@@ -3528,8 +3528,11 @@ const PACK_SPIN_SOUND = { src: "fx/pack-spin.mp3?v=1", volume: 0.8 };
 const CARD_SPIN_SOUND = {
   src: "fx/card-spin.mp3?v=1",
   volume: 0.85,
-  hang: [[0, 0.85], [230, 0.6], [540, 0.35]],
+  hang: [[0, 0.85], [420, 0.6], [950, 0.35]],
+  after: 140, // ms, 펑 소리가 먼저 나고 그 뒤에 돌기 시작하는 휙 소리가 이어진다
 };
+// 카드가 올라와 돌기 직전에 나는 풍선 펑 소리.
+const CARD_POP_SOUND = { src: "fx/pack-pop.mp3?v=1", volume: 0.9 };
 // 포장이 터지며 카드가 나올 때 나는 소리(과자 봉지 뜯는 소리를 2배 속도로). 풍선 펑 소리는 fx/pack-pop.mp3에 남겨 두었다.
 // at(ms)은 찢기가 끝난 뒤 조각이 떨다가 흩어지는 순간(piece-fly 40%),
 // spreadAt은 2-1-2 펼침에서 포장이 밝아지며 터지는 순간이다.
@@ -4933,10 +4936,11 @@ function launchCard(stage) {
     if (event.animationName !== "card-rise" && event.animationName !== "card-from-pack") return;
     fly.classList.remove("is-rise");
     fly.classList.add("is-front");
+    if (scatter) sfxPlay(CARD_POP_SOUND.src, CARD_POP_SOUND.volume);
     (scatter ? CARD_SPIN_SOUND.hang : [[550, CARD_SPIN_SOUND.volume]]).forEach(([ms, volume]) => {
       window.setTimeout(() => {
         if (stage.isConnected) sfxPlay(CARD_SPIN_SOUND.src, volume);
-      }, ms);
+      }, ms + (scatter ? CARD_SPIN_SOUND.after : 0));
     });
     if (scatter) {
       armFloatCard(fly);
@@ -5170,6 +5174,7 @@ function armOpenCut() {
   tearSoundLoad();
   sfxLoad(CARD_SPIN_SOUND.src);
   sfxLoad(PACK_POP_SOUND.src);
+  sfxLoad(CARD_POP_SOUND.src);
   openCutListen?.abort();
   openCutListen = new AbortController();
   const signal = openCutListen.signal;
