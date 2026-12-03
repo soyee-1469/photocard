@@ -3464,6 +3464,151 @@ function openHaptic(kind) {
   navigator.vibrate(kind === "medium" ? 18 : 8);
 }
 
+// 포장 찢는 소리. 찢기 시작할 때 소리 앞머리가 나오고, 손가락이 움직이는 동안만 이어지다가,
+// 손을 떼면 소리 끝부분이 나와 찢김이 끝나는 순간과 같이 끝난다.
+const TEAR_SOUND = {
+  src: "tears/tear.mp3?v=1",
+  volume: 0.9,
+  hold: 0.95, // 초, 드래그 중에는 여기까지만 쓴다(뒤는 떼는 순간을 위해 남긴다)
+  loop: [0.45, 0.95], // 끝까지 가도 손가락이 계속 움직이면 이 구간을 돈다
+  bodyEnd: 1.22, // 찢는 소리 본체가 끝나는 곳. 그 뒤는 잔향
+  tailFull: 0.14, // 끝까지 끌고 뗐을 때 남겨 트는 길이
+  idle: 120, // ms, 손가락이 멈춘 뒤 소리가 잦아들기까지
+};
+const tearAudio = { ctx: null, buffer: null, voice: null, pos: 0, idle: 0 };
+
+function tearSoundContext() {
+  if (tearAudio.ctx) return tearAudio.ctx;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  try { tearAudio.ctx = new Ctx(); } catch (error) { return null; }
+  return tearAudio.ctx;
+}
+
+const sfxCache = {};
+
+function sfxLoad(src) {
+  const ctx = tearSoundContext();
+  if (!ctx) return Promise.resolve(null);
+  if (!sfxCache[src]) {
+    sfxCache[src] = fetch(src)
+      .then((response) => response.arrayBuffer())
+      .then((data) => new Promise((resolve, reject) => ctx.decodeAudioData(data, resolve, reject)))
+      .catch(() => {
+        delete sfxCache[src];
+        return null;
+      });
+  }
+  return sfxCache[src];
+}
+
+// 한 번 울리고 끝나는 효과음. 아직 소리가 허락되지 않았으면 조용히 넘어간다.
+function sfxPlay(src, volume = 1) {
+  const ctx = tearSoundContext();
+  if (!ctx) return;
+  sfxLoad(src).then((buffer) => {
+    if (!buffer || ctx.state !== "running") return;
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    gain.gain.value = volume;
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    source.start();
+  });
+}
+
+// 포장 덱이 부채꼴로 펼쳐질 때 나는 소리. 소리의 정점이 펼쳐지는 도중에 오도록 lead(ms)만큼 먼저 튼다.
+const DECK_FAN_SOUND = { src: "fx/deck-fan.m4a?v=1", volume: 0.9, lead: 200 };
+
+function tearSoundLoad() {
+  sfxLoad(TEAR_SOUND.src).then((buffer) => {
+    if (buffer) tearAudio.buffer = buffer;
+  });
+}
+
+// 브라우저는 사용자가 한 번 누른 뒤에야 소리를 허락한다. 어느 화면에서든 누를 때마다 깨워 둔다.
+["pointerup", "touchend", "click", "keydown"].forEach((type) => {
+  document.addEventListener(type, () => {
+    const ctx = tearSoundContext();
+    if (ctx && ctx.state !== "running") ctx.resume().catch(() => {});
+  }, { capture: true, passive: true });
+});
+
+function tearVoice(offset, loop) {
+  const { ctx, buffer } = tearAudio;
+  const now = ctx.currentTime;
+  const source = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  source.buffer = buffer;
+  if (loop) {
+    source.loop = true;
+    [source.loopStart, source.loopEnd] = TEAR_SOUND.loop;
+  }
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(TEAR_SOUND.volume, now + 0.02);
+  source.connect(gain);
+  gain.connect(ctx.destination);
+  source.start(0, offset);
+  return { source, gain, offset, at: now, rate: 1 };
+}
+
+function tearVoicePos(voice) {
+  const raw = voice.offset + (tearAudio.ctx.currentTime - voice.at) * voice.rate;
+  const [from, to] = TEAR_SOUND.loop;
+  return raw <= to ? raw : from + ((raw - to) % (to - from));
+}
+
+function tearVoiceFade(voice, seconds) {
+  const now = tearAudio.ctx.currentTime;
+  voice.gain.gain.cancelScheduledValues(now);
+  voice.gain.gain.setValueAtTime(voice.gain.gain.value, now);
+  voice.gain.gain.linearRampToValueAtTime(0, now + seconds);
+  try { voice.source.stop(now + seconds + 0.02); } catch (error) { /* 이미 멈춤 */ }
+}
+
+function tearSoundPause(seconds = 0.06) {
+  window.clearTimeout(tearAudio.idle);
+  const voice = tearAudio.voice;
+  if (!voice) return;
+  tearAudio.pos = tearVoicePos(voice);
+  tearAudio.voice = null;
+  tearVoiceFade(voice, seconds);
+}
+
+function tearSoundReset() {
+  tearSoundPause(0.04);
+  tearAudio.pos = 0;
+}
+
+// 드래그 중: progress(0~1)는 포장 폭 대비 손가락이 간 거리. 소리 위치가 그 진행을 따라간다.
+function tearSoundDrag(progress) {
+  const { ctx, buffer } = tearAudio;
+  if (!ctx || !buffer || ctx.state !== "running") return;
+  if (!tearAudio.voice) tearAudio.voice = tearVoice(Math.min(tearAudio.pos, TEAR_SOUND.hold - 0.05), true);
+  const voice = tearAudio.voice;
+  const pos = tearVoicePos(voice);
+  const target = Math.max(0, Math.min(1, progress)) * TEAR_SOUND.hold;
+  const rate = Math.max(0.75, Math.min(1.6, 1 + (target - pos) * 4));
+  voice.offset = pos;
+  voice.at = ctx.currentTime;
+  voice.rate = rate;
+  voice.source.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.03);
+  window.clearTimeout(tearAudio.idle);
+  tearAudio.idle = window.setTimeout(() => tearSoundPause(), TEAR_SOUND.idle);
+}
+
+// 손을 뗀 순간: 남은 찢김이 끝나는 때에 맞춰 소리의 끝부분을 튼다.
+function tearSoundEnd(full) {
+  const { ctx, buffer } = tearAudio;
+  tearSoundPause(0.04);
+  tearAudio.pos = 0;
+  if (!ctx || !buffer) return;
+  if (ctx.state !== "running") ctx.resume().catch(() => {});
+  const length = full ? TEAR_SOUND.tailFull : OPEN_CUT.cut[1] / 1000;
+  tearVoice(Math.max(0, TEAR_SOUND.bodyEnd - length), false);
+}
+
 function sealedPack() {
   const card = state.reveal[state.revealIndex];
   const count = state.reveal.length;
@@ -3967,6 +4112,7 @@ function armDeck() {
       card.style.zIndex = String(index + 1);
     });
   };
+  sfxLoad(DECK_FAN_SOUND.src);
   const playShuffle = () => {
     stops.forEach((id) => window.clearTimeout(id));
     stops = [];
@@ -3988,6 +4134,7 @@ function armDeck() {
     // 섞기는 2배속(2026-11-24): 자리 바꿈 4번 → 모으기 → 펼치기
     [210, 470, 730, 990].forEach((ms) => later(swap, ms));
     later(gather, 1230);
+    later(() => sfxPlay(DECK_FAN_SOUND.src, DECK_FAN_SOUND.volume), 1460 - DECK_FAN_SOUND.lead);
     later(() => {
       if (!stage.isConnected) return;
       clearInline();
@@ -3999,6 +4146,7 @@ function armDeck() {
     // 두 번째 포장부터는 다시 섞지 않고 남은 포장을 바로 펼친다.
     seats = cards.map((_, index) => index);
     deck.classList.add("is-fan");
+    sfxPlay(DECK_FAN_SOUND.src, DECK_FAN_SOUND.volume);
   } else {
     playShuffle();
   }
@@ -4784,6 +4932,7 @@ function armOpenCut() {
   if (!stage || stage.dataset.bound) return;
   stage.dataset.bound = "1";
   armOpenMedia(stage);
+  tearSoundLoad();
   openCutListen?.abort();
   openCutListen = new AbortController();
   const signal = openCutListen.signal;
@@ -4794,6 +4943,7 @@ function armOpenCut() {
   const beginTear = (event, box) => {
     pending = false;
     tracking = true;
+    tearSoundReset();
     startX = event.clientX;
     startY = event.clientY;
     if (TEAR_METHOD === 2) {
@@ -4865,6 +5015,10 @@ function armOpenCut() {
       ? 0
       : dragFrame(stage, dragSpan(event.clientX - startX, event.clientY - startY));
     showOpenFrame(stage, frame);
+    if (frame > 0) {
+      const width = stage.querySelector(".open-stack")?.getBoundingClientRect().width || 1;
+      tearSoundDrag(dragSpan(event.clientX - startX, event.clientY - startY) / width);
+    }
   });
   listen("pointerup", (event) => {
     if (pending && !tracking) pending = false;
@@ -4875,6 +5029,7 @@ function armOpenCut() {
     const dy = event.clientY - startY;
     const span = dragSpan(dx, dy);
     if (span < OPEN_CUT.minDistance) {
+      tearSoundReset();
       showOpenFrame(stage, 0);
       stage.classList.remove("is-rtl", "is-vert", "is-up", "is-mid", "is-diag");
       delete stage.dataset.tearAxis;
@@ -4885,11 +5040,13 @@ function armOpenCut() {
     state.openCut = "cutting";
     stage.classList.add("is-opening");
     openHaptic("light");
+    tearSoundEnd(shown >= stage.querySelectorAll(".open-over").length);
     runOpenCut(stage, shown);
   });
   listen("pointercancel", () => {
     pending = false;
     tracking = false;
+    tearSoundReset();
     stage.classList.remove("is-touching");
     if (state.openCut === "idle") {
       showOpenFrame(stage, 0);
