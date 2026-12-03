@@ -3503,7 +3503,7 @@ function sfxLoad(src) {
 }
 
 // 한 번 울리고 끝나는 효과음. 아직 소리가 허락되지 않았으면 조용히 넘어간다.
-function sfxPlay(src, volume = 1) {
+function sfxPlay(src, volume = 1, offset = 0, rate = 1) {
   const ctx = tearSoundContext();
   if (!ctx) return;
   sfxLoad(src).then((buffer) => {
@@ -3512,14 +3512,27 @@ function sfxPlay(src, volume = 1) {
     const gain = ctx.createGain();
     source.buffer = buffer;
     gain.gain.value = volume;
+    source.playbackRate.value = rate;
     source.connect(gain);
     gain.connect(ctx.destination);
-    source.start();
+    source.start(0, offset);
   });
 }
 
 // 포장 덱이 부채꼴로 펼쳐질 때 나는 소리. 소리의 정점이 펼쳐지는 도중에 오도록 lead(ms)만큼 먼저 튼다.
 const DECK_FAN_SOUND = { src: "fx/deck-fan.m4a?v=1", volume: 0.9, lead: 200 };
+// 고른 포장이 가운데로 올라오며 한 바퀴 돌 때 나는 휙 소리.
+// 섞을 때도 자리 바꿈마다 같은 소리를 쓴다. 자리 바꿈이 0.17초로 짧아서 앞머리를 건너뛰고 조금 빠르게 튼다.
+const PACK_SPIN_SOUND = { src: "fx/pack-spin.mp3?v=1", volume: 0.8, swap: { volume: 0.55, offset: 0.1, rate: 1.25 } };
+// 카드가 돌 때 나는 휙 소리. 찢고 나온 카드는 빠르게 돌다 느려지므로 [ms, 음량]으로 점점 작게 여러 번 튼다.
+const CARD_SPIN_SOUND = {
+  src: "fx/card-spin.mp3?v=1",
+  volume: 0.85,
+  hang: [[0, 0.85], [230, 0.6], [540, 0.35]],
+};
+// 포장이 터지며 카드가 나올 때 나는 펑 소리. at(ms)은 찢기가 끝난 뒤 조각이 떨다가 흩어지는 순간(piece-fly 40%),
+// spreadAt은 2-1-2 펼침에서 포장이 밝아지며 터지는 순간이다.
+const PACK_POP_SOUND = { src: "fx/pack-pop.mp3?v=1", volume: 0.9, at: 560, spreadAt: 120 };
 
 function tearSoundLoad() {
   sfxLoad(TEAR_SOUND.src).then((buffer) => {
@@ -4101,6 +4114,7 @@ function armDeck() {
     seats[first] = seats[second];
     seats[second] = seat;
     layout(new Set([first, second]));
+    sfxPlay(PACK_SPIN_SOUND.src, PACK_SPIN_SOUND.swap.volume, PACK_SPIN_SOUND.swap.offset, PACK_SPIN_SOUND.swap.rate);
     cards[first].style.zIndex = "9";
     cards[second].style.zIndex = "7";
     later(() => layout(null), 170);
@@ -4113,6 +4127,9 @@ function armDeck() {
     });
   };
   sfxLoad(DECK_FAN_SOUND.src);
+  sfxLoad(PACK_SPIN_SOUND.src);
+  sfxLoad(PACK_POP_SOUND.src);
+  sfxLoad(CARD_SPIN_SOUND.src);
   const playShuffle = () => {
     stops.forEach((id) => window.clearTimeout(id));
     stops = [];
@@ -4175,6 +4192,7 @@ function armDeck() {
       card.style.setProperty("--sy", `${y}px`);
     });
     if (hint) hint.textContent = "선택 완료";
+    if (!reduced) sfxPlay(PACK_SPIN_SOUND.src, PACK_SPIN_SOUND.volume);
     // 고른 포장은 가운데로 올라오며 한 바퀴 돈다(링·플래시 연출은 뺐다).
     later(() => {
       if (!stage.isConnected) return;
@@ -4300,6 +4318,13 @@ function armSpread() {
   }
   // 2-1-2 자리의 포장이 터져 사라지고(0.5초) 뒷면이 남은 뒤 다섯 장이 한꺼번에 앞면으로 뒤집힌다
   requestAnimationFrame(() => stage.classList.add("is-live"));
+  sfxLoad(CARD_SPIN_SOUND.src);
+  window.setTimeout(() => {
+    if (stage.isConnected && stage.querySelector(".spread-pack")) sfxPlay(PACK_POP_SOUND.src, PACK_POP_SOUND.volume);
+  }, PACK_POP_SOUND.spreadAt);
+  window.setTimeout(() => {
+    if (stage.isConnected) sfxPlay(CARD_SPIN_SOUND.src, CARD_SPIN_SOUND.volume);
+  }, SPREAD_POP_AT + SPREAD_FLIP_AT);
   window.setTimeout(() => {
     if (stage.isConnected) stage.classList.add("is-done");
   }, SPREAD_POP_AT + SPREAD_FLIP_AT + 700 + 400);
@@ -4670,6 +4695,11 @@ function launchCard(stage) {
     rumblePieces(stage);
   }
   const scatter = Boolean(stack?.classList.contains("is-scatter"));
+  if (scatter && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    window.setTimeout(() => {
+      if (stage.isConnected) sfxPlay(PACK_POP_SOUND.src, PACK_POP_SOUND.volume);
+    }, PACK_POP_SOUND.at);
+  }
   let started = false;
   const beginVideo = () => {
     if (started) return;
@@ -4703,6 +4733,11 @@ function launchCard(stage) {
     if (event.animationName !== "card-rise" && event.animationName !== "card-from-pack") return;
     fly.classList.remove("is-rise");
     fly.classList.add("is-front");
+    (scatter ? CARD_SPIN_SOUND.hang : [[550, CARD_SPIN_SOUND.volume]]).forEach(([ms, volume]) => {
+      window.setTimeout(() => {
+        if (stage.isConnected) sfxPlay(CARD_SPIN_SOUND.src, volume);
+      }, ms);
+    });
     if (scatter) {
       armFloatCard(fly);
       stage.classList.add("is-ready");
@@ -4933,6 +4968,8 @@ function armOpenCut() {
   stage.dataset.bound = "1";
   armOpenMedia(stage);
   tearSoundLoad();
+  sfxLoad(CARD_SPIN_SOUND.src);
+  sfxLoad(PACK_POP_SOUND.src);
   openCutListen?.abort();
   openCutListen = new AbortController();
   const signal = openCutListen.signal;
