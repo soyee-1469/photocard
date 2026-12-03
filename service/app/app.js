@@ -3469,13 +3469,14 @@ function openHaptic(kind) {
 const TEAR_SOUND = {
   src: "tears/tear.mp3?v=1",
   volume: 0.9,
+  start: 0.2, // 초, 파일 앞의 조용한 구간은 건너뛰고 찢는 소리 본체부터 튼다
   hold: 0.95, // 초, 드래그 중에는 여기까지만 쓴다(뒤는 떼는 순간을 위해 남긴다)
   loop: [0.45, 0.95], // 끝까지 가도 손가락이 계속 움직이면 이 구간을 돈다
   bodyEnd: 1.22, // 찢는 소리 본체가 끝나는 곳. 그 뒤는 잔향
   tailFull: 0.14, // 끝까지 끌고 뗐을 때 남겨 트는 길이
   idle: 120, // ms, 손가락이 멈춘 뒤 소리가 잦아들기까지
 };
-const tearAudio = { ctx: null, buffer: null, voice: null, pos: 0, idle: 0 };
+const tearAudio = { ctx: null, buffer: null, voice: null, pos: 0.2, idle: 0 };
 
 function tearSoundContext() {
   if (tearAudio.ctx) return tearAudio.ctx;
@@ -3591,7 +3592,7 @@ function tearSoundPause(seconds = 0.06) {
 
 function tearSoundReset() {
   tearSoundPause(0.04);
-  tearAudio.pos = 0;
+  tearAudio.pos = TEAR_SOUND.start;
 }
 
 // 드래그 중: progress(0~1)는 포장 폭 대비 손가락이 간 거리. 소리 위치가 그 진행을 따라간다.
@@ -3601,7 +3602,7 @@ function tearSoundDrag(progress) {
   if (!tearAudio.voice) tearAudio.voice = tearVoice(Math.min(tearAudio.pos, TEAR_SOUND.hold - 0.05), true);
   const voice = tearAudio.voice;
   const pos = tearVoicePos(voice);
-  const target = Math.max(0, Math.min(1, progress)) * TEAR_SOUND.hold;
+  const target = TEAR_SOUND.start + Math.max(0, Math.min(1, progress)) * (TEAR_SOUND.hold - TEAR_SOUND.start);
   const rate = Math.max(0.75, Math.min(1.6, 1 + (target - pos) * 4));
   voice.offset = pos;
   voice.at = ctx.currentTime;
@@ -3615,7 +3616,7 @@ function tearSoundDrag(progress) {
 function tearSoundEnd(full) {
   const { ctx, buffer } = tearAudio;
   tearSoundPause(0.04);
-  tearAudio.pos = 0;
+  tearAudio.pos = TEAR_SOUND.start;
   if (!ctx || !buffer) return;
   if (ctx.state !== "running") ctx.resume().catch(() => {});
   const length = full ? TEAR_SOUND.tailFull : OPEN_CUT.cut[1] / 1000;
