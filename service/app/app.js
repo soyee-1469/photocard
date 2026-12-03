@@ -3531,7 +3531,7 @@ const CARD_SPIN_SOUND = {
   hang: [[0, 0.85], [420, 0.6], [950, 0.35]],
   after: 140, // ms, 펑 소리가 먼저 나고 그 뒤에 돌기 시작하는 휙 소리가 이어진다
 };
-// 카드가 올라와 돌기 직전에 나는 풍선 펑 소리.
+// 카드가 올라와 돌기 직전에 나는 펑 소리.
 // 폭발음(원본 6.8초)의 앞 1.4초만 잘라 끝을 줄여 놓은 파일. 풍선 펑 소리(fx/pack-pop.mp3)는 "팍"으로 들려서 바꿨다.
 // rate 2: 2배 빠르게 틀어 음도 한 옥타브 높아진다(0.7초).
 const CARD_POP_SOUND = { src: "fx/card-boom.m4a?v=1", volume: 0.9, rate: 2 };
@@ -3539,6 +3539,13 @@ const CARD_POP_SOUND = { src: "fx/card-boom.m4a?v=1", volume: 0.9, rate: 2 };
 function cardPop() {
   sfxPlay(CARD_POP_SOUND.src, CARD_POP_SOUND.volume, 0, CARD_POP_SOUND.rate);
 }
+
+// 포장을 섞는 동안 나는 카드 섞는 소리. start(초)만큼 앞을 잘라 0.5초쯤 나고, 섞기가 1.2초쯤이라 at(ms)에 두 번 이어 튼다.
+const DECK_SHUFFLE_SOUND = { src: "fx/deck-shuffle.mp3?v=1", volume: 0.8, start: 0.1, at: [210, 730] };
+
+// 포장이 터지며 카드가 나올 때 나는 소리(과자 봉지 뜯는 소리를 2배 속도로).
+// at(ms)은 찢기가 끝난 뒤 조각이 떨다가 흩어지는 순간(piece-fly 40%), spreadAt은 2-1-2 펼침에서 포장이 밝아지며 터지는 순간이다.
+const PACK_POP_SOUND = { src: "fx/pack-rip.mp3?v=1", volume: 0.9, rate: 2, at: 560, spreadAt: 120 };
 
 function tearSoundLoad() {
   sfxLoad(TEAR_SOUND.src).then((buffer) => {
