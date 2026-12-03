@@ -3532,40 +3532,13 @@ const CARD_SPIN_SOUND = {
   after: 140, // ms, 펑 소리가 먼저 나고 그 뒤에 돌기 시작하는 휙 소리가 이어진다
 };
 // 카드가 올라와 돌기 직전에 나는 풍선 펑 소리.
-// 원본은 "팍" 하고 날카롭게 들려서, 조금 낮고 길게 틀고(rate) 낮은 울림(thump)을 겹쳐 "펑"으로 만든다.
-const CARD_POP_SOUND = {
-  src: "fx/pack-pop.mp3?v=1",
-  volume: 0.9,
-  rate: 0.65,
-  thump: { from: 170, to: 45, seconds: 0.32, volume: 0.9 }, // Hz가 from→to로 떨어지는 낮은 울림
-};
+// 폭발음(원본 6.8초)의 앞 1.4초만 잘라 끝을 줄여 놓은 파일. 풍선 펑 소리(fx/pack-pop.mp3)는 "팍"으로 들려서 바꿨다.
+// rate 2: 2배 빠르게 틀어 음도 한 옥타브 높아진다(0.7초).
+const CARD_POP_SOUND = { src: "fx/card-boom.m4a?v=1", volume: 0.9, rate: 2 };
 
 function cardPop() {
-  const ctx = tearSoundContext();
-  if (!ctx || ctx.state !== "running") return;
   sfxPlay(CARD_POP_SOUND.src, CARD_POP_SOUND.volume, 0, CARD_POP_SOUND.rate);
-  const { from, to, seconds, volume } = CARD_POP_SOUND.thump;
-  const now = ctx.currentTime;
-  const tone = ctx.createOscillator();
-  const gain = ctx.createGain();
-  tone.type = "sine";
-  tone.frequency.setValueAtTime(from, now);
-  tone.frequency.exponentialRampToValueAtTime(to, now + seconds);
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(volume, now + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
-  tone.connect(gain);
-  gain.connect(ctx.destination);
-  tone.start(now);
-  tone.stop(now + seconds + 0.02);
 }
-// 포장이 터지며 카드가 나올 때 나는 소리(과자 봉지 뜯는 소리를 2배 속도로). 풍선 펑 소리는 fx/pack-pop.mp3에 남겨 두었다.
-// at(ms)은 찢기가 끝난 뒤 조각이 떨다가 흩어지는 순간(piece-fly 40%),
-// spreadAt은 2-1-2 펼침에서 포장이 밝아지며 터지는 순간이다.
-const PACK_POP_SOUND = { src: "fx/pack-rip.mp3?v=1", volume: 0.9, rate: 2, at: 560, spreadAt: 120 };
-// 포장을 섞는 동안 나는 카드 섞는 소리(0.6초). 섞기가 1.2초쯤이라 at(ms)에 두 번 이어 튼다.
-// start(초)만큼 소리 앞을 잘라 낸다.
-const DECK_SHUFFLE_SOUND = { src: "fx/deck-shuffle.mp3?v=1", volume: 0.8, start: 0.1, at: [210, 730] };
 
 function tearSoundLoad() {
   sfxLoad(TEAR_SOUND.src).then((buffer) => {
