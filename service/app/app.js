@@ -3523,17 +3523,19 @@ function sfxPlay(src, volume = 1, offset = 0, rate = 1) {
 // 포장 덱이 부채꼴로 펼쳐질 때 나는 소리. 소리의 정점이 펼쳐지는 도중에 오도록 lead(ms)만큼 먼저 튼다.
 const DECK_FAN_SOUND = { src: "fx/deck-fan.m4a?v=1", volume: 0.9, lead: 200 };
 // 고른 포장이 가운데로 올라오며 한 바퀴 돌 때 나는 휙 소리.
-// 섞을 때도 자리 바꿈마다 같은 소리를 쓴다. 자리 바꿈이 0.17초로 짧아서 앞머리를 건너뛰고 조금 빠르게 튼다.
-const PACK_SPIN_SOUND = { src: "fx/pack-spin.mp3?v=1", volume: 0.8, swap: { volume: 0.55, offset: 0.1, rate: 1.25 } };
+const PACK_SPIN_SOUND = { src: "fx/pack-spin.mp3?v=1", volume: 0.8 };
 // 카드가 돌 때 나는 휙 소리. 찢고 나온 카드는 빠르게 돌다 느려지므로 [ms, 음량]으로 점점 작게 여러 번 튼다.
 const CARD_SPIN_SOUND = {
   src: "fx/card-spin.mp3?v=1",
   volume: 0.85,
   hang: [[0, 0.85], [230, 0.6], [540, 0.35]],
 };
-// 포장이 터지며 카드가 나올 때 나는 펑 소리. at(ms)은 찢기가 끝난 뒤 조각이 떨다가 흩어지는 순간(piece-fly 40%),
+// 포장이 터지며 카드가 나올 때 나는 소리(과자 봉지 뜯는 소리를 2배 속도로). 풍선 펑 소리는 fx/pack-pop.mp3에 남겨 두었다.
+// at(ms)은 찢기가 끝난 뒤 조각이 떨다가 흩어지는 순간(piece-fly 40%),
 // spreadAt은 2-1-2 펼침에서 포장이 밝아지며 터지는 순간이다.
-const PACK_POP_SOUND = { src: "fx/pack-pop.mp3?v=1", volume: 0.9, at: 560, spreadAt: 120 };
+const PACK_POP_SOUND = { src: "fx/pack-rip.mp3?v=1", volume: 0.9, rate: 2, at: 560, spreadAt: 120 };
+// 포장을 섞는 동안 나는 카드 섞는 소리(0.6초). 섞기가 1.2초쯤이라 at(ms)에 두 번 이어 튼다.
+const DECK_SHUFFLE_SOUND = { src: "fx/deck-shuffle.mp3?v=1", volume: 0.8, at: [210, 730] };
 
 function tearSoundLoad() {
   sfxLoad(TEAR_SOUND.src).then((buffer) => {
@@ -4115,7 +4117,6 @@ function armDeck() {
     seats[first] = seats[second];
     seats[second] = seat;
     layout(new Set([first, second]));
-    sfxPlay(PACK_SPIN_SOUND.src, PACK_SPIN_SOUND.swap.volume, PACK_SPIN_SOUND.swap.offset, PACK_SPIN_SOUND.swap.rate);
     cards[first].style.zIndex = "9";
     cards[second].style.zIndex = "7";
     later(() => layout(null), 170);
@@ -4129,6 +4130,7 @@ function armDeck() {
   };
   sfxLoad(DECK_FAN_SOUND.src);
   sfxLoad(PACK_SPIN_SOUND.src);
+  sfxLoad(DECK_SHUFFLE_SOUND.src);
   sfxLoad(PACK_POP_SOUND.src);
   sfxLoad(CARD_SPIN_SOUND.src);
   const playShuffle = () => {
@@ -4151,6 +4153,7 @@ function armDeck() {
     deck.classList.add("is-shuffle");
     // 섞기는 2배속(2026-11-24): 자리 바꿈 4번 → 모으기 → 펼치기
     [210, 470, 730, 990].forEach((ms) => later(swap, ms));
+    DECK_SHUFFLE_SOUND.at.forEach((ms) => later(() => sfxPlay(DECK_SHUFFLE_SOUND.src, DECK_SHUFFLE_SOUND.volume), ms));
     later(gather, 1230);
     later(() => sfxPlay(DECK_FAN_SOUND.src, DECK_FAN_SOUND.volume), 1460 - DECK_FAN_SOUND.lead);
     later(() => {
@@ -4321,7 +4324,7 @@ function armSpread() {
   requestAnimationFrame(() => stage.classList.add("is-live"));
   sfxLoad(CARD_SPIN_SOUND.src);
   window.setTimeout(() => {
-    if (stage.isConnected && stage.querySelector(".spread-pack")) sfxPlay(PACK_POP_SOUND.src, PACK_POP_SOUND.volume);
+    if (stage.isConnected && stage.querySelector(".spread-pack")) sfxPlay(PACK_POP_SOUND.src, PACK_POP_SOUND.volume, 0, PACK_POP_SOUND.rate);
   }, PACK_POP_SOUND.spreadAt);
   window.setTimeout(() => {
     if (stage.isConnected) sfxPlay(CARD_SPIN_SOUND.src, CARD_SPIN_SOUND.volume);
@@ -4426,8 +4429,10 @@ function protectFronts() {
         || img.classList.contains("fly-face")
         || img.classList.contains("spread-face")
         || img.closest(".owned-detail, .reveal-flip, .fly-card, .spread-card");
-      const width = wide ? 420 : 240;
-      const key = `${sourceUrl}|${mark}|${width}`;
+      // 확대 보기(zoom-face)는 줄이지 않고 올라간 파일 크기 그대로 그린다
+      const zoom = img.classList.contains("zoom-face");
+      const wantWidth = zoom ? 0 : wide ? 420 : 240;
+      const key = `${sourceUrl}|${mark}|${wantWidth}`;
       const cached = protectCache.get(key);
       if (cached) {
         img.src = cached;
@@ -4437,6 +4442,7 @@ function protectFronts() {
       source.decoding = "async";
       source.onload = () => {
         if (!img.isConnected) return;
+        const width = wantWidth || Math.min(1400, source.naturalWidth || 420);
         const height = Math.max(1, Math.round(width * (source.naturalHeight / source.naturalWidth)));
         const canvas = document.createElement("canvas");
         canvas.width = width;
@@ -4462,8 +4468,10 @@ function protectFronts() {
           }
         }
         ctx.restore();
-        const data = canvas.toDataURL("image/jpeg", 0.78);
+        const data = canvas.toDataURL("image/jpeg", zoom ? 0.9 : 0.78);
         protectCache.set(key, data);
+        // 확대 창에서 그리는 사이 다른 면으로 넘겼으면 덮어쓰지 않는다
+        if (zoom && img.dataset.zoomSrc !== sourceUrl) return;
         img.src = data;
       };
       source.src = sourceUrl;
@@ -4497,6 +4505,197 @@ function shieldFronts(hidden) {
     img.style.visibility = hidden ? "hidden" : "";
   });
 }
+
+// 카드 확대 보기: 보유 카드 상세와 뽑기 결과에서 카드를 누르면 화면 가득 띄운다.
+// 두 손가락으로 벌려 확대, 끌어서 이동, 두 번 누르면 확대/원래대로. 앞면은 워터마크를 입힌 채 올라간 파일 크기 그대로 그린다.
+const ZOOM_MAX = 4;
+const ZOOM_TAP = 2.5; // 두 번 눌렀을 때 배율
+
+function openCardZoom({ front, mark, back, face }) {
+  if (!front || app.querySelector(".zoom-view")) return;
+  const view = document.createElement("div");
+  view.className = "zoom-view";
+  view.setAttribute("role", "dialog");
+  view.setAttribute("aria-label", "카드 확대 보기");
+  view.innerHTML = `
+    <div class="zoom-pan" data-zoom-pan><img class="zoom-face guard" alt="" draggable="false" /></div>
+    <button type="button" class="zoom-close" data-zoom-close aria-label="닫기">✕</button>
+    <div class="zoom-foot">
+      <p class="zoom-tip">두 손가락으로 벌리거나 두 번 눌러 확대</p>
+      ${back ? `<button type="button" class="zoom-turn" data-zoom-turn></button>` : ""}
+    </div>`;
+  const pan = view.querySelector("[data-zoom-pan]");
+  const img = view.querySelector(".zoom-face");
+  const turn = view.querySelector("[data-zoom-turn]");
+  const life = new AbortController();
+  let side = face === "back" && back ? "back" : "front";
+  let scale = 1;
+  let x = 0;
+  let y = 0;
+  const limit = (value, low, high) => Math.max(low, Math.min(high, value));
+  const apply = () => {
+    const overX = Math.max(0, (img.offsetWidth * scale - pan.clientWidth) / 2);
+    const overY = Math.max(0, (img.offsetHeight * scale - pan.clientHeight) / 2);
+    x = limit(x, -overX, overX);
+    y = limit(y, -overY, overY);
+    img.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
+    view.classList.toggle("is-zoomed", scale > 1.01);
+  };
+  // 화면의 한 점(point)을 붙잡은 채로 배율을 바꾼다
+  const zoomTo = (next, point) => {
+    const box = pan.getBoundingClientRect();
+    const cx = point.x - (box.left + box.width / 2);
+    const cy = point.y - (box.top + box.height / 2);
+    const to = limit(next, 1, ZOOM_MAX);
+    x = cx - (cx - x) * (to / scale);
+    y = cy - (cy - y) * (to / scale);
+    scale = to;
+    if (scale <= 1.01) {
+      x = 0;
+      y = 0;
+    }
+    apply();
+  };
+  const show = () => {
+    scale = 1;
+    x = 0;
+    y = 0;
+    apply();
+    if (side === "back") {
+      img.dataset.zoomSrc = back;
+      img.removeAttribute("data-protect");
+      img.src = back;
+    } else {
+      img.dataset.zoomSrc = front;
+      img.removeAttribute("src");
+      img.dataset.protect = front;
+      img.dataset.mark = mark || "TOMATOK";
+      protectFronts();
+    }
+    if (turn) turn.textContent = side === "back" ? "앞면 보기" : "뒷면 보기";
+  };
+  const close = () => {
+    life.abort();
+    view.remove();
+  };
+  const onCard = (event) => {
+    const box = img.getBoundingClientRect();
+    return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+  };
+  const points = new Map();
+  let grip = null;
+  let moved = false;
+  let lastTap = 0;
+  const hold = () => {
+    const list = [...points.values()];
+    if (list.length >= 2) {
+      const [a, b] = list;
+      grip = {
+        dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+        mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        scale,
+        x,
+        y,
+      };
+    } else if (list.length === 1) {
+      grip = { px: list[0].x, py: list[0].y, x, y };
+    } else {
+      grip = null;
+    }
+  };
+  pan.addEventListener("pointerdown", (event) => {
+    try { pan.setPointerCapture(event.pointerId); } catch (error) { /* 합성 이벤트 */ }
+    if (!points.size) moved = false;
+    points.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (points.size > 1) moved = true;
+    hold();
+  });
+  pan.addEventListener("pointermove", (event) => {
+    if (!points.has(event.pointerId) || !grip) return;
+    points.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const list = [...points.values()];
+    if (list.length >= 2 && grip.dist) {
+      const [a, b] = list;
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const box = pan.getBoundingClientRect();
+      const to = limit(grip.scale * (Math.hypot(a.x - b.x, a.y - b.y) / grip.dist), 1, ZOOM_MAX);
+      const fromX = grip.mid.x - (box.left + box.width / 2);
+      const fromY = grip.mid.y - (box.top + box.height / 2);
+      x = mid.x - (box.left + box.width / 2) - (fromX - grip.x) * (to / grip.scale);
+      y = mid.y - (box.top + box.height / 2) - (fromY - grip.y) * (to / grip.scale);
+      scale = to;
+      apply();
+      return;
+    }
+    const dx = event.clientX - grip.px;
+    const dy = event.clientY - grip.py;
+    if (Math.abs(dx) + Math.abs(dy) > 8) moved = true;
+    if (scale <= 1.01) return;
+    x = grip.x + dx;
+    y = grip.y + dy;
+    apply();
+  });
+  const lift = (event) => {
+    if (!points.has(event.pointerId)) return;
+    points.delete(event.pointerId);
+    hold();
+    if (points.size) return;
+    if (scale <= 1.01) zoomTo(1, { x: event.clientX, y: event.clientY });
+    if (moved || event.type === "pointercancel") return;
+    if (!onCard(event)) return;
+    const now = performance.now();
+    if (now - lastTap < 320) {
+      lastTap = 0;
+      img.classList.add("is-ease");
+      zoomTo(scale > 1.01 ? 1 : ZOOM_TAP, { x: event.clientX, y: event.clientY });
+      window.setTimeout(() => img.classList.remove("is-ease"), 220);
+      return;
+    }
+    lastTap = now;
+  };
+  pan.addEventListener("pointerup", lift);
+  pan.addEventListener("pointercancel", lift);
+  pan.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    zoomTo(scale * (event.deltaY < 0 ? 1.15 : 1 / 1.15), { x: event.clientX, y: event.clientY });
+  }, { passive: false });
+  view.addEventListener("click", (event) => {
+    event.stopPropagation(); // 확대 창 안의 클릭이 아래 화면으로 새지 않게
+    if (event.target.closest("[data-zoom-close]")) close();
+    else if (event.target.closest("[data-zoom-turn]")) {
+      side = side === "back" ? "front" : "back";
+      show();
+    } else if (!moved && scale <= 1.01 && !onCard(event)) {
+      close(); // 확대하지 않은 상태에서 카드 바깥을 누르면 닫는다
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") close();
+  }, { signal: life.signal });
+  app.appendChild(view);
+  show();
+}
+
+app.addEventListener("click", (event) => {
+  const figure = event.target.closest(".owned-faces figure");
+  if (figure && state.screen === "card") {
+    const card = ownedCard();
+    if (!card) return;
+    openCardZoom({
+      front: photo(card.front),
+      mark: card.id,
+      back: ownedBackSrc(card),
+      face: figure.previousElementSibling ? "back" : "front",
+    });
+    return;
+  }
+  const slide = event.target.closest(".result-slide .reveal-flip");
+  if (slide) {
+    const card = state.reveal[Number(slide.closest("[data-result-slide]").dataset.resultSlide)];
+    if (!card?.front) return;
+    openCardZoom({ front: photo(card.front), mark: card.id || "TOMATOK", back: revealBackSrc(card) });
+  }
+});
 
 function loadPostcode(done) {
   if (window.daum && window.daum.Postcode) {
@@ -4698,7 +4897,7 @@ function launchCard(stage) {
   const scatter = Boolean(stack?.classList.contains("is-scatter"));
   if (scatter && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     window.setTimeout(() => {
-      if (stage.isConnected) sfxPlay(PACK_POP_SOUND.src, PACK_POP_SOUND.volume);
+      if (stage.isConnected) sfxPlay(PACK_POP_SOUND.src, PACK_POP_SOUND.volume, 0, PACK_POP_SOUND.rate);
     }, PACK_POP_SOUND.at);
   }
   let started = false;

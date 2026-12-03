@@ -4476,3 +4476,90 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .shelf-wrap.home-two.normal-list { padding-top: 0; }
 .shelf-wrap.home-two.normal-list .album-section { margin-top: 0; padding-top: 0; border-top: 0; }
 .rare-more { width: calc(100% - 32px); margin: 0 16px 24px; }
+
+/* 카드 확대 보기: 보유 카드 상세·뽑기 결과에서 카드를 누르면 뜬다 */
+.owned-faces figure,
+.result .reveal-flip { cursor: zoom-in; }
+.zoom-view {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.96);
+  animation: zoom-view-in 0.18s ease-out;
+}
+@keyframes zoom-view-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.zoom-pan {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+.zoom-view.is-zoomed .zoom-pan { cursor: move; }
+#app .zoom-face {
+  width: auto;
+  height: auto;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 168px);
+  margin: 0;
+  /* 스캔 가장자리 보정은 보유 카드 상세와 같게 */
+  clip-path: inset(1.5% round 14px);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  will-change: transform;
+}
+.zoom-face:not([src]) { visibility: hidden; }
+.zoom-face.is-ease { transition: transform 0.2s ease-out; }
+#app .zoom-close {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 18px;
+  line-height: 1;
+}
+.zoom-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.zoom-tip {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 12px;
+  transition: opacity 0.2s ease;
+}
+.zoom-view.is-zoomed .zoom-tip { opacity: 0; }
+#app .zoom-turn {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zoom-view { animation: none; }
+  .zoom-face.is-ease { transition: none; }
+}
