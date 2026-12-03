@@ -3532,9 +3532,9 @@ const CARD_SPIN_SOUND = {
   after: 140, // ms, 펑 소리가 먼저 나고 그 뒤에 돌기 시작하는 휙 소리가 이어진다
 };
 // 카드가 올라와 돌기 직전에 나는 펑 소리.
-// 폭발음(원본 6.8초)의 앞 4초를 쓴다. 여운은 원본 그대로 두고 마지막 1.6초만 줄였다. 풍선 펑 소리(fx/pack-pop.mp3)는 "팍"으로 들려서 바꿨다.
-// rate 2: 2배 빠르게 틀어 음도 한 옥타브 높아진다(2초).
-const CARD_POP_SOUND = { src: "fx/card-boom.m4a?v=2", volume: 0.9, rate: 2 };
+// 폭발음(mixkit explosion-hit, 원본 8.4초)의 앞 6.5초를 쓴다. 뒤쪽은 거의 무음이라 잘랐고 마지막 1초는 줄였다.
+// rate 1: 원본 속도 그대로 튼다.
+const CARD_POP_SOUND = { src: "fx/card-boom.m4a?v=3", volume: 0.9, rate: 1 };
 
 function cardPop() {
   sfxPlay(CARD_POP_SOUND.src, CARD_POP_SOUND.volume, 0, CARD_POP_SOUND.rate);
