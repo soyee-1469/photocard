@@ -1,10 +1,10 @@
 # 포토카드 DB 구조: 가맹·발주·계정 (2026-12-04)
 
-> **이름 통일(2026-12-07):** "입고"는 본사 앱 재고가 들어오는 일(본사 재고 입고 메뉴)에만 쓴다. 가맹 발주 카드가 본사에 오는 것은 "도착·검수", 가맹점이 받는 것은 "수령"이다. 본사 발주 목록의 상태 칸은 할 일로 적는다: 발주 확인하기 / 포카아이에 주문하기 / 카드 기다리는 중 / 송장 적고 보내기 / 배송중 / 매장 수령 완료. 저장하는 상태 값(`status`, `prep_step`)은 그대로다.
+> **이름 통일(2026-12-07):** "입고"는 본사 앱 재고가 들어오는 일(본사 재고 입고 (앱용) 메뉴)에만 쓴다. 가맹 발주 카드가 본사에 오는 것은 "도착·검수", 가맹점이 받는 것은 "수령"이다. 본사 발주 목록의 상태 칸은 할 일로 적는다: 발주 확인하기 / 포카아이에 주문하기 / 카드 기다리는 중 / 송장 적고 보내기 / 배송중 / 매장 수령 완료. 저장하는 상태 값(`status`, `prep_step`)은 그대로다.
 
 백엔드 개발자가 관리자 화면만 보고 추측하지 않도록, 가맹 쪽 화면이 쓰는 데이터를 테이블·컬럼·상태값·버튼 동작까지 적은 문서다.
 
-- **범위:** 가맹점, 발주, 입금 확인, 매장 재고, 기기 판매(수량), 월 실사, 발주 설정, 관리자·가맹점 계정.
+- **범위:** 가맹점, 발주, 입금 확인, 매장 재고, 기기 판매(수량), 발주 설정, 관리자·가맹점 계정.
 - **범위 밖:** 앱 쪽(가수·카드·상품·구매·배송)은 `plans/photocard-db-plan.md`가 기준이다. 이 문서는 그 위에 더하는 것만 적는다.
 - **화면 위치:** `service/register/` (본사 관리자와 가맹점 화면이 한 곳에 있고, 우측 상단 `보기 전환`으로 바꿔 본다). 가맹 화면 코드는 `service/register/franchise.js`.
 - **지금 상태:** 화면은 브라우저 저장소(localStorage)에만 저장하는 목업이다. 로그인·권한·서버 검증은 없다. 9장에 목업 데이터 이름과 테이블 대응표가 있다.
@@ -60,13 +60,12 @@
 | `profiles` (확장) | 로그인 계정. 슈퍼 관리자·운영 관리자·가맹점주·앱 사용자 |
 | `franchises` | 가맹점(매장). 한 사람이 여러 개 가질 수 있음 |
 | `franchise_groups` | 발주 그룹(아이돌). 가맹 전용 목록, 그룹별 단가와 발주 가능 여부 |
-| `franchise_group_links` | 가맹점이 취급하는 그룹 |
+| `franchise_group_links` | 만들지 않는다(2026-12-07). 가맹점의 그룹 목록은 재고·발주에서 자동으로 정해진다 |
 | `franchise_orders` | 발주 1건 |
 | `franchise_order_lines` | 발주의 그룹별 수량·단가·본사 도착·출고·매장 수령 |
 | `franchise_stock` | 매장 재고(가맹점 × 그룹 수량) |
 | `franchise_stock_moves` | 매장 재고가 바뀐 기록(히스토리) |
 | `franchise_sales_daily` | 기기 판매 수량(가맹점 × 날짜 × 그룹) |
-| `franchise_stock_counts` / `_lines` | 월 실사(매장이 세어 보낸 수량과 본사 반영) |
 | `franchise_settings` | 발주 설정(단일 행) |
 
 ```text
@@ -75,7 +74,6 @@ franchises ─< franchise_orders ─< franchise_order_lines >─ franchise_group
 franchises ─< franchise_stock >─ franchise_groups
 franchises ─< franchise_stock_moves
 franchises ─< franchise_sales_daily
-franchises ─< franchise_stock_counts ─< franchise_stock_count_lines
 ```
 
 ---
@@ -98,7 +96,9 @@ franchises ─< franchise_stock_counts ─< franchise_stock_count_lines
 | `last_login_at` | timestamptz | | 최종 접속 |
 
 - **가맹점 회원가입 화면은 없다(2026-12-07 결정).** 가맹점은 본사와 계약한 곳만 생기므로, 가맹점주가 스스로 가입하지 않는다.
-- 계정 추가: 본사가 가맹점 관리에서 아이디·이름·연락처·주소·취급 그룹을 넣어 만든다 → `pending`. 가맹점주는 본사가 보낸 **비밀번호 설정 링크**에서 비밀번호만 정한다 → `active`.
+- **삭제한 내역(2026-12-07 추가, 앱·가맹 공통):** 관리자에서 지우는 것(행사, 판매 상품, 카드, 배너, 공지, 가수, 가맹 그룹, 가맹점)은 행을 바로 지우지 않고 `deleted_at`만 채운다. 관리자 "삭제한 내역" 화면에 모이고 언제든 되살릴 수 있다. 자동 삭제는 없다(매일 도는 작업 불필요). 그 화면에서 관리자가 다시 삭제를 눌러야 완전히 지운다(가맹점과 판매 상품은 지난 기록이 참조하므로 행은 남기고 `purged_at`만 채워 내역에서 뺀다). 주문·발주는 삭제가 없고 취소만 있다.
+- 가맹점 삭제(2026-12-07 추가): 본사가 가맹점 관리에서 삭제한다. 행을 지우지 않고 `franchises.deleted_at`을 채운다(지난 발주·입금·판매 기록이 참조). 삭제된 가맹점은 로그인 불가, 목록·매장 재고·기기 판매에서 빠지고 지난 발주에는 "(삭제됨)"으로 보인다. 진행 중 발주(반려·취소·수령 완료가 아닌 것)가 있으면 삭제할 수 없다.
+- 계정 추가: 본사가 가맹점 관리에서 아이디·이름·연락처·주소를 넣어 만든다 → `pending`. 가맹점주는 본사가 보낸 **비밀번호 설정 링크**에서 비밀번호만 정한다 → `active`.
 - 비밀번호 설정 링크: 한 번만 쓸 수 있고 기한이 있다(기한은 개발팀이 정한다. 제안 24시간). 본사는 비밀번호를 알 수 없고, 비밀번호를 메신저로 전달하지 않는다.
 - 비밀번호를 잊었을 때: 본사가 같은 링크를 다시 보낸다(`must_change_password = true`). 같은 비밀번호 설정 화면을 쓴다.
 - 만들어야 하는 화면: **로그인**, **비밀번호 설정(링크로 여는 화면)** 두 개뿐이다. 주소·연락처 등 가맹점 정보는 본사가 가맹점 관리에서 고친다.
@@ -136,11 +136,15 @@ franchises ─< franchise_stock_counts ─< franchise_stock_count_lines
 | `image_path` | text | | 가맹점 발주 화면의 그룹 사진 |
 | `unit_price` | int | 필수 | 1장 공급 단가. 예: BTS 9000, 블랙핑크 8000, 코르티스 12000, 트와이스 8000, 세븐틴 8000 |
 | `orderable` | boolean | 필수 | 지금 발주 가능한지 |
-| `checked_on` | date | | 포카아이에 마지막으로 확인한 날 |
-| `app_artist_id` | FK→artists | | 앱 가수와 연결(선택). 그룹 사진을 앱 가수 사진으로 보여 줄 때만 쓴다 |
+| `checked_on` | date | | 공급 가능 여부를 마지막으로 바꾼 날. 서버가 자동으로 채운다. 화면에는 보이지 않는다(2026-12-07에 칸을 뺐다) |
+| `app_artist_id` | FK→artists | | **만들지 않아도 된다(2026-12-07).** 관리자에서 연결 칸을 뺐다. 그룹 사진은 `image`로 직접 올린다 |
 | `sort`, `deleted_at` | | | |
 
-### 3.4 `franchise_group_links`
+### 3.4 `franchise_group_links` — 만들지 않는다
+
+2026-12-07 결정: 본사가 가맹점별 취급 그룹을 체크하지 않는다. 발주 가능한(`orderable`) 그룹은 어느 가맹점이든 발주할 수 있다. 가맹점의 그룹 목록 = `franchise_stock`에 행이 있는 그룹 + 반려·취소가 아닌 발주에 담긴 그룹. 그래서 새 그룹을 발주하면 재고 현황에 "아직 없음"으로 바로 생기고, 받은 적 없이 반려·취소되면 사라진다. `franchise_stock`에 행이 없는 그룹은 품절이 아니라 "아직 없음"이며 품절·부족 경고에서 뺀다. 아래 표는 예전 설계라 참고만 한다.
+
+(예전 설계) `franchise_group_links`
 
 | 컬럼 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
@@ -187,8 +191,10 @@ franchises ─< franchise_stock_counts ─< franchise_stock_count_lines
 
 화면에 보이는 계산값(저장하지 않음):
 
-- **차액** = `total_amount` − Σ(`qty_shipped` × `unit_price`). 덜 보냈을 때만 0보다 크다. 지금은 "다음 발주에서 차감"으로 표시만 한다(처리 방식 미정, 8장).
+- **차액** = `total_amount` − Σ(`qty_shipped` × `unit_price`). 덜 보냈을 때만 0보다 크다. 처리 방식은 아래 "부족분 처리"로 본사가 고른다.
 - **수령 차이** = Σ`qty_shipped` − Σ`qty_store_received`.
+- **그룹 묶음 규칙(2026-12-07 추가):** 매장 기기는 그룹 칸이 4개라, 발주 한 건에 담는 그룹 수는 설정값 `group_pack`(기본 4)의 배수여야 한다(4, 8, …). 장수는 그룹마다 자유. 0이면 제한 없음. 가맹점 발주 넣기에서만 검사하고, 본사가 확인 때 수량을 고치거나 나눠 보내는 것은 막지 않는다.
+- **부족분 처리(2026-12-07 추가):** 차액이나 수령 차이가 있는 발주는 본사가 어떻게 처리했는지 적어야 끝난다. `franchise_orders`에 `settle_how`(`refund` 환불 / `reship` 추가 발송 / `credit` 다음 발주에서 차감 / `none` 처리 없이 종료), `settle_on`(date), `settle_amount`(환불·차감 금액), `settle_qty`·`settle_tracking`(추가 발송 장수·송장), `settle_memo`를 둔다. 비어 있으면 본사 대시보드 "부족분 처리 필요"에 뜨고, 가맹점 발주 상세에는 처리 결과가 보인다. 추가 발송한 카드는 매장이 받으면 본사가 매장 재고 수정(추가)으로 올린다(목업 기준. 추가 발송을 별도 수령 처리로 만들지는 미정). 차감(`credit`)은 기록만 하고 다음 발주 금액을 자동으로 줄이지 않는다.
 
 ### 3.6 `franchise_order_lines`
 
@@ -200,7 +206,11 @@ franchises ─< franchise_stock_counts ─< franchise_stock_count_lines
 | `unit_price` | int | 필수 | **스냅샷.** 확인 시점의 그룹 단가를 복사. 나중에 단가를 바꿔도 지난 발주는 그대로 |
 | `qty_received` | int | | 포카아이에서 본사가 받은 장수 |
 | `qty_defect` | int | | 그중 불량. `qty_received` 이하 |
-| `qty_shipped` | int | | 가맹점에 보낸 장수 = `qty_received − qty_defect` |
+| `qty_keep` | int | | 특전 교환: 본사(앱용 재고)에 남긴 특전 장수. 기본 0. `qty_received − qty_defect` 이하 |
+| `qty_sub` | int | | 특전 교환: 대신 넣은 본사 앱 재고 카드 장수. 기본 0 |
+| `qty_shipped` | int | | 가맹점에 보낸 장수 = `qty_received − qty_defect − qty_keep + qty_sub` |
+
+**특전 교환(2026-12-07 추가):** 포카아이에서 온 카드에 특전이 섞여 있으면 본사가 특전을 앱용 재고로 남기고, 본사 일반 카드를 대신 넣어 보낼 수 있다. 검수 단계에서 그룹별 `qty_keep`, `qty_sub`와 발주의 `swap_memo`(text)만 적는다. 교환 내용은 본사 발주 상세에만 보이고, 가맹점에는 그룹별 보낸 장수만 보인다. 가맹 카드와 앱 재고가 이어지는 곳은 이 교환 하나뿐이다. **앱 재고는 목업에서 자동으로 바뀌지 않는다:** 남긴 특전은 본사 재고 입고 (앱용)로 스캔해 올리고, 대신 넣은 카드는 카드관리에서 재고를 줄인다. 실제 구현에서 이 둘을 교환 확정과 한 번에 묶을지는 개발팀과 정한다(미정).
 | `qty_store_received` | int | | 가맹점이 수령 처리 때 적은 받은 장수 |
 
 ### 3.7 `franchise_order_ship_cards` — 만들지 않는다
@@ -226,7 +236,7 @@ franchises ─< franchise_stock_counts ─< franchise_stock_count_lines
 | `delta` | int | 필수 | +수령 / −판매 |
 | `qty_after` | int | 필수 | 반영 뒤 재고 |
 | `reason` | text | 필수 | 아래 표 |
-| `ref` | text | | 관련 발주번호, 매출 날짜, 실사 월 등 |
+| `ref` | text | | 관련 발주번호, 판매 날짜 등 |
 | `memo` | text | | |
 | `created_by` | FK→profiles | 필수 | |
 | `created_at` | timestamptz | 필수 | |
@@ -238,8 +248,7 @@ franchises ─< franchise_stock_counts ─< franchise_stock_count_lines
 | `device_sale_fix` | 기기 판매 수정 | 가맹점 | 같은 날 매출을 다시 저장(차이만 반영) |
 | `hq_in_fix` | 본사 수정 (+) | 본사 | 매장 재고 화면에서 직접 고침 |
 | `hq_sale_fix` | 판매 수정 | 본사 | 〃 |
-| `hq_adjust` | 실사 조정 | 본사 | 〃 |
-| `count_apply` | 월 실사 반영 | 본사 | 매장이 보낸 실사를 반영 |
+| `hq_adjust` | 본사 조정 | 본사 | 〃 (가맹점이 실제 장수와 다르다고 알려 왔을 때) |
 
 ### 3.10 `franchise_sales_daily` (기기 판매 수량)
 
@@ -256,26 +265,9 @@ franchises ─< franchise_stock_counts ─< franchise_stock_count_lines
 
 - 한 날짜를 저장하면 그 가맹점이 취급하는 **모든 그룹**의 행이 생긴다(안 팔린 그룹은 0). 그 날짜에 행이 하나도 없으면 `미입력`이다.
 
-### 3.11 `franchise_stock_counts`, `franchise_stock_count_lines` (월 실사)
+### 3.11 `franchise_stock_counts`, `franchise_stock_count_lines` — 만들지 않는다
 
-| `franchise_stock_counts` | 타입 | 필수 | 설명 |
-| --- | --- | --- | --- |
-| `id` | uuid PK | 필수 | |
-| `franchise_id` | FK→franchises | 필수 | unique (franchise_id, month) |
-| `month` | text | 필수 | `2026-12` |
-| `submitted_at`, `submitted_by` | | 필수 | 매장이 보낸 시각 |
-| `applied_at`, `applied_by` | | | 본사가 반영한 시각. 비어 있으면 확인 대기 |
-
-| `franchise_stock_count_lines` | 타입 | 필수 | 설명 |
-| --- | --- | --- | --- |
-| `count_id` | FK | 필수 | PK = (count_id, group_id) |
-| `group_id` | FK | 필수 | |
-| `qty_system` | int | 필수 | 보낸 시점의 시스템 재고 |
-| `qty_actual` | int | 필수 | 매장이 실제로 센 장수 |
-
-- 상태: 행 없음 = `할 일` · `applied_at` 없음 = `확인 대기` · 있음 = `반영함`.
-- 반영: 그룹마다 `qty_actual − qty_system`만큼 재고를 고치고 `count_apply` 히스토리를 남긴다. 실사를 보낸 뒤에 들어온 판매·수령은 그대로 유지된다(덮어쓰지 않고 차이만 더한다).
-- 반영 전에는 매장이 다시 보낼 수 있다(같은 달 행을 덮어씀).
+2026-12-07 결정으로 월 실사를 뺐다. 매장 재고 숫자가 실제와 다르면 가맹점이 본사에 알리고, 본사가 매장 재고 화면의 `재고 수정`으로 고친다(`hq_adjust`). 번호(3.11)는 다른 절 번호가 밀리지 않게 남겨 둔다.
 
 ### 3.12 `franchise_settings` (단일 행)
 
@@ -327,7 +319,6 @@ requested ──확인──▶ waiting/confirmed ──공급사 주문 완료�
 | --- | --- |
 | `profiles.account_status` | `pending` 첫 로그인 대기 · `active` 활성 · `inactive` 비활성 |
 | `franchises.status` | `active` · `inactive` |
-| 월 실사 | 행 없음 할 일 · `applied_at` 없음 확인 대기 · 있음 반영함 |
 | 매장 재고 표시 | 0장 = 품절 · `low_stock_qty` 미만 = 빨간색(재고 부족) |
 
 ---
@@ -338,10 +329,10 @@ requested ──확인──▶ waiting/confirmed ──공급사 주문 완료�
 
 | 화면 | 읽기 / 쓰기 |
 | --- | --- |
-| 목록: 가맹점명, 아이디, 이름, 연락처, 주소, 기기 대수, 그룹 수, 상태, 등록일, 최종 접속 | 읽기: `franchises` + `profiles`(owner) + `franchise_group_links` 개수 |
+| 목록: 가맹점명, 아이디, 이름, 연락처, 주소, 기기 대수, 그룹 수, 상태, 등록일, 최종 접속 | 읽기: `franchises` + `profiles`(owner) + 그룹 수(위 3.4 규칙으로 계산) |
 | `가맹점 추가` | 쓰기: `profiles`(role=franchise, pending) + `franchises`. 그 뒤 비밀번호 설정 링크를 보낸다(3.1) |
 | 상세 수정(가맹점명, 이름, 연락처, 이메일, 국가, 주/도, 시, 우편번호, 주소 1·2, 기기 대수, 상태) | 쓰기: `franchises`, `profiles`. 아이디는 첫 로그인 뒤 수정 불가 |
-| 취급 아이돌 그룹 체크 | 쓰기: `franchise_group_links` 추가·삭제 |
+| 취급 아이돌 그룹 (보기만) | 읽기: 3.4 규칙으로 계산. 체크박스 없음 |
 | `비밀번호 설정 링크 보내기` | 쓰기: 일회용 링크 발급, `must_change_password = true`. 임시 비밀번호는 만들지 않는다(3.1) |
 | 목록 엑셀 | 읽기만 |
 
@@ -359,7 +350,7 @@ requested ──확인──▶ waiting/confirmed ──공급사 주문 완료�
 | `입금 확인` (발주 대기 중 언제든) | 쓰기: `paid_on`, `paid_memo`, `paid_checked_by` |
 | `입금 확인 취소` | 쓰기: `paid_on`, `paid_memo` 비움 |
 | `공급사 주문 완료` | 쓰기: `prep_step=supplier`, `supplier_ordered_at`, `supplier_memo` |
-| `카드 도착·검수 완료` | 쓰기: 줄마다 `qty_received`, `qty_defect` → `prep_step=received`, `received_at` |
+| `카드 도착·검수 완료` | 쓰기: 줄마다 `qty_received`, `qty_defect`, (교환이 있으면) `qty_keep`, `qty_sub`, 발주의 `swap_memo` → `prep_step=received`, `received_at` |
 | `발주 완료 (배송중으로)` | 조건: `paid_on` 있음 + 송장번호 있음. 쓰기: `carrier`, `tracking`, `ship_cost`, 줄마다 `qty_shipped`, `status=shipped`, `shipped_at` |
 | 수령 차이 `확인함으로 표시` | 쓰기: `diff_checked_at/by` |
 | `포카아이 주문 목록` 엑셀 | 읽기: `prep_step=confirmed`인 발주를 그룹별로 합산 |
@@ -379,10 +370,9 @@ requested ──확인──▶ waiting/confirmed ──공급사 주문 완료�
 
 | 화면 | 읽기 / 쓰기 |
 | --- | --- |
-| 가맹점 × 그룹 표, 총 보유, 마지막 수정, 이번 달 실사 상태 | 읽기: `franchise_stock`, `franchises.stock_updated_at`, `franchise_stock_counts` |
+| 가맹점 × 그룹 표, 총 보유, 마지막 수정 | 읽기: `franchise_stock`, `franchises.stock_updated_at` |
 | 매장 상세: 재고 수정(추가 / 판매 / 조정, 그룹, 수량, 메모) | 쓰기: `franchise_stock` + `franchise_stock_moves`(`hq_in_fix` / `hq_sale_fix` / `hq_adjust`). **본사 관리자만** |
 | 히스토리 | 읽기: `franchise_stock_moves` 최근 30건 |
-| `실사 반영` | 쓰기: 3.11의 반영 규칙 |
 
 ### 기기 판매 (`fr-sales`)
 
@@ -413,10 +403,10 @@ requested ──확인──▶ waiting/confirmed ──공급사 주문 완료�
 
 | 화면 | 읽기 | 쓰기 |
 | --- | --- | --- |
-| 대시보드 (`my-dash`) | 매장 보유 합계, 재고 부족·품절 그룹, 진행 중 발주, 배송중 발주, 오늘·어제 판매 입력 여부, 이번 달 실사 여부 | 없음 |
+| 대시보드 (`my-dash`) | 매장 보유 합계, 재고 부족·품절 그룹, 진행 중 발주, 배송중 발주, 오늘·어제 판매 입력 여부 | 없음 |
 | 발주하기 (`my-order`) | 취급 + 발주 가능한 그룹, 그룹별 매장 보유·단가, 배송지(가입 주소가 기본으로 보이고 `변경` 버튼으로 수정, `가입 주소로 되돌리기`), 최근 발주 5건, 마감 요일 안내(`order_day`) | `확인`: `franchise_orders`(status=requested, order_no 발급, `total_amount`, 배송지 스냅샷. 받는 사람·연락처·국가·시·주소 1은 필수) + `franchise_order_lines`(단가 스냅샷) |
 | 배송 관리 (`my-ship`) | 내 발주 목록·상세: 금액, 입금 확인 여부, 송장, 출고일, 그룹별 주문·보냄·받음 | `수령 처리`(배송중일 때만): 줄마다 `qty_store_received` → 받은 장수만큼 `franchise_stock` 증가 + `order_in` 히스토리 → `status=done`, `done_at` |
-| 재고 관리 (`my-stock`) | 그룹별 보유, 히스토리 최근 50건, 이번 달 실사 | `실사 보내기`: `franchise_stock_counts` + `_lines`(그때의 시스템 재고를 같이 저장). 재고 수치는 직접 못 고친다 |
+| 재고 현황 (`my-stock`) | 그룹별 보유, 히스토리 최근 50건 | 없음. 재고 수치는 직접 못 고친다 |
 | 판매 입력 (`my-sales`) | 날짜별 입력 여부, 그날 그룹별 판매 수량 | `저장`: `franchise_sales_daily` upsert + 이전 값과의 **차이만큼** 재고 차감(`device_sale` / `device_sale_fix`). 재고보다 많이 팔 수 없다 |
 
 가맹점에 **보여 주지 않는 것:** 포카아이 주문·검수 단계, 본사 도착·불량 장수, 본사 배송비, 다른 가맹점.
@@ -426,7 +416,7 @@ requested ──확인──▶ waiting/confirmed ──공급사 주문 완료�
 ## 7. 서버에서 지켜야 하는 규칙
 
 1. **권한(RLS).**
-   - `franchise`: `franchises.owner_id = 나`인 가맹점의 발주·재고·매출·실사만 읽고, 6장의 쓰기만 가능.
+   - `franchise`: `franchises.owner_id = 나`인 가맹점의 발주·재고·판매 수량만 읽고, 6장의 쓰기만 가능.
    - `admin` / `super_admin`: 가맹 테이블 전체. 계정 생성·비활성화·비밀번호 초기화는 `super_admin`만(운영 관리자와의 차이는 미정, 8장).
 2. **재고는 한 트랜잭션.** `franchise_stock` 변경과 `franchise_stock_moves` 추가를 같이 한다. 결과가 0 미만이면 전체 취소.
 3. **수령 처리는 한 번만.** `status = shipped`일 때만 되고, 재고 증가·히스토리·상태 변경을 한 트랜잭션으로. 두 번 눌러도 재고가 두 번 늘면 안 된다.
@@ -452,7 +442,7 @@ requested ──확인──▶ waiting/confirmed ──공급사 주문 완료�
 | --- | --- | --- |
 | 1 | 발주 단가·금액의 통화 | KRW |
 | 2 | 재고 부족 기준: 명세는 30장, 이전 결정은 20장 | 20장 |
-| 3 | 가맹점이 재고를 직접 고칠 수 있는지: 명세는 가맹점 상세에 판매/입고 버튼 | 본사만 수정. 가맹점은 매출 입력·수령 처리·월 실사로만 바뀜 |
+| 3 | 가맹점이 재고를 직접 고칠 수 있는지: 명세는 가맹점 상세에 판매/입고 버튼 | 본사만 수정. 가맹점은 판매 입력·수령 처리로만 바뀜 |
 | 4 | 매장 매출을 등급별로 보는지: 명세의 매출 상세에 `등급`이 있음 | 그룹별 수량만(기기가 등급을 구분하지 못함) |
 | 6 | 입금 뒤 덜 보낸 차액: 환불인지, 다음 발주 차감인지 | 차감이라고 표시만 함. 차감을 자동으로 적용하는 기능은 없음 |
 | 7 | 최소 발주 수량·주문 단위, 입금 기한, 취소 기준 | 없음 |
@@ -475,17 +465,16 @@ requested ──확인──▶ waiting/confirmed ──공급사 주문 완료�
 | --- | --- | --- |
 | `fr.franchises[]` (`loginId`, `owner`, `phone`, `email`, `status`, `lastLogin`) | `profiles` | 계정 정보 |
 | `fr.franchises[]` (`name`, `country`, `province`, `city`, `address`, `addressDetail`, `postcode`, `devices`, `createdOn`) | `franchises` | |
-| `fr.franchises[].groups[]` | `franchise_group_links` | |
+| `fr.franchises[].groups[]` | 저장하지 않음. 3.4 규칙으로 계산 | |
 | `fr.groups[]` (`ko`, `unitPrice`, `orderable`, `checkedOn`, `appArtistId`, `image`) | `franchise_groups` | |
 | `fr.orders[]` | `franchise_orders` | `status` 6값 → `status` + `prep_step` (4장 표) |
 | `fr.orders[].lines[]` (`artistId`, `qty`, `unitPrice`) | `franchise_order_lines` | `artistId`는 발주 그룹 id |
-| `fr.orders[].receipt[그룹]` (`got`, `defect`) | `franchise_order_lines.qty_received`, `qty_defect` | |
+| `fr.orders[].receipt[그룹]` (`got`, `defect`, `keep`, `sub`) · `fr.orders[].swapMemo` | `franchise_order_lines.qty_received`, `qty_defect`, `qty_keep`, `qty_sub` · `franchise_orders.swap_memo` | |
 | `fr.orders[].storeGot[그룹]` | `franchise_order_lines.qty_store_received` | |
 | `fr.orders[].shipTo` (`receiver`, `phone`, `country`, `province`, `city`, `address`, `detail`, `postcode`) | `franchise_orders.ship_*` | 발주별 배송지 스냅샷 |
 | `fr.orders[].paidOn`, `paidMemo` | `franchise_orders.paid_on`, `paid_memo` | |
 | `fr.stock[매장][그룹]`, `fr.stockUpdated[매장]` | `franchise_stock`, `franchises.stock_updated_at` | |
 | `fr.moves[]` (`delta`, `after`, `reason`, `memo`, `by`, `at`) | `franchise_stock_moves` | `reason`은 한글 문구 → 3.9의 코드값 |
 | `fr.sales[매장][날짜].lines[그룹]` (`qty`) | `franchise_sales_daily` | 수량만 |
-| `fr.counts[매장][월]` (`at`, `lines`, `appliedAt`) | `franchise_stock_counts` + `_lines` | |
 | `fr.unitPrice`, `fr.orderDay`, 상수 `FR_LOW` | `franchise_settings` | |
 | `fr.settlements` | 없음 | 월 정산을 없애서 쓰지 않는다 |

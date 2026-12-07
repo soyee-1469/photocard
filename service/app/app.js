@@ -608,6 +608,45 @@ function shipStub(order) {
   return !order.receiver && !order.requestedOn && !order.tracking;
 }
 
+// 뽑은 카드는 구매 기록에만 저장되므로, 시작할 때 구매 기록에서 보유 카드를 되살린다(2026-12-07).
+// 예전 저장본은 보유 번호가 겹칠 수 있어, 겹치면 새 번호를 주고 기록도 고친다.
+function restoreDrawnCards() {
+  const orders = readOrderStore();
+  const seeded = new Set(state.owned.map((card) => card.id));
+  const taken = new Set(seeded);
+  const num = (id) => Number(String(id).replace("UC_", "")) || 0;
+  const purchases = orders.filter((order) => order.kind === "purchase" && Array.isArray(order.cards));
+  nextId = Math.max(nextId, ...purchases.flatMap((order) => order.cards.map((card) => num(card.id) + 1)));
+  let changed = false;
+  // 앱에서 실제로 뽑은 기록만 되살린다(결제 지갑이 적혀 있다). 관리자 예시 주문은 건너뛴다.
+  [...purchases].reverse().filter((order) => order.wallet !== undefined).forEach((order) => {
+    order.cards.forEach((card) => {
+      if (seeded.has(card.id)) return;
+      if (taken.has(card.id)) {
+        card.id = `UC_${nextId}`;
+        nextId += 1;
+        changed = true;
+      }
+      taken.add(card.id);
+      state.owned.push({
+        id: card.id,
+        status: "stored",
+        purchasedOn: order.purchasedOn || isoDate(),
+        productId: order.productId || "",
+        artist: card.artist || order.artist,
+        album: card.album || order.album,
+        no: card.no,
+        code: card.code || "",
+        front: card.front || "",
+        member: card.member || "",
+        rarity: card.rarity,
+      });
+    });
+  });
+  if (changed) Data.put("orders", { orders });
+}
+restoreDrawnCards();
+
 const storedOrders = loadOrders();
 if (storedOrders) {
   const ships = storedOrders.filter((order) => order.kind !== "purchase");
@@ -2207,11 +2246,13 @@ function ownedBackSrc(card) {
 function ownedDetail() {
   const card = ownedCard();
   if (!card) return album();
-  const pack = catalog().find((item) => item.artist === card.artist && item.album === card.album);
+  // 같은 가수에 일반·레어 상품이 따로 있으니, 이 카드가 실제로 들어 있는 상품을 먼저 찾는다(2026-12-07).
+  const sameAlbum = catalog().filter((item) => item.artist === card.artist && item.album === card.album);
+  const holds = (item) => packCards(item).some((one) => (card.code && one.code === card.code) || (card.front && one.front === card.front));
+  const pack = sameAlbum.find((item) => item.id === card.productId) || sameAlbum.find(holds) || sameAlbum[0];
   // 배송바구니 담기·배송받기는 Ver.02라 카드 상세에서 뺀다.
   const copies = state.owned.filter((item) => sameDesign(item, card));
-  // 배송 신청은 준비중으로 둔다(2026-12-04). 누르면 준비 중 안내만 뜬다.
-  const action = `<button type="button" class="ghost" data-soon="배송 신청">배송 신청 · 준비중</button>`;
+  const action = "";
   const member = card.member ? `<tr><th>멤버</th><td>${esc(card.member)}</td></tr>` : "";
   const back = ownedBackSrc(card);
   const backFace = back
@@ -3913,6 +3954,7 @@ function draw(item, count) {
   const drawn = Data.drawCards({ productId: item.id, count, pool: packCards(item) });
   drawn.forEach((card) => {
     const owned = own({
+      productId: item.id,
       artist: item.artist,
       album: item.album,
       no: card.no,
@@ -3948,6 +3990,7 @@ function draw(item, count) {
       member: card.member || "",
       front: card.front || "",
       back: card.back || "",
+      rarity: card.rarity || "",
     })),
   });
   state.tp -= item.price * count;

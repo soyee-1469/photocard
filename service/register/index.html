@@ -6,47 +6,49 @@
     <title>포토카드 관리자</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-    <link rel="stylesheet" href="./styles.css?v=115" />
+    <link rel="stylesheet" href="./styles.css?v=136" />
   </head>
   <body>
     <div class="office">
     <nav class="side-nav" id="admin-nav">
       <p class="kicker">포토카드 관리자</p>
+      <p class="nav-legend" data-role="hq"><span data-kind="app">앱 (고객)</span><span data-kind="fr">가맹</span><span data-kind="set">설정</span></p>
       <button type="button" data-menu="dash" data-role="hq">대시보드</button>
-      <button type="button" data-menu="orders" data-role="hq">주문관리</button>
-      <button type="button" data-menu="fr-orders" data-role="hq">발주 관리</button>
-      <button type="button" data-menu="intake" data-role="hq">본사 재고 입고</button>
-      <button type="button" class="group" data-nav-group="goods" data-role="hq">상품</button>
+      <button type="button" data-menu="intake" data-kind="app" data-role="hq">본사 재고 입고 (앱용)</button>
+      <button type="button" data-menu="orders" data-kind="app" data-role="hq">주문관리</button>
+      <button type="button" data-menu="fr-orders" data-kind="fr" data-role="hq">발주 관리</button>
+      <button type="button" class="group" data-nav-group="goods" data-kind="app" data-role="hq">상품</button>
       <div class="nav-sub" data-nav-sub="goods" data-role="hq">
-        <button type="button" data-menu="category">가수</button>
-        <button type="button" data-menu="cards">카드관리</button>
-        <button type="button" data-menu="bundles">판매 상품</button>
-        <button type="button" data-menu="draw-rule">뽑기 확률</button>
-        <button type="button" data-menu="popular">인기 상품</button>
+        <button type="button" data-menu="category" data-kind="app">가수</button>
+        <button type="button" data-menu="cards" data-kind="app">카드관리</button>
+        <button type="button" data-menu="bundles" data-kind="app">판매 상품</button>
+        <button type="button" data-menu="draw-rule" data-kind="app">뽑기 확률</button>
+        <button type="button" data-menu="popular" data-kind="app">인기 상품</button>
       </div>
-      <button type="button" class="group" data-nav-group="fr" data-role="hq">가맹</button>
+      <button type="button" class="group" data-nav-group="fr" data-kind="fr" data-role="hq">가맹</button>
       <div class="nav-sub" data-nav-sub="fr" data-role="hq">
-        <button type="button" data-menu="fr-stores">가맹점 관리</button>
-        <button type="button" data-menu="fr-stock">매장 재고</button>
-        <button type="button" data-menu="fr-sales">기기 판매</button>
+        <button type="button" data-menu="fr-stores" data-kind="fr">가맹점 관리</button>
+        <button type="button" data-menu="fr-stock" data-kind="fr">매장 재고</button>
+        <button type="button" data-menu="fr-sales" data-kind="fr">기기 판매</button>
       </div>
-      <button type="button" class="group" data-nav-group="look" data-role="hq">앱 꾸미기</button>
+      <button type="button" class="group" data-nav-group="look" data-kind="set" data-role="hq">앱 꾸미기</button>
       <div class="nav-sub" data-nav-sub="look" data-role="hq">
-        <button type="button" data-menu="app-display">앱 화면 설정</button>
-        <button type="button" data-menu="banner">배너관리</button>
-        <button type="button" data-menu="notice">공지관리</button>
+        <button type="button" data-menu="app-display" data-kind="set">앱 화면 설정</button>
+        <button type="button" data-menu="banner" data-kind="set">배너관리</button>
+        <button type="button" data-menu="notice" data-kind="set">공지관리</button>
       </div>
-      <button type="button" class="group" data-nav-group="setting" data-role="hq">설정</button>
+      <button type="button" class="group" data-nav-group="setting" data-kind="set" data-role="hq">설정</button>
       <div class="nav-sub" data-nav-sub="setting" data-role="hq">
-        <button type="button" data-menu="policy">배송정책</button>
-        <button type="button" data-menu="fr-supply">발주 설정</button>
+        <button type="button" data-menu="policy" data-kind="set">배송정책</button>
+        <button type="button" data-menu="fr-supply" data-kind="set">발주 설정</button>
+        <button type="button" data-menu="trash" data-kind="set">삭제한 내역</button>
       </div>
       <button type="button" data-menu="my-dash" data-role="store" data-i18n="nav_dash" hidden>대시보드</button>
       <p class="group" data-role="store" data-i18n="nav_g_order" hidden>발주</p>
       <button type="button" data-menu="my-order" data-role="store" data-i18n="nav_order" hidden>발주하기</button>
       <button type="button" data-menu="my-ship" data-role="store" data-i18n="nav_ship" hidden>배송 관리</button>
       <p class="group" data-role="store" data-i18n="nav_g_store" hidden>매장</p>
-      <button type="button" data-menu="my-stock" data-role="store" data-i18n="nav_stock" hidden>재고 관리</button>
+      <button type="button" data-menu="my-stock" data-role="store" data-i18n="nav_stock" hidden>재고 현황</button>
       <button type="button" data-menu="my-sales" data-role="store" data-i18n="nav_sales" hidden>판매 입력</button>
     </nav>
     <div class="office-main">
@@ -79,8 +81,8 @@
     </div>
     </div>
     <script src="../shared/stock-catalog.js?v=13"></script>
-    <script src="../shared/data.js?v=3"></script>
+    <script src="../shared/data.js?v=4"></script>
     <script src="../shared/common.js?v=12"></script>
-    <script>Data.boot(["./data.js?v=23", "./franchise.js?v=39", "./insights.js?v=11", "./intake.js?v=5", "./app.js?v=105"]);</script>
+    <script>Data.boot(["./data.js?v=23", "./franchise.js?v=57", "./insights.js?v=12", "./intake.js?v=7", "./trash.js?v=4", "./app.js?v=112", "./guard.js?v=2", "./mobile.js?v=4"]);</script>
   </body>
 </html>

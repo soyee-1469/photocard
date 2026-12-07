@@ -905,7 +905,7 @@ function renderPackCards(item) {
       <h3>포토카드 구성 ${item.cards.length}종</h3>
       <button class="save" id="add-card" type="button">+ 카드 등록</button>
     </div>
-    <p class="hint">이 상품에 들어가는 카드예요. 재고를 비워 두면 아직 수량을 안 넣은 것이고, 0이면 추첨에서 빠져요. 남은 재고 합계는 숫자를 넣은 카드만 더해요.</p>
+    <p class="hint">재고 0이면 추첨에서 빠져요. 비워 두면 수량 미입력이에요.</p>
     <table class="compose-table">
       <thead>
         <tr><th>관리번호</th><th>면</th><th>멤버</th><th>등급</th><th title="입고량이 아니라 지금 남은 장수예요">현재 재고</th><th></th></tr>
@@ -933,7 +933,7 @@ function renderPackCopy(item) {
     </label>`;
   return `
     ${packTabs(item)}
-    <p class="hint">앱 상품 상세와 결제 화면에 나오는 문구예요. 비워 두면 지금 앱에 있는 기본 문구가 그대로 나와요. 고친 뒤에는 이 브라우저에 저장해야 앱에 반영돼요.</p>
+    <p class="hint">비워 두면 앱 기본 문구가 나와요.</p>
     <div class="grid cols-3">
       ${fact("size", "사이즈", "55 × 85 mm")}
       ${fact("type", "상품 유형", "Official MD")}
@@ -1190,6 +1190,7 @@ function bannerCard(banner) {
   </div>`;
 }
 
+// 상단 배너 자리는 앱 홈에서 뺐다(2026-11-24). 관리자도 배너 한 종류(place=mid)만 다룬다(2026-12-07). 예전 상단 배너 데이터는 지우지 않고 둔다.
 function renderDisplay() {
   const top = sortedBanners().filter((banner) => banner.place !== "mid");
   const mid = sortedBanners().filter((banner) => banner.place === "mid");
@@ -1203,19 +1204,12 @@ function renderDisplay() {
     </div>
     <section class="banner-block">
       <div class="form-head">
-        <h3>상단 배너</h3>
-        <button class="text-btn" id="add-banner" type="button">상단 배너 추가</button>
+        <h3>배너 <small class="dim">${mid.filter((banner) => banner.on && banner.image).length}개 노출 중</small></h3>
+        <button class="text-btn" id="add-mid-banner" type="button">배너 추가</button>
       </div>
-      <p class="hint">메인 상단 가로 슬라이드예요. 썸네일 비율은 2.05:1이에요.</p>
-      ${top.map(bannerCard).join("") || `<p class="empty">상단 배너가 없어요.</p>`}
-    </section>
-    <section class="banner-block">
-      <div class="form-head">
-        <h3>중간 배너</h3>
-        <button class="text-btn" id="add-mid-banner" type="button">중간 배너 추가</button>
-      </div>
-      <p class="hint">NEW 아래 가로 배너예요. 썸네일 비율은 1024:191이에요.</p>
-      ${mid.map(bannerCard).join("") || `<p class="empty">중간 배너가 없어요.</p>`}
+      <p class="hint">앱 홈 아래쪽 가로 띠예요(비율 1024:191). 이미지를 올리고 <b>배너 노출</b>을 켜야 보여요.</p>
+      ${mid.map(bannerCard).join("") || `<p class="empty">배너가 없어요.</p>`}
+      ${top.length ? `<p class="hint">예전 상단 배너 ${top.length}개는 앱에 자리가 없어서 보이지 않아요(2026-11-24에 홈 상단 배너를 뺐어요). 여기에도 표시하지 않아요.</p>` : ""}
     </section>`;
 }
 
@@ -2143,13 +2137,21 @@ function renderDash() {
   ].filter((item) => item.n);
   const soldOut = products.filter((item) => !item.deletedAt && item.status === "out").length;
   const facts = [["배송중", `${ordersOf("shipped")}건`], ["품절로 둔 상품", `${soldOut}개`], ...frDashFacts()];
+  // 넓은 화면에서는 두 단: 왼쪽은 현황과 월별 매출, 오른쪽은 좁은 지금 할 일. 좁으면 한 줄로 쌓인다(2026-12-07).
   document.getElementById("main").innerHTML = `
-    <h3>지금 할 일</h3>
-    ${todos.length ? `<div class="todo-list">${todos.map((item) => `
-      <button type="button" class="todo${item.warn ? " warn" : ""}" ${item.attrs}><b>${esc(String(item.n))}</b><span>${esc(item.label)}<small>${esc(item.sub)}</small></span><i>›</i></button>`).join("")}</div>`
-      : `<p class="todo-none">지금 처리할 일이 없어요.</p>`}
-    <h3>현황</h3>
-    <div class="stats mini">${facts.map(([label, value]) => `<div class="stat"><span>${label}</span><b>${esc(String(value))}</b></div>`).join("")}</div>`;
+    <div class="dash-grid">
+      <section class="dash-col">
+        <h3>현황</h3>
+        <div class="stats mini dash-facts">${facts.map(([label, value]) => `<div class="stat"><span>${label}</span><b>${esc(String(value))}</b></div>`).join("")}</div>
+        ${frDashMonthly()}
+      </section>
+      <section class="dash-col dash-todo">
+        <h3>지금 할 일 <small class="dim">${todos.length}가지</small></h3>
+        ${todos.length ? `<div class="todo-list">${todos.map((item) => `
+          <button type="button" class="todo${item.warn ? " warn" : ""}" ${item.attrs}><b>${esc(String(item.n))}</b><span>${esc(item.label)}<small>${esc(item.sub)}</small></span><i>›</i></button>`).join("")}</div>`
+          : `<p class="todo-none">지금 처리할 일이 없어요.</p>`}
+      </section>
+    </div>`;
 }
 
 function allCards() {
@@ -2534,7 +2536,7 @@ function renderPolicy() {
       <td><button class="text-btn" type="button" data-zone-remove="${index}">빼기</button></td>
     </tr>`).join("");
   document.getElementById("main").innerHTML = `
-    <p class="hint">총무게는 카드 수 × 카드 공통무게 + 포장 무게예요. 국가와 그 무게구간의 배송비를 적어요. 비어 있으면 앱에는 미정으로 나와요. 관세와 현지 세금은 배송비에 넣지 않아요.</p>
+    <p class="hint">국가와 무게구간별 배송비를 적어요. 비우면 앱에 미정으로 나와요. 관세는 포함하지 않아요.</p>
     <div class="grid cols-3">
       <label>최대 합배송 카드 수
         <input id="policy-max" type="number" min="1" value="${policy.maxCards}" />
@@ -2641,7 +2643,7 @@ function paintHeader() {
   const example = document.querySelector("#reg-example");
   const names = {
     dash: "대시보드",
-    intake: "본사 재고 입고",
+    intake: "본사 재고 입고 (앱용)",
     category: "가수",
     cards: "카드관리",
     bundles: "판매 상품",
@@ -2652,6 +2654,7 @@ function paintHeader() {
     orders: "주문관리",
     policy: "배송정책",
     notice: "공지관리",
+    trash: "삭제한 내역",
   };
   if (title) title.textContent = names[screen] || frTitle(screen) || "포토카드 관리자";
   const showExample = screen === "pack" && (packView === "create" || (packView === "detail" && packTab === "info"));
@@ -2694,7 +2697,7 @@ function paintNav() {
   const layout = document.getElementById("layout");
   // 가맹 화면(franchise.js) 중 오른쪽 상세가 있는 화면은 주문관리와 같은 배치를 쓴다.
   const orderScreen = screen === "orders" || frHasPanel(screen);
-  layout.classList.toggle("is-wide", screen === "dash" || screen === "policy" || screen === "banner" || screen === "pack" || screen === "bundles" || screen === "intake" || screen === "popular" || screen === "draw-rule" || screen === "app-display" || (screen === "cards" && (cardView === "list" || cardView === "home")) || (frOwns(screen) && !frHasPanel(screen)));
+  layout.classList.toggle("is-wide", screen === "dash" || screen === "policy" || screen === "banner" || screen === "pack" || screen === "bundles" || screen === "intake" || screen === "popular" || screen === "trash" || screen === "draw-rule" || screen === "app-display" || (screen === "cards" && (cardView === "list" || cardView === "home")) || (frOwns(screen) && !frHasPanel(screen)));
   layout.classList.toggle("is-orders", orderScreen);
   const detail = document.getElementById("detail");
   detail.hidden = !orderScreen;
@@ -2757,7 +2760,7 @@ function renderBundles() {
         <button class="save" id="save" type="button">이 브라우저에 저장</button>
       </div>
     </div>
-    <p class="hint">손님이 사는 랜덤 상품이에요. 가수마다 일반·레어(특전) 상품이 자동으로 생기고, 그 가수의 행사가 자동으로 묶여요. 여기서는 가격·판매·노출·순서만 정해요. 순서는 각 묶음 안에서 ▲▼로 바꾸고, 줄을 누르면 설정이 열려요.</p>
+    <p class="hint">가수마다 일반·레어 상품이 자동으로 생겨요. 줄을 누르면 가격·판매·노출을 고치고, ▲▼로 순서를 바꿔요.</p>
     <div class="bundle-tools"><input id="bundle-q" type="search" placeholder="가수 이름으로 찾기" value="${escapeAttr(bundleQuery)}" /></div>
     <div class="table-wrap">
       <table class="product-table bundle-table">
@@ -2868,6 +2871,7 @@ function renderBundleEditor(product) {
 }
 
 function render() {
+  trashPurgeOld();
   frGuardScreen();
   assignCardCodes(packs, categories);
   paintHeader();
@@ -2881,6 +2885,7 @@ function render() {
   else if (screen === "bundles") renderBundles();
   else if (screen === "intake") renderIntake();
   else if (screen === "popular") renderPopularScreen();
+  else if (screen === "trash") renderTrash();
   else if (screen === "draw-rule") renderDrawRule();
   else if (screen === "app-display") renderAppDisplay();
   else if (screen === "policy") renderPolicy();
@@ -3254,7 +3259,9 @@ document.body.addEventListener("click", (event) => {
   const removeCard = event.target.closest("[data-remove-card]");
   if (removeCard) {
     const item = packs.find((pack) => pack.id === currentId);
-    item?.cards.splice(Number(removeCard.dataset.removeCard), 1);
+    const cardIndex = Number(removeCard.dataset.removeCard);
+    const gone = item?.cards.splice(cardIndex, 1)[0];
+    if (gone) trashAdd("card", `${productTitle(item)} · ${gone.code || gone.member || "카드"}`, { packId: item.id, index: cardIndex, card: gone });
     render();
     return;
   }
@@ -3329,6 +3336,8 @@ document.body.addEventListener("click", (event) => {
     return;
   }
   if (event.target.id === "delete-notice") {
+    const goneNotice = notices.find((item) => item.id === noticeId);
+    if (goneNotice) trashAdd("notice", goneNotice.title || "공지", goneNotice);
     notices = notices.filter((item) => item.id !== noticeId);
     noticeId = notices[0]?.id || "";
     saveNotices();
@@ -3512,6 +3521,8 @@ document.body.addEventListener("click", (event) => {
     return;
   }
   if (event.target.dataset.bannerDelete) {
+    const goneBanner = banners.find((banner) => banner.id === event.target.dataset.bannerDelete);
+    if (goneBanner) trashAdd("banner", goneBanner.title || goneBanner.name || "배너", goneBanner);
     banners = banners.filter((banner) => banner.id !== event.target.dataset.bannerDelete);
     render();
     return;
@@ -3593,6 +3604,7 @@ document.body.addEventListener("click", (event) => {
       toast("앨범을 삭제한 뒤에 다시 와 주세요.");
       return;
     }
+    trashAdd("category", category.name || category.ko || category.id, category);
     categories = categories.filter((item) => item.id !== category.id);
     categoryId = categories[0]?.id || "";
     render();
@@ -4019,7 +4031,7 @@ if (orders.some((order) => order.status === "ready")) {
 }
 currentId = packs[0].id;
 
-const adminMenus = ["dash", "intake", "category", "pack", "cards", "bundles", "popular", "draw-rule", "app-display", "banner", "orders", "ship", "track", "policy", "notice", ...FR_HQ_SCREENS, ...FR_MY_SCREENS];
+const adminMenus = ["dash", "intake", "category", "pack", "cards", "bundles", "popular", "draw-rule", "app-display", "banner", "orders", "ship", "track", "policy", "notice", "trash", ...FR_HQ_SCREENS, ...FR_MY_SCREENS];
 const askedMenu = new URLSearchParams(location.search).get("menu");
 if (adminMenus.includes(askedMenu)) openMenu(askedMenu);
 window.addEventListener("message", (event) => {

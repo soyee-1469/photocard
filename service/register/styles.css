@@ -1649,3 +1649,114 @@ table td input:not([type="checkbox"]):not([type="radio"]), table td select { tex
 .fr-stocklist tfoot td:last-child { font-size: 11px; font-weight: 400; white-space: nowrap; }
 .fr-shipsum { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .fr-paid { color: var(--muted); }
+
+/* 메뉴 색 구분(2026-12-07): 앱(고객) 쪽 일은 파랑, 가맹 쪽 일은 주황, 가끔 손대는 설정(앱 꾸미기·설정)은 보라. 대시보드는 색이 없다. */
+.side-nav { --kind-app: #5b9cf5; --kind-fr: #f5a742; --kind-set: #a78bfa; }
+/* 메뉴는 채운 버튼(머티리얼 톤 버튼 모양): 종류 색을 옅게 깔고, 지금 화면은 그 색으로 꽉 채운다(2026-12-07). */
+.side-nav { gap: 6px; }
+.side-nav .nav-sub { gap: 6px; }
+.side-nav button:not(.group) { --kind: #9a9aa2; border-radius: 999px; padding: 0 16px; font-weight: 600; color: color-mix(in srgb, var(--kind) 55%, #fff); background: color-mix(in srgb, var(--kind) 16%, transparent); transition: background .15s; }
+.side-nav button[data-kind="app"] { --kind: var(--kind-app); }
+.side-nav button[data-kind="fr"] { --kind: var(--kind-fr); }
+.side-nav button[data-kind="set"] { --kind: var(--kind-set); }
+.side-nav button:not(.group):hover { background: color-mix(in srgb, var(--kind) 28%, transparent); }
+.side-nav button:not(.group).on { background: var(--kind); color: #0b0b0d; font-weight: 700; }
+.side-nav .nav-sub button { padding-left: 16px; margin-left: 8px; }
+.side-nav button.group[data-kind="app"] { color: var(--kind-app); }
+.side-nav button.group[data-kind="fr"] { color: var(--kind-fr); }
+.side-nav button.group[data-kind="set"] { color: var(--kind-set); }
+.nav-legend { display: flex; gap: 12px; margin: -4px 12px 10px; color: var(--muted); font-size: 11px; }
+.nav-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.nav-legend span::before { content: ""; width: 8px; height: 8px; border-radius: 2px; }
+.nav-legend span[data-kind="app"]::before { background: var(--kind-app); }
+.nav-legend span[data-kind="fr"]::before { background: var(--kind-fr); }
+.nav-legend span[data-kind="set"]::before { background: var(--kind-set); }
+@media (max-width: 900px) { .nav-legend { display: none; } }
+
+/* 휴대폰 메뉴·상세(2026-12-07, mobile.js와 짝). 데스크톱에서는 토글과 "목록으로"가 안 보인다. */
+.side-nav button.nav-toggle, .m-back { display: none; }
+@media (max-width: 760px) {
+  .side-nav { flex-direction: column; align-items: stretch; gap: 6px; overflow: visible; white-space: normal; max-height: 100dvh; }
+  .side-nav.nav-open { overflow-y: auto; padding-bottom: 20px; }
+  .side-nav button.nav-toggle { display: flex; justify-content: flex-start; gap: 8px; width: 100%; height: 44px; margin: 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); font-size: 14px; }
+  .side-nav button.nav-toggle::after { content: none; }
+  .nav-toggle b { margin-left: auto; color: var(--muted); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side-nav:not(.nav-open) > :not(.nav-toggle) { display: none !important; }
+  .side-nav.nav-open .nav-legend { display: flex; margin: 6px 4px 2px; }
+  .side-nav.nav-open p.group { display: block; margin: 10px 4px 0; }
+  .side-nav.nav-open .nav-sub { flex-direction: column; }
+  .side-nav.nav-open .nav-sub.is-closed { display: flex; }
+  .side-nav.nav-open button.group:not(.nav-toggle) { height: 28px; margin: 8px 0 0; pointer-events: none; }
+  .side-nav.nav-open button.group:not(.nav-toggle)::after { content: none; }
+  .side-nav.nav-open button:not(.group) { height: 44px; }
+  body.m-split.m-detail .layout:not(:has(> #detail[hidden])) > main,
+  body.m-split.m-detail .layout:not(:has(> #detail[hidden])) > aside { display: none; }
+  body.m-split:not(.m-detail) .layout > #detail { display: none; }
+  body.m-split.m-detail .layout:not(:has(> #detail[hidden])) > .m-back { display: block; position: sticky; top: 61px; z-index: 10; padding: 6px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  body.m-split #detail { border-top: 0; }
+}
+
+/* 특전 교환(2026-12-07): 검수 단계의 접이식 칸과 본사 상세 표시 */
+.fr-swapbox { margin: 4px 0 8px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; }
+.fr-swapbox summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.fr-swapbox[open] summary { margin-bottom: 8px; }
+.fr-swapbox .fr-receipt { grid-template-columns: minmax(0, 1fr) 84px 104px; margin-bottom: 8px; }
+.fr-swapbox .fr-receipt b { color: var(--text); }
+.fr-swap { display: block; color: #f5a742; font-size: 11px; }
+
+/* 부족분 처리(2026-12-07): 고른 방법에 맞는 칸만 보인다 */
+.fr-settle [data-for] { display: none; }
+.fr-settle[data-how="refund"] [data-for~="refund"], .fr-settle[data-how="credit"] [data-for~="credit"], .fr-settle[data-how="reship"] [data-for~="reship"] { display: block; }
+.fr-settle label[data-for] { display: none; }
+.fr-settle[data-how="refund"] label[data-for~="refund"], .fr-settle[data-how="credit"] label[data-for~="credit"], .fr-settle[data-how="reship"] label[data-for~="reship"] { display: grid; }
+
+/* 대시보드(2026-12-07): 두 단 배치. 단 안에서는 모든 블록이 같은 폭으로 맞는다. */
+/* 지금 할 일은 현황·월별 매출 아래에 둔다(2026-12-07). 한 단, 폭은 좁게. */
+.dash-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: start; max-width: 980px; }
+.dash-todo .todo-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dash-todo .todo { gap: 12px; padding: 10px 14px; }
+.dash-todo .todo b { min-width: 0; width: 64px; font-size: 16px; }
+.dash-todo .todo span { font-size: 13px; }
+.dash-todo .todo small { font-size: 11px; }
+.dash-col { display: grid; gap: 12px; min-width: 0; }
+.dash-col > h3 { margin: 0; }
+.dash-col .todo-list, .dash-col .todo-none { max-width: none; margin: 0; }
+.dash-col .todo { padding: 12px 16px; }
+.dash-col .todo b { min-width: 72px; font-size: 18px; white-space: nowrap; }
+.dash-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fr-month-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
+.fr-month-head h3 { margin: 0; }
+.fr-month-head .actions { display: flex; align-items: center; gap: 8px; }
+.fr-month-pick { margin: 0; }
+.fr-month-pick input { width: 150px; height: 40px; }
+.stats .stat small { display: block; margin-top: 2px; font-size: 11px; }
+.dash-col .fr-month-table { width: 100%; }
+.dash-col .fr-month-table th { white-space: normal; line-height: 1.3; }
+@media (max-width: 760px) { .dash-todo .todo-list { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .dash-col .stats { grid-template-columns: 1fr; } .dash-facts { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+
+/* 넓은 화면(2026-12-07): 목록·상세로 나뉘지 않는 화면은 내용 폭을 묶어, 오른쪽 버튼이 화면 끝으로 달아나지 않게 한다. */
+.layout.is-wide main > * { max-width: 1320px; }
+
+/* 저장 안 한 수정 확인 창(2026-12-07, guard.js와 짝) */
+.guard-back { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, 0.6); }
+.guard-box { width: min(420px, 100%); padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: #17171a; }
+.guard-box:focus { outline: none; }
+.guard-box h3 { margin: 0 0 8px; font-size: 18px; }
+.guard-box p { margin: 0 0 20px; color: var(--muted); }
+.guard-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+.fr-danger { color: #ff7a7a; }
+
+/* 삭제한 내역 표 */
+.trash-table th:first-child, .trash-table td:first-child { width: 150px; }
+.trash-table th:last-child, .trash-table td:last-child { width: 300px; }
+
+/* 발주 그룹 표(2026-12-07): 사진 / 그룹명 / 단가 / 공급 / 취급 매장 / 빼기 */
+.fr-groups { max-width: 860px; }
+.fr-groups th:nth-child(3), .fr-groups td:nth-child(3) { width: 130px; }
+.fr-groups th:nth-child(4), .fr-groups td:nth-child(4) { width: 130px; }
+.fr-groups th:nth-child(5), .fr-groups td:nth-child(5) { width: 110px; }
+.fr-groups th:nth-child(6), .fr-groups td:nth-child(6) { width: 90px; }
+
+.policy-block > .text-btn { align-self: flex-start; width: auto; }

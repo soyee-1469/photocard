@@ -77,14 +77,14 @@ function renderDrawRule() {
     </div>
     <section class="policy-block">
       <h3>등급별 가중치</h3>
-      <p class="hint">숫자가 클수록 잘 나와요. 일반 1, 레어 0.5면 레어 카드 한 종이 일반 카드 한 종의 절반 확률이에요. 0이면 그 등급은 나오지 않아요. 전부 같으면 등급과 상관없이 같은 확률이에요.</p>
+      <p class="hint">숫자가 클수록 잘 나와요. 0이면 그 등급은 안 나와요.</p>
       <div class="grid fields">
         ${grades.map((id) => `<label>${esc(RARITY_LABEL[id] || id)}<input type="number" min="0" max="${Data.drawWeightMax}" step="0.1" data-draw-rarity="${id}" value="${esc(String(d.rarity[id] ?? 1))}" /></label>`).join("")}
       </div>
     </section>
     <section class="policy-block">
       <h3>남은 장수 반영</h3>
-      <p class="hint">같은 확률이면 1장 남은 카드와 20장 남은 카드가 똑같이 나와서 적게 남은 카드가 먼저 품절돼요. 남은 장수를 반영하면 많이 남은 카드가 그만큼 더 잘 나와서 재고가 고르게 줄어요.</p>
+      <p class="hint">남은 장수를 반영하면 많이 남은 카드가 더 잘 나와서 재고가 고르게 줄어요.</p>
       <div class="grid fields">
         <label>방식
           <select data-draw-bystock>
@@ -93,7 +93,7 @@ function renderDrawRule() {
           </select>
         </label>
       </div>
-      <p class="hint">재고가 0장인 카드는 어느 방식이든 나오지 않아요. 카드 한 종만 따로 조정하려면 카드관리의 카드 수정에서 '가중치'를 바꿔요(기본 1, 2면 두 배).</p>
+      <p class="hint">재고 0장인 카드는 나오지 않아요. 카드 한 종만 조정하려면 카드관리에서 가중치를 바꿔요.</p>
     </section>
     <section class="policy-block">
       <h3>확률 미리보기 <small>저장 전 값으로 계산</small></h3>
@@ -176,7 +176,7 @@ function renderPopularScreen() {
         </label>
       </div>
     </div>
-    <p class="hint">손님 개인 정보 없이 상품별 합계만 봐요. 조회 = 상세를 연 횟수, 판매 장수 = 결제된 카드 수, 전환율 = 결제 건수 ÷ 조회.</p>
+    <p class="hint">조회 = 상세를 연 횟수, 전환율 = 결제 건수 ÷ 조회.</p>
     <div class="insight-kpis">
       <div><span>조회</span><b>${total.view.toLocaleString()}</b></div>
       <div><span>판매 장수</span><b>${total.sold.toLocaleString()}장</b></div>
