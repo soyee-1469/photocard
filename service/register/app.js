@@ -2,7 +2,7 @@ const STORAGE_KEY = REGISTER_KEY;
 const LEGACY_KEY = "photocard-register-v4";
 let packs = []; // 행사(가수 → 앨범 → 행사). 카드가 여기에 들어 있다.
 let products = []; // 판매 상품(행사 묶음). 2026-12-01
-let bundleId = ""; // 상품 묶기에서 연 상품
+let bundleId = ""; // 판매 상품에서 연 상품
 let banners = [];
 let artistEmblems = {};
 let orders = [];
@@ -483,13 +483,27 @@ function catalogSnapshot() {
 function hasUnsaved() {
   return Boolean(savedSnapshot) && catalogSnapshot() !== savedSnapshot;
 }
+// 자동 저장(2026-12-04): 주문·공지처럼 가수·카드·상품·배너도 고치면 바로 저장한다. 저장 버튼 자리는 상태 표시로 쓴다.
+let autosaveTimer = 0;
 function paintSaveState() {
   const unsaved = hasUnsaved();
-  // 고친 게 없으면 비활성, 하나라도 고치면 활성.
-  document.querySelectorAll("#save").forEach((button) => {
-    button.disabled = !unsaved;
-    button.textContent = "저장하기";
+  document.querySelectorAll("#save").forEach((node) => {
+    if (node.tagName === "BUTTON") {
+      const mark = document.createElement("span");
+      mark.id = "save";
+      node.replaceWith(mark);
+      node = mark;
+    }
+    node.className = `autosave${unsaved ? " busy" : ""}`;
+    node.textContent = unsaved ? "저장 중…" : "자동 저장됨";
   });
+  if (!unsaved) return;
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(() => {
+    if (!hasUnsaved()) return;
+    saveRegister();
+    paintSaveState();
+  }, 500);
 }
 window.addEventListener("beforeunload", (event) => {
   if (!hasUnsaved()) return;
@@ -710,7 +724,7 @@ function renderPackList() {
       <h2>상품목록</h2>
       <div class="actions">
         <button class="text-btn" id="open-trash" type="button">삭제목록 ${trashedPacks().length}</button>
-        <button class="text-btn" id="reset" type="button">처음 목록</button>
+        ${DEV_TOOLS ? `<button class="text-btn" id="reset" type="button">처음 목록</button>` : ""}
         <button class="save" id="save" type="button">이 브라우저에 저장</button>
         <button class="save" id="add-pack" type="button">+ 새 상품 등록</button>
       </div>
@@ -1183,7 +1197,7 @@ function renderDisplay() {
     <div class="form-head">
       <h2>배너</h2>
       <div class="actions">
-        <button class="text-btn" id="reset" type="button">처음 목록</button>
+        ${DEV_TOOLS ? `<button class="text-btn" id="reset" type="button">처음 목록</button>` : ""}
         <button class="save" id="save" type="button">이 브라우저에 저장</button>
       </div>
     </div>
@@ -2118,30 +2132,24 @@ function renameCategoryValue(category, listName, index, next, apply) {
 }
 
 function renderDash() {
-  const count = (status) => activePacks().filter((item) => item.status === status).length;
   const ordersOf = (status) => orders.filter((order) => order.status === status).length;
-  const stats = [
-    ["신규 요청", ordersOf("shipping_requested"), "shipping_requested"],
-    ["배송 준비", ordersOf("preparing"), "preparing"],
-    ["배송중", ordersOf("shipped"), "shipped"],
-    ["문제 주문", orders.filter(hasException).length, "exception"],
-    ["품절 상품", count("out"), ""],
-    ["재고 0장 카드", stockShortCount(), ""],
-  ];
+  const todo = (n, label, sub, attrs, warn) => ({ n, label, sub, attrs, warn });
+  const todos = [
+    todo(ordersOf("shipping_requested"), "새 배송 요청", "확인하고 배송 준비를 시작해요", 'data-menu="orders" data-filter="shipping_requested"'),
+    todo(ordersOf("preparing"), "배송 준비 중", "송장을 넣고 발송 처리해요", 'data-menu="orders" data-filter="preparing"'),
+    todo(orders.filter(hasException).length, "문제 주문", "보류·지연·반송된 주문이에요", 'data-menu="orders" data-filter="exception"', true),
+    ...frDashTodos(),
+    todo(stockShortCount(), "재고 0장 카드", "뽑기에서 빠져 있어요", 'data-menu="cards"'),
+  ].filter((item) => item.n);
+  const soldOut = products.filter((item) => !item.deletedAt && item.status === "out").length;
+  const facts = [["배송중", `${ordersOf("shipped")}건`], ["품절로 둔 상품", `${soldOut}개`], ...frDashFacts()];
   document.getElementById("main").innerHTML = `
-    <p class="hint">오늘 처리할 운영만 모았어요. 주문 숫자를 누르면 그 단계 목록으로 가요.</p>
-    <div class="stats">${stats.map(([label, value, filter]) => filter
-      ? `<button type="button" class="stat is-link" data-menu="orders" data-filter="${filter}"><span>${label}</span><b>${value}</b></button>`
-      : `<div class="stat"><span>${label}</span><b>${value}</b></div>`).join("")}</div>
-    ${frDashBlock()}
-    <div class="shortcuts">
-      <button class="text-btn" type="button" data-menu="category">가수 등록</button>
-      <button class="text-btn" type="button" data-menu="cards">카드 등록</button>
-      <button class="text-btn" type="button" data-menu="orders" data-filter="shipping_requested">신규 요청 확인</button>
-      <button class="text-btn" type="button" data-menu="orders" data-filter="preparing">배송 준비 주문 확인</button>
-      <button class="text-btn" type="button" data-menu="banner">배너 등록</button>
-      <button class="text-btn" type="button" data-menu="notice">공지 등록</button>
-    </div>`;
+    <h3>지금 할 일</h3>
+    ${todos.length ? `<div class="todo-list">${todos.map((item) => `
+      <button type="button" class="todo${item.warn ? " warn" : ""}" ${item.attrs}><b>${esc(String(item.n))}</b><span>${esc(item.label)}<small>${esc(item.sub)}</small></span><i>›</i></button>`).join("")}</div>`
+      : `<p class="todo-none">지금 처리할 일이 없어요.</p>`}
+    <h3>현황</h3>
+    <div class="stats mini">${facts.map(([label, value]) => `<div class="stat"><span>${label}</span><b>${esc(String(value))}</b></div>`).join("")}</div>`;
 }
 
 function allCards() {
@@ -2215,6 +2223,7 @@ function openEventPack() {
   currentId = pack.id;
   cardEvent = pack.eventName;
   cardView = "list";
+  newEventOpen = false;
   toast("새 행사를 만들었어요. 이 행사 카드를 등록해 주세요.");
   render();
 }
@@ -2242,6 +2251,7 @@ function renameEventPack() {
   render();
 }
 
+let newEventOpen = false; // 행사 화면의 '+ 새 행사' 입력 칸을 펼쳤는지
 function renderCardList() {
   ensureCardPick();
   const names = albumsOf(cardArtistId);
@@ -2258,15 +2268,15 @@ function renderCardList() {
     return `<button type="button" class="${on}" data-pick-event="${escapeAttr(item.eventName || "")}">${escapeAttr(label)}${rare}</button>`;
   }).join("");
   const cards = pack ? composeRows(pack) : "";
-  // 행사 정보(2026-12-01): 구분·특전 종류·판매처. 가격·판매·노출은 '상품 묶기'에서 상품 단위로 정한다.
+  // 행사 정보(2026-12-01): 구분·특전 종류·판매처. 가격·판매·노출은 '판매 상품'에서 상품 단위로 정한다.
   const inProducts = pack ? products.filter((product) => product.packIds.includes(pack.id)) : [];
   const sale = pack ? `
     <div class="grid fields">
-      <label>구분
+      <label>들어갈 상품
         <select data-field="tier">
           ${TIERS.map((tier) => `<option value="${tier.id}" ${tier.id === pack.tier ? "selected" : ""}>${tier.label}</option>`).join("")}
         </select>
-        <span class="field-help">일반 = 앨범 수록 등, 레어 = 팬싸·럭키드로우 같은 특전, 스페셜 = 그 위 등급</span>
+        <span class="field-help">일반은 '일반 랜덤', 레어·스페셜은 '레어 랜덤' 상품으로 팔려요.</span>
       </label>
       <label>특전 종류
         <select data-field="badge">
@@ -2278,15 +2288,14 @@ function renderCardList() {
         <span class="field-help">앱 뱃지: ${escapeAttr(perkChip(pack) || "없음")}</span>
       </label>
     </div>
-    <p class="hint">이 행사가 들어간 상품: ${inProducts.length ? inProducts.map((product) => `<button type="button" class="text-btn" data-open-bundle="${escapeAttr(product.id)}">${escapeAttr(bundleTitle(product))}</button>`).join(" · ") : "아직 없어요. '상품 묶기'에서 상품에 넣어야 손님에게 팔려요."}</p>` : "";
+    <p class="hint">이 행사가 들어간 상품: ${inProducts.length ? inProducts.map((product) => `<button type="button" class="text-btn" data-open-bundle="${escapeAttr(product.id)}">${escapeAttr(bundleTitle(product))}</button>`).join(" · ") : "아직 없어요. '판매 상품'에서 상품에 넣어야 손님에게 팔려요."}</p>` : "";
   document.getElementById("main").innerHTML = `
     <div class="form-head">
-      <div><button type="button" class="text-btn" data-card-home>← 전체 행사</button><h2>카드</h2></div>
+      <div><button type="button" class="text-btn" data-card-home>← 전체 행사</button></div>
       <div class="actions">
         <button class="save" id="save" type="button">이 브라우저에 저장</button>
       </div>
     </div>
-    <p class="hint">가수 등록에 올려 둔 앨범을 고르고, 행사명을 적어서 등록해요.</p>
     <div class="grid fields">
       <label>가수
         <select id="card-artist">
@@ -2299,14 +2308,23 @@ function renderCardList() {
         </select>
       </label>
     </div>
-    <div class="album-row">
-      <div class="cover-slot${cover ? " has" : ""}"${coverStyle}>${cover ? "" : "자켓 없음"}</div>
-      <p class="hint">${cardAlbum ? `${escapeAttr(cardAlbum)} 자켓은 가수 등록의 사진이에요.` : "가수 등록에서 앨범과 자켓을 먼저 올려요."}</p>
-    </div>
     <section class="policy-block">
       <h3>행사</h3>
-      <div class="filters">${eventButtons}</div>
-      ${pack ? `
+      <div class="filters">${eventButtons}<button type="button" class="${newEventOpen ? "on" : ""}" data-new-event-toggle>+ 새 행사</button></div>
+      ${newEventOpen ? `
+      <div class="new-event-form">
+        <p class="hint">${escapeAttr(cardAlbum || "이 앨범")}에 새 행사를 만들어요. 만든 뒤 카드를 등록해요.</p>
+        <div class="album-row">
+          <label>행사명 KO
+            <input id="new-event-ko" value="" placeholder="예: 메이크스타 특전" />
+          </label>
+          <label>행사명 EN
+            <input id="new-event-en" value="" placeholder="MAKESTAR" />
+          </label>
+          <button class="save" id="open-event" type="button">만들기</button>
+        </div>
+      </div>` : ""}
+      ${pack && !newEventOpen ? `
       <p class="hint">고른 행사: <b>${escapeAttr(eventText(pack) || "행사 없음")}</b> · 카드 ${pack.cards.length}종${pack.eventType === "album" ? " · 앨범 기본 판매라 이름을 비우면 '행사 없음'으로 돌아가요." : ""}</p>
       <div class="album-row">
         <label>행사명 KO
@@ -2317,23 +2335,13 @@ function renderCardList() {
         </label>
       </div>
       ${sale}` : ""}
-      <h4>새 행사 등록 <small>카드 없이 새로 만들어요. 이 행사 카드만 따로 등록해요.</small></h4>
-      <div class="album-row">
-        <label>행사명 KO
-          <input id="new-event-ko" value="" placeholder="예: 메이크스타 특전" />
-        </label>
-        <label>행사명 EN
-          <input id="new-event-en" value="" placeholder="MAKESTAR" />
-        </label>
-        <button class="save" id="open-event" type="button">새 행사 등록</button>
-      </div>
     </section>
     ${pack ? `
       <div class="card-head">
         <h3>포토카드 ${pack.cards.length}종</h3>
         <button class="save" id="add-card" type="button">+ 카드 등록</button>
       </div>
-      <p class="hint">재고 칸은 입고량이 아니라 지금 남은 장수예요. 카드가 더 들어오면 더한 숫자로 고쳐요. <b>관리번호나 사진을 누르면</b> 상세 편집이 열려요(앞·뒷면 사진 올리기).</p>
+      <p class="hint">재고는 지금 남은 장수예요. 관리번호나 사진을 누르면 사진과 자세한 값을 고칠 수 있어요.</p>
       <table class="compose-table">
         <thead><tr><th>관리번호</th><th>면</th><th>멤버</th><th>등급</th><th title="입고량이 아니라 지금 남은 장수예요">현재 재고</th><th></th></tr></thead>
         <tbody>${cards || `<tr><td class="empty" colspan="6">등록된 카드가 없어요.</td></tr>`}</tbody>
@@ -2484,11 +2492,11 @@ function renderCards() {
       </label>
       <label>재고
         <input data-card="${entry.index}" data-card-field="stock" type="number" min="0" value="${escapeAttr(String(card.stock))}" />
-        <span class="field-help">0이면 추첨에서 빠져요. 수량은 확률에 쓰지 않아요.</span>
+        <span class="field-help">0이면 추첨에서 빠져요. 남은 장수를 확률에 쓸지는 '뽑기 확률' 메뉴에서 정해요.</span>
       </label>
       <label>가중치
-        <input data-card="${entry.index}" data-card-field="weight" type="number" min="1" value="${card.weight}" />
-        <span class="field-help">전부 1이면 재고가 남은 카드가 같은 확률이에요.</span>
+        <input data-card="${entry.index}" data-card-field="weight" type="number" min="1" max="1000" value="${card.weight}" />
+        <span class="field-help">이 카드만 따로 조정해요. 2면 두 배로 잘 나와요. 등급 전체는 '뽑기 확률' 메뉴에서 정해요.</span>
       </label>
     </div>
     <div class="cover">
@@ -2633,11 +2641,12 @@ function paintHeader() {
   const example = document.querySelector("#reg-example");
   const names = {
     dash: "대시보드",
-    intake: "입고",
+    intake: "본사 재고 입고",
     category: "가수",
     cards: "카드관리",
-    bundles: "상품 묶기",
+    bundles: "판매 상품",
     popular: "인기 상품",
+    "draw-rule": "뽑기 확률",
     "app-display": "앱 화면 설정",
     banner: "배너관리",
     orders: "주문관리",
@@ -2649,14 +2658,43 @@ function paintHeader() {
   if (example) example.hidden = !showExample;
 }
 
+// 접힌 메뉴 묶음. 지금 화면이 든 묶음은 늘 펼친다. 펼친 묶음은 이 기기에 기억한다.
+const NAV_OPEN_KEY = "photocard-admin-nav-open";
+let navOpen = new Set();
+try { navOpen = new Set(JSON.parse(localStorage.getItem(NAV_OPEN_KEY) || "[]")); } catch (error) { navOpen = new Set(); }
+document.addEventListener("click", (event) => {
+  const head = event.target.closest("[data-nav-group]");
+  if (!head) return;
+  const id = head.dataset.navGroup;
+  const sub = document.querySelector(`[data-nav-sub="${id}"]`);
+  const holdsCurrent = Boolean(sub?.querySelector(`[data-menu="${screen}"]`));
+  if (navOpen.has(id) || (holdsCurrent && !navOpen.has(`-${id}`))) { navOpen.delete(id); if (holdsCurrent) navOpen.add(`-${id}`); }
+  else { navOpen.delete(`-${id}`); navOpen.add(id); }
+  try { localStorage.setItem(NAV_OPEN_KEY, JSON.stringify([...navOpen].filter((key) => !key.startsWith("-")))); } catch (error) { /* 기억 못 해도 동작은 한다 */ }
+  paintNavGroups();
+});
+function paintNavGroups() {
+  document.querySelectorAll("[data-nav-sub]").forEach((sub) => {
+    const id = sub.dataset.navSub;
+    const holdsCurrent = Boolean(sub.querySelector(`[data-menu="${screen}"]`));
+    const open = navOpen.has(id) || (holdsCurrent && !navOpen.has(`-${id}`));
+    sub.classList.toggle("is-closed", !open);
+    document.querySelector(`[data-nav-group="${id}"]`)?.classList.toggle("open", open);
+  });
+}
+
+let navScreen = "";
 function paintNav() {
   document.querySelectorAll("[data-menu]").forEach((button) => {
     button.classList.toggle("on", button.dataset.menu === screen);
   });
+  // 다른 화면으로 옮기면 '지금 묶음을 일부러 접음' 표시는 지운다.
+  if (navScreen !== screen) { navScreen = screen; [...navOpen].filter((key) => key.startsWith("-")).forEach((key) => navOpen.delete(key)); }
+  paintNavGroups();
   const layout = document.getElementById("layout");
   // 가맹 화면(franchise.js) 중 오른쪽 상세가 있는 화면은 주문관리와 같은 배치를 쓴다.
   const orderScreen = screen === "orders" || frHasPanel(screen);
-  layout.classList.toggle("is-wide", screen === "dash" || screen === "policy" || screen === "banner" || screen === "pack" || screen === "bundles" || screen === "intake" || screen === "popular" || screen === "app-display" || (screen === "cards" && (cardView === "list" || cardView === "home")) || (frOwns(screen) && !frHasPanel(screen)));
+  layout.classList.toggle("is-wide", screen === "dash" || screen === "policy" || screen === "banner" || screen === "pack" || screen === "bundles" || screen === "intake" || screen === "popular" || screen === "draw-rule" || screen === "app-display" || (screen === "cards" && (cardView === "list" || cardView === "home")) || (frOwns(screen) && !frHasPanel(screen)));
   layout.classList.toggle("is-orders", orderScreen);
   const detail = document.getElementById("detail");
   detail.hidden = !orderScreen;
@@ -2664,7 +2702,7 @@ function paintNav() {
   frPaintRole();
 }
 
-// ── 상품 묶기(2026-12-01) ──
+// ── 판매 상품(2026-12-01) ──
 // 손님이 사는 랜덤 상품 = 행사 여러 개의 묶음. 일반 상품은 묶인 앨범의 이미지로 선반 캐러셀,
 // 레어·스페셜 상품은 묶인 행사의 카드 뒷면으로 부채꼴이 손님 앱에 자동으로 만들어진다.
 const SALE_OPTIONS = [["on", "판매중"], ["out", "품절"], ["stop", "판매중지"], ["draft", "등록중"]];
@@ -2714,7 +2752,7 @@ function renderBundles() {
   }).join("");
   document.getElementById("main").innerHTML = `
     <div class="form-head">
-      <h2>상품 묶기</h2>
+      <h2>판매 상품</h2>
       <div class="actions">
         <button class="save" id="save" type="button">이 브라우저에 저장</button>
       </div>
@@ -2843,6 +2881,7 @@ function render() {
   else if (screen === "bundles") renderBundles();
   else if (screen === "intake") renderIntake();
   else if (screen === "popular") renderPopularScreen();
+  else if (screen === "draw-rule") renderDrawRule();
   else if (screen === "app-display") renderAppDisplay();
   else if (screen === "policy") renderPolicy();
   else if (screen === "notice") renderNotice();
@@ -2952,17 +2991,25 @@ document.body.addEventListener("click", (event) => {
   }
   if (event.target.closest("[data-card-home]")) {
     cardView = "home";
+    newEventOpen = false;
     render();
+    return;
+  }
+  if (event.target.closest("[data-new-event-toggle]")) {
+    newEventOpen = !newEventOpen;
+    render();
+    document.getElementById("new-event-ko")?.focus();
     return;
   }
   if (event.target.closest("[data-card-new-event]")) {
     cardView = "list";
+    newEventOpen = true;
     render();
     document.getElementById("new-event-ko")?.scrollIntoView({ block: "center" });
     document.getElementById("new-event-ko")?.focus();
     return;
   }
-  // 상품 묶기 → 그 행사의 카드관리로
+  // 판매 상품 → 그 행사의 카드관리로
   const gotoEvent = event.target.closest("[data-goto-event]");
   if (gotoEvent) {
     event.preventDefault();
@@ -2977,7 +3024,7 @@ document.body.addEventListener("click", (event) => {
     window.scrollTo(0, 0);
     return;
   }
-  // 상품 묶기
+  // 판매 상품
   const bundleMove = event.target.closest("[data-bundle-move]");
   if (bundleMove) {
     event.stopPropagation();
@@ -3042,7 +3089,7 @@ document.body.addEventListener("click", (event) => {
     const product = products.find((entry) => entry.id === bundleDelete.dataset.bundleDelete);
     if (product) product.deletedAt = new Date().toISOString();
     bundleId = "";
-    toast("상품을 지웠어요. 행사와 카드는 그대로 남아요. 저장해야 반영돼요.");
+    toast("상품을 지웠어요. 행사와 카드는 그대로 남아요.");
     render();
     return;
   }
@@ -3948,7 +3995,7 @@ document.body.addEventListener("change", (event) => {
     if (!item) return;
     const card = item.cards[Number(target.dataset.card)];
     const field = target.dataset.cardField;
-    card[field] = field === "weight" ? Number(target.value) : target.value;
+    card[field] = field === "weight" ? Math.min(1000, Math.max(1, Number(target.value) || 1)) : target.value;
     if (field === "stock") card.stock = target.value === "" ? "" : Math.max(0, Math.floor(Number(target.value) || 0));
     render();
   }
@@ -3972,7 +4019,7 @@ if (orders.some((order) => order.status === "ready")) {
 }
 currentId = packs[0].id;
 
-const adminMenus = ["dash", "intake", "category", "pack", "cards", "bundles", "popular", "app-display", "banner", "orders", "ship", "track", "policy", "notice", ...FR_HQ_SCREENS, ...FR_MY_SCREENS];
+const adminMenus = ["dash", "intake", "category", "pack", "cards", "bundles", "popular", "draw-rule", "app-display", "banner", "orders", "ship", "track", "policy", "notice", ...FR_HQ_SCREENS, ...FR_MY_SCREENS];
 const askedMenu = new URLSearchParams(location.search).get("menu");
 if (adminMenus.includes(askedMenu)) openMenu(askedMenu);
 window.addEventListener("message", (event) => {

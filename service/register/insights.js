@@ -10,6 +10,8 @@ const INSIGHT_PERIODS = [
 let insightPeriod = "7d";
 let insightRank = "sale";
 let appDisplayDraft = null;
+// 목업 확인용 버튼(예시 숫자, 처음 목록)은 주소에 ?dev=1 을 붙였을 때만 보인다.
+const DEV_TOOLS = new URLSearchParams(location.search).get("dev") === "1";
 
 function insightImg(src) {
   if (!src) return "";
@@ -38,6 +40,96 @@ function insightReadImage(file, max, type) {
     reader.readAsDataURL(file);
   });
 }
+
+// ── 뽑기 확률 ──
+// 등급별 가중치와 '남은 장수 반영'을 정한다. 계산은 shared/data.js의 Data.drawChances 하나만 쓴다(앱 뽑기와 같은 식).
+let drawRuleDraft = null;
+let drawRuleProduct = "";
+
+function drawRulePool(product) {
+  return bundlePacks(product).flatMap((pack) => (pack.cards || []).map((card) => ({ ...card, eventName: eventTitle(pack) || pack.album || "" })));
+}
+
+function renderDrawRule() {
+  if (!drawRuleDraft) drawRuleDraft = Data.drawRule();
+  const d = drawRuleDraft;
+  const changed = JSON.stringify(d) !== JSON.stringify(Data.drawRule());
+  const list = products.filter((item) => !item.deletedAt).sort((a, b) => bundleTitle(a).localeCompare(bundleTitle(b), "ko"));
+  if (!list.some((item) => item.id === drawRuleProduct)) drawRuleProduct = list[0]?.id || "";
+  const product = list.find((item) => item.id === drawRuleProduct);
+  const pool = product ? drawRulePool(product) : [];
+  const chances = Data.drawChances(pool, d).sort((a, b) => b.chance - a.chance);
+  const pct = (value) => `${(value * 100).toFixed(value && value < 0.001 ? 3 : 1)}%`;
+  const grades = Object.keys(RARITY_LABEL);
+  const gradeName = (id) => (RARITY_LABEL[id] || id).split(" ")[0];
+  const byGrade = grades.map((id) => {
+    const rows = chances.filter((entry) => (entry.card.rarity || "NORMAL") === id);
+    return { id, kinds: rows.length, chance: rows.reduce((sum, entry) => sum + entry.chance, 0) };
+  });
+  const out = pool.length - chances.length;
+  document.getElementById("main").innerHTML = `
+    <div class="form-head">
+      <p class="hint">뽑기에서 카드가 나올 확률을 정해요. 저장하면 앱의 모든 상품 뽑기에 바로 적용돼요.</p>
+      <div class="actions">
+        <button class="text-btn" type="button" data-draw-reset>기본값으로</button>
+        <button class="save" type="button" data-draw-save ${changed ? "" : "disabled"}>저장하기</button>
+      </div>
+    </div>
+    <section class="policy-block">
+      <h3>등급별 가중치</h3>
+      <p class="hint">숫자가 클수록 잘 나와요. 일반 1, 레어 0.5면 레어 카드 한 종이 일반 카드 한 종의 절반 확률이에요. 0이면 그 등급은 나오지 않아요. 전부 같으면 등급과 상관없이 같은 확률이에요.</p>
+      <div class="grid fields">
+        ${grades.map((id) => `<label>${esc(RARITY_LABEL[id] || id)}<input type="number" min="0" max="${Data.drawWeightMax}" step="0.1" data-draw-rarity="${id}" value="${esc(String(d.rarity[id] ?? 1))}" /></label>`).join("")}
+      </div>
+    </section>
+    <section class="policy-block">
+      <h3>남은 장수 반영</h3>
+      <p class="hint">같은 확률이면 1장 남은 카드와 20장 남은 카드가 똑같이 나와서 적게 남은 카드가 먼저 품절돼요. 남은 장수를 반영하면 많이 남은 카드가 그만큼 더 잘 나와서 재고가 고르게 줄어요.</p>
+      <div class="grid fields">
+        <label>방식
+          <select data-draw-bystock>
+            <option value="0" ${d.byStock ? "" : "selected"}>종류별 같은 확률 (남은 장수와 무관)</option>
+            <option value="1" ${d.byStock ? "selected" : ""}>남은 장수가 많을수록 잘 나옴</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint">재고가 0장인 카드는 어느 방식이든 나오지 않아요. 카드 한 종만 따로 조정하려면 카드관리의 카드 수정에서 '가중치'를 바꿔요(기본 1, 2면 두 배).</p>
+    </section>
+    <section class="policy-block">
+      <h3>확률 미리보기 <small>저장 전 값으로 계산</small></h3>
+      <div class="grid fields">
+        <label>상품<select data-draw-product>${list.map((item) => `<option value="${esc(item.id)}" ${item.id === drawRuleProduct ? "selected" : ""}>${esc(bundleTitle(item))}</option>`).join("")}</select></label>
+      </div>
+      <p class="hint">지금 뽑을 수 있는 카드 <b>${chances.length}</b>종${out > 0 ? ` · 재고 0장이라 빠진 카드 ${out}종` : ""}${byGrade.filter((row) => row.kinds).map((row) => ` · ${esc(gradeName(row.id))} ${row.kinds}종 합계 <b>${pct(row.chance)}</b>`).join("")}</p>
+      <div class="table-wrap">
+        <table class="order-table">
+          <thead><tr><th>관리번호</th><th>행사</th><th>멤버</th><th>등급</th><th>남은 장수</th><th>카드 가중치</th><th>확률</th></tr></thead>
+          <tbody>${chances.map(({ card, chance }) => `<tr><td class="id">${esc(card.code || card.no || "")}</td><td>${esc(card.eventName)}</td><td>${esc(card.member || "미확인")}</td><td>${esc(gradeName(card.rarity || "NORMAL"))}</td><td class="num">${card.stock === "" || card.stock == null ? "미입력" : `${esc(String(card.stock))}장`}</td><td class="num">${esc(String(Number(card.weight) > 0 ? Number(card.weight) : 1))}</td><td class="num"><b>${pct(chance)}</b></td></tr>`).join("") || `<tr><td class="empty" colspan="7">뽑을 수 있는 카드가 없어요.</td></tr>`}</tbody>
+        </table>
+      </div>
+    </section>`;
+}
+
+document.addEventListener("change", (event) => {
+  const target = event.target;
+  if (!drawRuleDraft) return;
+  if (target.dataset.drawRarity !== undefined) {
+    const value = Number(target.value);
+    drawRuleDraft.rarity[target.dataset.drawRarity] = Number.isFinite(value) && value >= 0 ? Math.min(value, Data.drawWeightMax) : 1;
+  } else if (target.dataset.drawBystock !== undefined) drawRuleDraft.byStock = target.value === "1";
+  else if (target.dataset.drawProduct !== undefined) drawRuleProduct = target.value;
+  else return;
+  render();
+});
+document.addEventListener("click", (event) => {
+  if (event.target.closest("[data-draw-reset]")) { drawRuleDraft = Data.drawRuleDefault(); render(); return; }
+  if (event.target.closest("[data-draw-save]")) {
+    Data.put("drawRule", drawRuleDraft);
+    drawRuleDraft = null;
+    toast("뽑기 확률을 저장했어요");
+    render();
+  }
+});
 
 // ── 인기 상품 ──
 function insightStats(periodId) {
@@ -107,8 +199,8 @@ function renderPopularScreen() {
       </table>
     </div>
     <p class="hint">지금 숫자는 <b>이 브라우저에서 손님 앱을 쓴 기록</b>만이에요. 실제 손님 전체 수치는 서버가 붙어야 모여요.
-      <button type="button" class="text-btn" data-insight-demo>예시 숫자 채우기</button>
-      <button type="button" class="text-btn" data-insight-clear>집계 지우기</button></p>`;
+      ${DEV_TOOLS ? `<button type="button" class="text-btn" data-insight-demo>예시 숫자 채우기</button>
+      <button type="button" class="text-btn" data-insight-clear>집계 지우기</button>` : ""}</p>`;
 }
 
 // 예시 숫자: 화면을 보기 위한 가짜 집계. '집계 지우기'로 지운다.
@@ -128,24 +220,8 @@ function insightDemoStats() {
 }
 
 // ── 화면 설정 ── 손님 앱 홈·가수 페이지·상세의 문구와 표시 여부. 저장 키 DISPLAY_KEY(shared/common.js).
-const APP_DISPLAY_TEXTS = [
-  ["rareTitle", "레어 섹션 제목", "홈·전체보기·가수 페이지"],
-  ["rareSub", "레어 섹션 설명", "비우면 안 보여요"],
-  ["normalTitle", "일반 섹션 제목", "홈·가수 페이지"],
-  ["normalSub", "일반 섹션 설명", "비우면 안 보여요"],
-  ["superTitle", "스페셜 상품 이름", "스페셜 상품이 생기면 쓰여요"],
-  ["lowStockLabel", "적게 남았을 때 문구", "RARE 띠 아래"],
-];
-const APP_DISPLAY_SWITCHES = [
-  ["showRareKinds", "레어 목록에 '특전 N종' 보이기"],
-  ["showNormalKinds", "일반 목록에 '포토카드 N종' 보이기"],
-  ["showArtistKinds", "가수 페이지 배너에 'N종' 보이기"],
-  ["showNormalCardSoldout", "일반 상세 구성에서 다 나간 카드에 '품절' 표시"],
-  ["showRareCardSoldout", "레어 상세 구성에서 다 나간 카드에 '품절' 표시"],
-  ["rareAutoSlide", "홈 레어 목록 자동 넘김"],
-];
-
-// 앱 화면 순서대로 보여 주고 그 자리에서 고친다(카카오톡 프로필 편집처럼). ✎ 글자는 눌러서 바로 고치고, 눈 스위치는 보이기/숨기기.
+// 왼쪽은 설정 목록(질문 한 줄 + 값 하나), 오른쪽은 미리보기 하나. 미리보기는 보기만 하고 누르지 않는다(2026-12-04).
+let adTab = "home";
 function adSample() {
   const rare = (typeof RARE_PRODUCTS !== "undefined" ? RARE_PRODUCTS : []);
   const groups = (typeof SHELF_GROUPS !== "undefined" ? SHELF_GROUPS : []);
@@ -159,25 +235,9 @@ function adSample() {
   };
 }
 
-// 한글은 영문 두 칸쯤 차지한다. 글자 수에 맞춰 칸 너비를 잡는다.
-function adWidth(text) {
-  const wide = [...String(text)].reduce((n, ch) => n + (/[\u3131-\uD79D]/.test(ch) ? 1.75 : 1), 0);
-  return Math.max(4, Math.ceil(wide) + 1);
-}
-
-// 제목·설명 글자는 자주 바꾸지 않아서 미리보기에서는 글자로만 보여 준다. 바꿀 때는 아래 '문구 바꾸기'에서.
 function adText(key, cls = "") {
   const value = appDisplayDraft[key] ?? "";
   return value ? `<span class="ad-txt ${cls}">${esc(value)}</span>` : "";
-}
-
-function adEye(key, title) {
-  const on = Boolean(appDisplayDraft[key]);
-  return `<label class="ad-eye ${on ? "on" : ""}" title="${esc(title)}"><input type="checkbox" data-app-display-flag="${key}" ${on ? "checked" : ""} hidden /><span>${on ? "보임" : "숨김"}</span></label>`;
-}
-
-function adNum(key, attrs, unit) {
-  return `<label class="ad-num"><input data-app-display="${key}" type="number" ${attrs} value="${Number(appDisplayDraft[key]) || ""}" />${unit}</label>`;
 }
 
 function adFan(backs) {
@@ -186,32 +246,26 @@ function adFan(backs) {
 
 function adRareSection(s) {
   const d = appDisplayDraft;
-  const tile = (item, first) => `
+  const tile = (item) => `
     <div class="ad-tile">
       <div class="ad-band"><b>RARE</b>${item.low ? `<span class="ad-low">${adText("lowStockLabel", "low")}</span>` : ""}</div>
       ${adFan(item.backs)}
       <strong>${esc(item.name)}</strong>
       <span class="ad-price">${item.price} TP</span>
-      <span class="ad-kinds ${d.showRareKinds ? "" : "off"}">특전 ${item.kinds}종 ${first ? adEye("showRareKinds", "레어 목록에 '특전 N종'") : ""}</span>
+      ${d.showRareKinds ? `<span class="ad-kinds">특전 ${item.kinds}종</span>` : ""}
     </div>`;
   return `
-    <section class="ad-sec" data-sec="rare">
+    <section class="ad-sec">
       <div class="ad-sec-head">${adText("rareTitle", "title")}<span class="ad-more">전체보기 ›</span></div>
       ${adText("rareSub", "sub")}
-      <div class="ad-rail">${tile(s.rareA, true)}${tile(s.rareB, false)}</div>
-      <div class="ad-opts">
-        <span>홈에 최대 ${adNum("rareHomeMax", 'min="1" max="30"', "개")}</span>
-        <span>자동 넘김 ${adEye("rareAutoSlide", "홈 레어 목록 자동 넘김")} ${d.rareAutoSlide ? adNum("rareSlideSeconds", 'min="2" max="15"', "초마다") : ""}</span>
-        <span>전체보기에서 ${adNum("rarePageSize", 'min="2" max="30" step="2"', "개씩")}</span>
-        <span>'${esc(d.lowStockLabel || "")}' 기준 ${adNum("lowStock", 'min="1"', "장 이하")}</span>
-      </div>
+      <div class="ad-rail">${tile(s.rareA)}${tile(s.rareB)}</div>
     </section>`;
 }
 
 function adNormalSection(s) {
   const d = appDisplayDraft;
   return `
-    <section class="ad-sec" data-sec="normal">
+    <section class="ad-sec">
       <div class="ad-sec-head">${adText("normalTitle", "title")}<span class="ad-more">전체보기 ›</span></div>
       ${adText("normalSub", "sub")}
       <div class="ad-shelf-row">
@@ -219,75 +273,98 @@ function adNormalSection(s) {
           <span class="ad-normal-tag">NORMAL</span>
           <strong>${esc(s.normal.name)}</strong>
           <span class="ad-price">${s.normal.price} TP</span>
-          <span class="ad-kinds ${d.showNormalKinds ? "" : "off"}">포토카드 ${s.normal.kinds}종 ${adEye("showNormalKinds", "일반 목록에 '포토카드 N종'")}</span>
+          ${d.showNormalKinds ? `<span class="ad-kinds">포토카드 ${s.normal.kinds}종</span>` : ""}
         </div>
         <div class="ad-shelf">${s.normal.covers.map((src) => `<img src="${esc(insightImg(src))}" alt="" />`).join("")}</div>
       </div>
-      <div class="ad-more-btn">더보기 · ${adNum("normalPageSize", 'min="1" max="20"', "개씩")}</div>
+      <div class="ad-more-btn">더보기</div>
     </section>`;
 }
 
-function adSwap(key, label) {
-  return `<button type="button" class="ad-swap" data-ad-swap="${key}">⇅ ${label}</button>`;
+function adPreview(s) {
+  const d = appDisplayDraft;
+  if (adTab === "artist") {
+    const banner = (kind) => kind === "rare"
+      ? `<div class="ad-banner rare"><div><b>${esc(d.rareTitle || "레어 랜덤")}</b><span>13,000 TP</span>${d.showArtistKinds ? `<span class="ad-kinds">특전 3종</span>` : ""}</div>${adFan(s.rareA.backs)}</div>`
+      : `<div class="ad-banner"><div><b>${esc(d.normalTitle || "일반 랜덤")}</b><span>12,000 TP</span>${d.showArtistKinds ? `<span class="ad-kinds">포토카드 13종</span>` : ""}</div><div class="ad-shelf small">${s.normal.covers.slice(0, 2).map((src) => `<img src="${esc(insightImg(src))}" alt="" />`).join("")}</div></div>`;
+    const normalFirst = d.artistOrder !== "rare-first";
+    return `<div class="ad-top">코르티스</div>${normalFirst ? banner("normal") + banner("rare") : banner("rare") + banner("normal")}`;
+  }
+  if (adTab === "detail") {
+    const grid = (list, show) => `<div class="ad-grid">${list.map((src, index) => `<div class="ad-cell">${src ? `<img src="${esc(src)}" alt="" />` : ""}${index === 1 && show ? "<em>품절</em>" : ""}</div>`).join("")}</div>`;
+    return `<div class="ad-top">구성</div>
+      <p class="ad-cap">일반 상품</p>${grid(s.cards.slice(0, 3), d.showNormalCardSoldout)}
+      <p class="ad-cap">레어 상품</p>${grid(s.cards.slice(3, 6), d.showRareCardSoldout)}
+      <p class="ad-note">가운데 카드가 다 나갔다고 가정한 예시예요.</p>`;
+  }
+  const rareFirst = d.homeOrder !== "normal-first";
+  return `<div class="ad-top">포토카드</div>${rareFirst ? adRareSection(s) + adNormalSection(s) : adNormalSection(s) + adRareSection(s)}`;
+}
+
+// 설정 한 줄. kind: num | text | yes(보여 줄까요) | pick(둘 중 하나)
+function adRow(label, key, kind, opt = {}) {
+  const d = appDisplayDraft;
+  let control = "";
+  if (kind === "num") control = `<span class="unit"><input type="number" data-app-display="${key}" ${opt.attrs || ""} value="${Number(d[key]) || ""}" />${opt.unit || ""}</span>`;
+  else if (kind === "text") control = `<input type="text" data-app-display="${key}" value="${esc(d[key] ?? "")}" placeholder="${esc(DEFAULT_DISPLAY[key] || "")}" />`;
+  else if (kind === "yes") control = `<select data-app-display-yes="${key}"><option value="1" ${d[key] ? "selected" : ""}>${opt.on || "보여 줘요"}</option><option value="0" ${d[key] ? "" : "selected"}>${opt.off || "숨겨요"}</option></select>`;
+  else control = `<select data-app-display="${key}">${opt.options.map(([value, text]) => `<option value="${value}" ${d[key] === value ? "selected" : ""}>${text}</option>`).join("")}</select>`;
+  return `<label class="set-row"><span>${label}${opt.help ? `<small>${opt.help}</small>` : ""}</span>${control}</label>`;
 }
 
 function renderAppDisplay() {
   if (!appDisplayDraft) appDisplayDraft = displaySetting();
   const d = appDisplayDraft;
-  const s = adSample();
-  const rareFirst = d.homeOrder !== "normal-first";
-  const normalFirst = d.artistOrder !== "rare-first";
-  const banner = (kind) => kind === "rare"
-    ? `<div class="ad-banner rare"><div><b>${esc(d.rareTitle || "레어 랜덤")}</b><span>13,000 TP</span><span class="ad-kinds ${d.showArtistKinds ? "" : "off"}">특전 3종</span></div>${adFan(s.rareA.backs)}</div>`
-    : `<div class="ad-banner"><div><b>${esc(d.normalTitle || "일반 랜덤")}</b><span>12,000 TP</span><span class="ad-kinds ${d.showArtistKinds ? "" : "off"}">포토카드 13종</span></div><div class="ad-shelf small">${s.normal.covers.slice(0, 2).map((src) => `<img src="${esc(insightImg(src))}" alt="" />`).join("")}</div></div>`;
   const changed = JSON.stringify(d) !== JSON.stringify(displaySetting());
+  const group = (id, title, rows) => `<section class="ad-group ${adTab === id ? "on" : ""}" data-ad-sec="${id}"><h3>${title}</h3>${rows.join("")}</section>`;
+  const tabs = [["home", "홈"], ["artist", "가수 화면"], ["detail", "상품 상세"]];
   document.getElementById("main").innerHTML = `
     <div class="form-head">
-      <h2>앱 화면 설정</h2>
+      <p class="hint">손님 앱에 보이는 모습을 정해요. 값을 고치면 오른쪽 미리보기가 바뀌고, <b>저장하기</b>를 눌러야 앱에 반영돼요.</p>
       <div class="actions">
         <button class="text-btn" type="button" data-app-display-reset>기본값으로</button>
         <button class="save" type="button" data-app-display-save ${changed ? "" : "disabled"}>저장하기</button>
       </div>
     </div>
-    <p class="hint">손님 앱에 보이는 순서대로예요. <b>보임/숨김</b>을 누르면 그 항목을 켜고 꺼요. 저장하면 같은 브라우저의 손님 앱에 반영돼요.</p>
-    <div class="ad-phones">
-      <div class="ad-col">
-        <h4>① 홈 ${adSwap("homeOrder", "섹션 순서 바꾸기")}</h4>
-        <div class="ad-phone">
-          <div class="ad-top">포토카드</div>
-          ${rareFirst ? adRareSection(s) + adNormalSection(s) : adNormalSection(s) + adRareSection(s)}
-          <div class="ad-special"><span>스페셜 상품이 생기면 이 이름으로 나와요</span>${adText("superTitle", "title")}</div>
-        </div>
+    <div class="ad-layout">
+      <div class="ad-settings">
+        ${group("home", "홈", [
+          adRow("무엇을 먼저 보여 줄까요?", "homeOrder", "pick", { options: [["rare-first", "레어 먼저"], ["normal-first", "일반 먼저"]] }),
+          adRow("레어 상품을 몇 개까지 보여 줄까요?", "rareHomeMax", "num", { attrs: 'min="1" max="30"', unit: "개", help: "나머지는 전체보기에서 보여요" }),
+          adRow("레어 상품을 자동으로 넘길까요?", "rareAutoSlide", "yes", { on: "자동으로 넘겨요", off: "넘기지 않아요" }),
+          d.rareAutoSlide ? adRow("몇 초마다 넘길까요?", "rareSlideSeconds", "num", { attrs: 'min="2" max="15"', unit: "초" }) : "",
+          adRow("일반 상품을 한 번에 몇 개 보여 줄까요?", "normalPageSize", "num", { attrs: 'min="1" max="20"', unit: "개", help: "더보기를 누르면 그만큼 더 보여요" }),
+          adRow("레어 전체보기에서 한 번에 몇 개 보여 줄까요?", "rarePageSize", "num", { attrs: 'min="2" max="30" step="2"', unit: "개", help: "두 줄로 보여서 짝수로 적어요" }),
+          adRow("레어 상품에 '특전 N종'을 보여 줄까요?", "showRareKinds", "yes"),
+          adRow("일반 상품에 '포토카드 N종'을 보여 줄까요?", "showNormalKinds", "yes"),
+          adRow("레어 상품이 몇 장 이하로 남으면 알려 줄까요?", "lowStock", "num", { attrs: 'min="1"', unit: "장 이하", help: "상품마다 따로 정한 값이 있으면 그 값을 써요" }),
+          adRow("그때 보여 줄 문구", "lowStockLabel", "text"),
+        ])}
+        ${group("artist", "가수 화면", [
+          adRow("무엇을 먼저 보여 줄까요?", "artistOrder", "pick", { options: [["normal-first", "일반 먼저"], ["rare-first", "레어 먼저"]] }),
+          adRow("상품에 'N종'을 보여 줄까요?", "showArtistKinds", "yes"),
+        ])}
+        ${group("detail", "상품 상세", [
+          adRow("일반 상품에서 다 나간 카드에 '품절'을 보여 줄까요?", "showNormalCardSoldout", "yes"),
+          adRow("레어 상품에서 다 나간 카드에 '품절'을 보여 줄까요?", "showRareCardSoldout", "yes"),
+        ])}
+        ${group("text", "제목과 설명", [
+          adRow("레어 구역 제목", "rareTitle", "text"),
+          adRow("레어 구역 설명", "rareSub", "text", { help: "비우면 안 보여요" }),
+          adRow("일반 구역 제목", "normalTitle", "text"),
+          adRow("일반 구역 설명", "normalSub", "text", { help: "비우면 안 보여요" }),
+          adRow("스페셜 상품 이름", "superTitle", "text", { help: "스페셜 상품이 생기면 쓰여요" }),
+        ])}
       </div>
-      <div class="ad-col">
-        <h4>② 가수 페이지 ${adSwap("artistOrder", "배너 순서 바꾸기")}</h4>
-        <div class="ad-phone">
-          <div class="ad-top">코르티스</div>
-          ${normalFirst ? banner("normal") + banner("rare") : banner("rare") + banner("normal")}
-          <div class="ad-opts"><span>배너의 'N종' ${adEye("showArtistKinds", "가수 페이지 배너 N종")}</span></div>
-        </div>
+      <div class="ad-side">
+        <div class="filters">${tabs.map(([id, label]) => `<button type="button" class="${adTab === id ? "on" : ""}" data-ad-tab="${id}">${label}</button>`).join("")}</div>
+        <div class="ad-phone">${adPreview(adSample())}</div>
+        <p class="ad-note">미리보기예요. 상품 이름과 가격은 예시예요.</p>
       </div>
-      <div class="ad-col">
-        <h4>③ 상품 상세 · 구성</h4>
-        <div class="ad-phone">
-          <div class="ad-top">구성</div>
-          <p class="ad-cap">일반 상품 <span>다 나간 카드에 '품절' ${adEye("showNormalCardSoldout", "일반 상세 품절 표시")}</span></p>
-          <div class="ad-grid">${s.cards.slice(0, 3).map((src, index) => `<div class="ad-cell">${src ? `<img src="${esc(src)}" alt="" />` : ""}${index === 1 && d.showNormalCardSoldout ? "<em>품절</em>" : ""}</div>`).join("")}</div>
-          <p class="ad-cap">레어 상품 <span>다 나간 카드에 '품절' ${adEye("showRareCardSoldout", "레어 상세 품절 표시")}</span></p>
-          <div class="ad-grid">${s.cards.slice(3, 6).map((src, index) => `<div class="ad-cell">${src ? `<img src="${esc(src)}" alt="" />` : ""}${index === 1 && d.showRareCardSoldout ? "<em>품절</em>" : ""}</div>`).join("")}</div>
-          <p class="ad-note">가운데 카드가 다 나갔다고 가정한 예시예요.</p>
-        </div>
-      </div>
-    </div>
-    <details class="ad-texts">
-      <summary>문구 바꾸기 <small>섹션 제목·설명 (자주 바꾸지 않아요)</small></summary>
-      <div class="grid fields">${APP_DISPLAY_TEXTS.map(([key, label, help]) => `
-        <label>${label}<input data-app-display="${key}" value="${esc(d[key] ?? "")}" placeholder="${esc(DEFAULT_DISPLAY[key] || "")}" /><span class="field-help">${help}</span></label>`).join("")}
-      </div>
-    </details>`;
+    </div>`;
 }
 
-// ── 상품 이미지(상품 묶기 편집 화면 아래) ──
+// ── 상품 이미지(판매 상품 편집 화면 아래) ──
 function bundleShelfSection(product) {
   const group = (typeof SHELF_GROUPS !== "undefined" ? SHELF_GROUPS : []).find((entry) => entry.id === product.id);
   const custom = product.shelfCovers;
@@ -380,10 +457,8 @@ document.addEventListener("click", (event) => {
   } else if (target.hasAttribute("data-insight-clear")) {
     Data.remove("stats");
     toast("집계를 지웠어요.");
-  } else if (target.dataset.adSwap) {
-    const key = target.dataset.adSwap;
-    if (key === "homeOrder") appDisplayDraft.homeOrder = appDisplayDraft.homeOrder === "normal-first" ? "rare-first" : "normal-first";
-    else appDisplayDraft.artistOrder = appDisplayDraft.artistOrder === "rare-first" ? "normal-first" : "rare-first";
+  } else if (target.dataset.adTab) {
+    adTab = target.dataset.adTab;
   } else if (target.hasAttribute("data-app-display-save")) {
     Data.put("display", appDisplayDraft || displaySetting());
     toast("화면 설정을 저장했어요.");
@@ -425,11 +500,14 @@ document.addEventListener("click", (event) => {
 
 document.addEventListener("change", async (event) => {
   const el = event.target;
+  // 고친 줄이 속한 묶음의 미리보기로 바꿔 준다(제목·설명은 홈에서 보인다).
+  const adSec = el.closest("[data-ad-sec]")?.dataset.adSec;
+  if (adSec && (el.dataset.appDisplay || el.dataset.appDisplayYes)) adTab = adSec === "text" ? "home" : adSec;
   if (el.dataset.appDisplay) {
     appDisplayDraft[el.dataset.appDisplay] = el.type === "number" ? Math.max(1, Number(el.value) || 1) : el.value;
     render();
-  } else if (el.dataset.appDisplayFlag) {
-    appDisplayDraft[el.dataset.appDisplayFlag] = el.checked;
+  } else if (el.dataset.appDisplayYes) {
+    appDisplayDraft[el.dataset.appDisplayYes] = el.value === "1";
     render();
   } else if (el.matches("[data-insight-period]")) {
     insightPeriod = el.value;

@@ -2210,7 +2210,8 @@ function ownedDetail() {
   const pack = catalog().find((item) => item.artist === card.artist && item.album === card.album);
   // 배송바구니 담기·배송받기는 Ver.02라 카드 상세에서 뺀다.
   const copies = state.owned.filter((item) => sameDesign(item, card));
-  const action = "";
+  // 배송 신청은 준비중으로 둔다(2026-12-04). 누르면 준비 중 안내만 뜬다.
+  const action = `<button type="button" class="ghost" data-soon="배송 신청">배송 신청 · 준비중</button>`;
   const member = card.member ? `<tr><th>멤버</th><td>${esc(card.member)}</td></tr>` : "";
   const back = ownedBackSrc(card);
   const backFace = back

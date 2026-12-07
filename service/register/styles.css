@@ -1147,17 +1147,6 @@ button.save:disabled { opacity: 0.4; }
 
 .fr-receipt { display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px; gap: 8px; align-items: end; }
 .fr-receipt span { padding-bottom: 10px; }
-.fr-design { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
-.fr-design-head { display: flex; align-items: center; gap: 10px; }
-.fr-design-head strong { flex: 1; }
-.fr-sum { font-size: 12px; font-weight: 700; }
-.fr-sum.ok { color: #8fe0ad; }
-.fr-sum.bad { color: var(--danger); }
-.fr-design-list { max-height: 240px; overflow: auto; }
-.fr-design-list table { table-layout: fixed; }
-.fr-design-list th, .fr-design-list td { padding: 6px; font-size: 12px; }
-.fr-design-list th:last-child, .fr-design-list td:last-child { width: 76px; }
-.fr-design-list input { height: 32px; padding: 0 8px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 
 .fr-order-form input { max-width: 180px; height: 36px; }
@@ -1169,11 +1158,9 @@ main > .ohold { display: flex; align-items: center; justify-content: space-betwe
 .order-table.fr-table { table-layout: auto; }
 .oseg button { border: 0; background: transparent; }
 .oseg button.on { background: #fff; color: #111; }
-#fr-lang-wrap select { width: 130px; }
 .fr-groups th:nth-child(3), .fr-groups td:nth-child(3) { width: 96px; }
 .fr-groups th:nth-child(4), .fr-groups td:nth-child(4) { width: 160px; }
 .fr-groups th:last-child, .fr-groups td:last-child { width: 80px; }
-#fr-lang-wrap[hidden] { display: none; }
 
 /* 가맹 발주하기: 그룹 사진 카드 */
 .fr-face { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: #1f1f23 center / cover no-repeat; color: var(--muted); font-size: 12px; font-weight: 700; }
@@ -1194,10 +1181,9 @@ main > .ohold { display: flex; align-items: center; justify-content: space-betwe
 .fr-stepper .text-btn { padding: 0; }
 .fr-stepper input { text-align: center; }
 .fr-total { position: sticky; bottom: 0; z-index: 1; }
-.fr-groups th:nth-child(3), .fr-groups td:nth-child(3) { width: auto; }
-.fr-groups th:nth-child(4), .fr-groups td:nth-child(4) { width: 120px; }
-.fr-groups th:nth-child(5), .fr-groups td:nth-child(5) { width: 96px; }
-.fr-groups th:nth-child(6), .fr-groups td:nth-child(6) { width: 160px; }
+.fr-groups th:nth-child(3), .fr-groups td:nth-child(3) { width: 120px; }
+.fr-groups th:nth-child(4), .fr-groups td:nth-child(4) { width: 96px; }
+.fr-groups th:nth-child(5), .fr-groups td:nth-child(5) { width: 160px; }
 
 /* 품절·입고 확인 */
 .fr-out { color: var(--danger); font-weight: 700; font-size: 11px; }
@@ -1560,3 +1546,106 @@ main > .ohold { display: flex; align-items: center; justify-content: space-betwe
 .be-guide b + p { margin-top: 6px; }
 .be-guide p + b { display: block; margin-top: 14px; }
 .be-title { margin: 2px 0 6px; font-size: 20px; font-weight: 700; }
+
+/* 가맹점 발주: 배송지(가입 주소 보기 + 변경) */
+.fr-ship-view { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.fr-ship-view p { margin: 0; line-height: 1.6; }
+.fr-ship .ochips { margin-top: 12px; }
+
+/* 메뉴 접기(2026-12-04): 매일 쓰는 메뉴는 위에, 나머지는 묶음 제목을 눌러 펼친다. */
+.side-nav button.group { display: flex; align-items: center; justify-content: space-between; width: auto; height: 32px; margin: 14px 0 0; padding: 0 12px; color: var(--muted); font-size: 11px; font-weight: 700; }
+.side-nav button.group::after { content: "▸"; font-size: 10px; }
+.side-nav button.group.open::after { content: "▾"; }
+.side-nav button.group:hover { color: #fff; }
+.nav-sub { display: flex; flex-direction: column; gap: 4px; }
+.nav-sub.is-closed { display: none; }
+.nav-sub button { padding-left: 20px; }
+
+/* 대시보드 할 일 목록 */
+.todo-list { display: grid; gap: 8px; margin: 12px 0 28px; max-width: 760px; }
+.todo { display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px 20px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: inherit; text-align: left; cursor: pointer; }
+.todo:hover { border-color: var(--line); }
+.todo b { min-width: 64px; font-size: 20px; }
+.todo.warn b { color: #ff7a7a; }
+.todo span { flex: 1; display: grid; gap: 2px; font-weight: 700; }
+.todo small { color: var(--muted); font-weight: 400; font-size: 12px; }
+.todo i { font-style: normal; color: var(--muted); }
+.todo-none { padding: 20px; border-radius: 12px; background: var(--surface); color: var(--muted); max-width: 760px; margin: 12px 0 28px; }
+.stats.mini .stat b { font-size: 18px; }
+
+/* 앱 화면 설정(2026-12-04): 왼쪽 설정 목록 + 오른쪽 미리보기 하나 */
+.ad-layout { display: grid; grid-template-columns: minmax(420px, 620px) 340px; gap: 40px; align-items: start; }
+.ad-settings { display: grid; gap: 20px; }
+.ad-group { border: 1px solid var(--line); border-radius: 12px; padding: 4px 20px; }
+.ad-group.on { border-color: #7b6cf6; }
+.ad-group h3 { margin: 14px 0 6px; font-size: 15px; }
+.set-row { display: flex; flex-direction: row; text-align: left; color: inherit; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.set-row > span { flex: 1; display: block; }
+.set-row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.set-row input[type="number"] { width: 80px; }
+.set-row input[type="text"] { width: 240px; }
+.set-row select { width: auto; min-width: 150px; }
+.set-row .unit { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.ad-side { position: sticky; top: 0; }
+.ad-side .filters { margin-bottom: 12px; }
+.ad-side .ad-note { text-align: center; }
+@media (max-width: 1180px) { .ad-layout { grid-template-columns: 1fr; } .ad-side { position: static; max-width: 340px; } }
+
+/* 저장 표시: 고치면 자동으로 저장된다 */
+.autosave { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.autosave.busy { color: #e6b98d; }
+.new-event-form { margin-top: 12px; padding: 12px 16px; border: 1px dashed var(--line); border-radius: 12px; }
+
+/* 발주 상세의 접어 둔 동작(나눠 보내기, 발주 취소) */
+.fr-fold > summary { cursor: pointer; font-weight: 700; color: var(--muted); }
+.fr-fold[open] > summary { color: inherit; margin-bottom: 8px; }
+
+/* 휴대폰(2026-12-04): 가맹점 발주를 휴대폰에서도 할 수 있게. 메뉴는 위쪽 가로 줄, 목록 아래에 상세가 이어진다. */
+@media (max-width: 760px) {
+  html, body { height: auto; min-height: 100%; overflow: visible; }
+  body { display: block; }
+  .office { display: block; height: auto; }
+  .side-nav { position: sticky; top: 0; z-index: 20; width: auto; flex-direction: row; align-items: center; gap: 4px; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); background: var(--bg); overflow-x: auto; white-space: nowrap; }
+  .side-nav .kicker, .side-nav p.group { display: none; }
+  .side-nav button { flex: none; height: 40px; }
+  .side-nav button.group { margin: 0; gap: 6px; }
+  .nav-sub { flex-direction: row; }
+  .nav-sub button { padding-left: 12px; }
+  .office-main { display: block; }
+  .top { flex-wrap: wrap; gap: 8px; min-height: 0; padding: 12px 16px; }
+  h1 { font-size: 20px; line-height: 28px; }
+  .fr-role { flex-wrap: wrap; gap: 8px; margin-left: 0; }
+  .fr-role select { width: auto; max-width: 170px; }
+  .layout, .layout.is-orders, .layout.is-wide { display: block; overflow: visible; }
+  aside, main, #detail { overflow: visible; }
+  aside { border-right: 0; border-bottom: 1px solid var(--line); }
+  main { padding: 16px; gap: 16px; }
+  #detail { border-left: 0; border-top: 8px solid var(--surface); padding: 16px; scroll-margin-top: 64px; }
+  #main table, #detail table { display: block; max-width: 100%; overflow-x: auto; }
+  .stats, .fr-form, .grid.fields, .oship-fields { grid-template-columns: 1fr; }
+  .form-head, .card-head { flex-wrap: wrap; }
+  .osteps-row { flex-direction: column; }
+  .osteps { overflow-x: auto; }
+  .ostep { min-width: 88px; }
+  .ostep-arrow { display: none; }
+  .oviews { padding-left: 0; border-left: 0; }
+  .fr-ship-view { flex-direction: column; align-items: flex-start; }
+  .fr-total { flex-wrap: wrap; }
+  .todo-list, .todo-none { max-width: none; }
+  input, select, textarea { font-size: 16px; } /* 아이폰이 입력 칸을 누를 때 화면을 확대하지 않게 */
+  .save, .text-btn { min-height: 44px; }
+}
+
+/* 표 정렬: 항목(머리글)과 데이터를 모든 표에서 가운데로 맞춘다(2026-12-07). 묶음 구분 줄만 왼쪽 유지. */
+table th, table td { text-align: center !important; }
+table tr.bundle-group-row th { text-align: left !important; }
+table td input:not([type="checkbox"]):not([type="radio"]), table td select { text-align: center; }
+
+/* 매장 재고: 그룹을 열로 펼치지 않는다(2026-12-07). 확인할 그룹 칸은 넓게, 길면 줄바꿈. */
+.fr-grid td.fr-alerts { white-space: normal; }
+.fr-grid th:nth-child(4), .fr-grid td:nth-child(4) { width: 38%; }
+.fr-stocklist { margin: 0 0 16px; }
+.fr-stocklist tfoot td { border-top: 1px solid var(--line); font-weight: 700; padding: 8px 6px; font-size: 13px; }
+.fr-stocklist tfoot td:last-child { font-size: 11px; font-weight: 400; white-space: nowrap; }
+.fr-shipsum { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.fr-paid { color: var(--muted); }

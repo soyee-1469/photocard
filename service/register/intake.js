@@ -389,7 +389,7 @@ function renderIntake() {
       </div>`;
   }
   main.innerHTML = `
-    <div class="form-head"><h2>입고</h2><div class="actions"><button class="text-btn" type="button" data-intake-template>입고표 양식 받기</button></div></div>
+    <div class="form-head"><h2>본사 재고 입고</h2><div class="actions"><button class="text-btn" type="button" data-intake-template>입고표 양식 받기</button></div></div>
     <p class="hint">Mac 스캔 도구의 「기존 카드와 비교」에서 만든 입고 폴더(입고표.xlsx + 이미지/)를 올려요. 엑셀 수량은 이번에 들어온 장수라 재고에 더하기만 해요. 제품번호가 있으면 그 카드에 재고만 더하고, 제품번호가 없으면 제품명으로 기존 카드를 찾아요. 그래도 없으면 새 카드로 제품번호를 자동으로 매겨요.</p>
     ${batch ? "" : `
     <label class="ik-drop" id="intake-drop">

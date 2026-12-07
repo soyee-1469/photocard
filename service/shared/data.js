@@ -25,6 +25,7 @@ const TABLES = {
   stats: "photocard-stats-v1", // 상품 조회·클릭·판매 집계 → product_events
   shippingPolicy: "photocard-shipping-policy-v1", // 배송 정책 → shipping_policies
   ratesConfig: "photocard-rates-config-v1", // 환율 갱신 설정 → app_settings
+  drawRule: "photocard-draw-rule-v1", // 뽑기 확률 설정(등급별 가중치, 남은 장수 반영) → draw_settings(한 행)
   franchise: "photocard-franchise-v1", // 가맹점·발주·매장 재고·기기 매출 → franchise_*
 };
 
@@ -38,6 +39,39 @@ const Data = (() => {
       console.warn(error);
       return null;
     }
+  }
+
+  // 뽑기 확률 규칙. 관리자 '뽑기 확률' 메뉴에서 고친다. 앱 뽑기와 관리자 미리보기가 같은 계산을 쓴다.
+  //   카드가 뽑힐 몫 = 카드 가중치(card.weight, 기본 1) × 등급 가중치 × (남은 장수 반영이면 남은 장수, 아니면 1)
+  //   확률 = 그 카드의 몫 ÷ 지금 뽑을 수 있는 카드(재고 1장 이상)의 몫 합계
+  const DRAW_RULE_DEFAULT = { rarity: { NORMAL: 1, RARE: 1, SUPER_RARE: 1 }, byStock: false };
+  function drawRule() {
+    const saved = readLocal(TABLES.drawRule) || {};
+    const rarity = { ...DRAW_RULE_DEFAULT.rarity, ...(saved.rarity || {}) };
+    Object.keys(rarity).forEach((id) => { rarity[id] = weightOf(Number(rarity[id]), 1, true); });
+    return { rarity, byStock: Boolean(saved.byStock) };
+  }
+  function isTracked(cards) { return cards.some((card) => card.stock !== "" && card.stock != null); }
+  function cardShare(card, rule, tracked) {
+    const own = Number(card.weight);
+    const grade = Number(rule.rarity[card.rarity || "NORMAL"]);
+    const stock = rule.byStock && tracked ? Math.max(0, Number(card.stock) || 0) : 1;
+    return weightOf(own, 1, false) * weightOf(grade, 1, true) * Math.min(stock, 1e6);
+  }
+  // 가중치는 0(또는 0 초과)~1000 사이만 쓴다. 너무 큰 값은 합계가 넘쳐 확률이 깨지므로 잘라 낸다.
+  const WEIGHT_MAX = 1000;
+  function weightOf(value, fallback, allowZero) {
+    if (!Number.isFinite(value) || value < 0 || (!allowZero && value === 0)) return fallback;
+    return Math.min(value, WEIGHT_MAX);
+  }
+  // 지금 뽑을 수 있는 카드와 각 카드의 확률. 몫이 전부 0이면(등급 가중치를 모두 0으로 둔 경우) 같은 확률로 돌아간다.
+  function drawChances(cards, rule = drawRule()) {
+    const tracked = isTracked(cards);
+    const left = tracked ? cards.filter((card) => Number(card.stock) > 0) : cards.slice();
+    let shares = left.map((card) => cardShare(card, rule, tracked));
+    let total = shares.reduce((sum, value) => sum + value, 0);
+    if (total <= 0) { shares = left.map(() => 1); total = left.length; }
+    return left.map((card, i) => ({ card, share: shares[i], chance: total ? shares[i] / total : 0 }));
   }
 
   function keyOf(table) {
@@ -87,18 +121,32 @@ const Data = (() => {
     // 반환: 고른 카드 배열(원본 카드 정보 그대로). 재고가 없으면 빈 배열.
     drawCards({ productId, count, pool }) {
       const cards = pool || [];
-      const tracked = cards.some((card) => card.stock !== "" && card.stock != null);
+      const tracked = isTracked(cards);
       const picked = [];
+      const rule = drawRule();
       for (let i = 0; i < count; i += 1) {
-        const left = tracked ? cards.filter((card) => Number(card.stock) > 0) : cards;
+        const left = drawChances(cards, rule);
         if (!left.length) break;
-        const card = left[Math.floor(Math.random() * left.length)];
+        let at = Math.random();
+        // 소수 오차로 끝까지 못 고른 경우에도 확률이 0인 카드는 고르지 않는다.
+        let card = (left.filter((entry) => entry.chance > 0).pop() || left[left.length - 1]).card;
+        for (const entry of left) {
+          if (!(entry.chance > 0)) continue;
+          at -= entry.chance;
+          if (at < 0) { card = entry.card; break; }
+        }
         if (tracked) card.stock = Math.max(0, Number(card.stock) - 1);
         picked.push(card);
       }
       if (picked.length && tracked) writeStock(productId, cards);
       return picked;
     },
+
+    // 뽑기 확률 규칙과 미리보기 계산(관리자 '뽑기 확률' 메뉴).
+    drawRule,
+    drawWeightMax: WEIGHT_MAX,
+    drawRuleDefault: () => JSON.parse(JSON.stringify(DRAW_RULE_DEFAULT)),
+    drawChances,
 
     // 이 기기에만 남기는 값. 서버로 옮기지 않는다.
     device: {
