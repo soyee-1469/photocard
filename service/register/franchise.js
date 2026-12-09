@@ -43,9 +43,10 @@ const FR_TODO = {
   rejected: "반려했거나 배송 전에 취소한 발주예요.",
   all: "모든 단계를 한 번에 봐요.",
 };
-const FR_HQ_SCREENS = ["fr-stores", "fr-orders", "fr-stock", "fr-sales", "fr-supply"];
+const FR_HQ_SCREENS = ["sales-cal", "fr-stores", "fr-orders", "fr-stock", "fr-sales", "fr-supply"];
 const FR_MY_SCREENS = ["my-dash", "my-order", "my-ship", "my-stock", "my-sales"];
 const FR_TITLES = {
+  "sales-cal": "매출 달력",
   "fr-stores": "가맹점 관리",
   "fr-orders": "발주 관리",
   "fr-stock": "매장 재고",
@@ -236,7 +237,7 @@ setTimeout(() => { if (typeof frSyncGroups === "function") frSyncGroups(); }, 0)
 let frRole = Data.device.get(FR_ROLE_KEY) || "hq"; // "hq" 또는 가맹점 id
 const frUi = {
   storeId: "", orderId: "", orderTab: "list", orderStep: "all", orderStore: "", stockStore: "",
-  salesMonth: frDay().slice(0, 7), salesStore: "", salesKey: "", settleMonth: frDay().slice(0, 7), dashMonth: frDay().slice(0, 7),
+  salesMonth: frDay().slice(0, 7), salesStore: "", salesKey: "", settleMonth: frDay().slice(0, 7), dashMonth: frDay().slice(0, 7), calMonth: frDay().slice(0, 7), calDay: frDay(),
   myOrderId: "", salesDate: frDay(), draftOrder: {}, draftShip: null, pwLink: {},
 };
 (() => {
@@ -403,6 +404,7 @@ function frPaintRole() {
 }
 function frRender() {
   ({
+    "sales-cal": frRenderSalesCal,
     "fr-stores": frRenderStores,
     "fr-orders": frRenderOrders,
     "fr-stock": frRenderStock,
@@ -422,18 +424,11 @@ function frMissingYesterday() {
 }
 // 한 번도 받은 적 없는 그룹(재고 기록 자체가 없음)은 품절이 아니라 "아직 없음"이다(2026-12-07). 경고에서 뺀다.
 function frNeverHad(storeId, groupId) { return !(groupId in (fr.stock?.[storeId] || {})); }
-function frLowPairs() {
-  return fr.franchises.flatMap((store) => store.groups.filter((id) => frStockOf(store.id, id) > 0 && frStockOf(store.id, id) < FR_LOW).map((id) => ({ store, id })));
-}
-function frSoldOutPairs() {
-  return fr.franchises.flatMap((store) => store.groups.filter((id) => frStockOf(store.id, id) <= 0 && !frNeverHad(store.id, id)).map((id) => ({ store, id })));
-}
 // 대시보드 '지금 할 일'에 들어가는 가맹 쪽 일. 숫자가 0인 줄은 대시보드에서 빠진다.
+// 매장 품절·재고 부족은 넣지 않는다(2026-12-09): 발주는 가맹점이 알아서 하고, 부족 알림은 가맹점에 메일·문자로 보낸다(서버 붙을 때).
 function frDashTodos() {
   const count = (status) => fr.orders.filter((order) => order.status === status).length;
   const missing = frMissingYesterday();
-  const low = frLowPairs();
-  const soldOut = frSoldOutPairs();
   const diffOrders = fr.orders.filter(frNeedsSettle);
   const names = (list) => list.map(({ store, id }) => `${store.name} ${frGroupName(id)}`).join(", ");
   const item = (n, label, sub, attrs, warn) => ({ n, label, sub, attrs, warn });
@@ -445,11 +440,69 @@ function frDashTodos() {
     item(count("received"), "송장 적고 보내기", "검수한 가맹 발주 카드를 포장하고 송장을 적어 보내요", 'data-menu="fr-orders" data-fr-step="waiting"'),
     ...diffOrders.map((order) => item(frShortAmount(order) ? frKrw(frShortAmount(order)) : `${frReceiveDiff(order)}장`, "부족분 처리 필요", `${frStoreName(order.franchiseId)} ${order.id} · 환불·추가 발송·차감 중 무엇으로 처리했는지 적어요`, `data-menu="fr-orders" data-fr-open-order="${esc(order.id)}"`, true)),
     item(missing.length, "어제 판매 수량을 안 넣은 매장", missing.map((store) => store.name).join(", "), 'data-menu="fr-sales"'),
-    item(soldOut.length, "매장 품절", names(soldOut), 'data-menu="fr-stock"', true),
-    item(low.length, `매장 재고 부족 (${FR_LOW}장 미만)`, names(low), 'data-menu="fr-stock"'),
   ];
 }
-function frDashFacts() { return []; } // 이번 달 숫자는 아래 "월별 매출"로 옮겼다(2026-12-07).
+function frDashFacts() { return []; }
+/* ---------- 본사 대시보드 ②④ (2026-12-09) ----------
+   ② 어제·오늘·이번 달: 매일 들어와서 먼저 보는 숫자. 이번 달은 지난달 같은 날짜까지와 비교한다.
+   ④ 최근 7일 잘 팔린 것: 앱 상품(결제 장수)과 매장 그룹(기기 판매 장수) 상위 3개. 입고·발주를 정할 근거다.
+   frAppPurchases·frMonthSalesRows·frPayRows는 날짜 앞부분으로 거르므로 하루(YYYY-MM-DD)를 넣어도 된다. */
+function frDayTotals(prefix, upTo) {
+  const until = (date) => !upTo || String(date || "").slice(0, 10) <= upTo;
+  const app = frAppPurchases(prefix).filter((order) => until(order.purchasedOn));
+  const sales = frMonthSalesRows(prefix).filter((row) => until(row.date));
+  const pay = frPayRows(prefix).filter((order) => until(order.requestedOn));
+  return {
+    appTp: app.reduce((sum, order) => sum + Number(order.price || 0), 0),
+    appQty: app.reduce((sum, order) => sum + Number(order.count || 0), 0),
+    salesQty: sales.reduce((sum, row) => sum + row.qty, 0),
+    frAmount: pay.reduce((sum, order) => sum + Number(order.total || 0), 0),
+    frPaid: pay.filter((order) => order.paidOn).reduce((sum, order) => sum + Number(order.total || 0), 0),
+  };
+}
+function frDashSales() {
+  const today = frDay();
+  const yesterday = frDay(-1);
+  const month = today.slice(0, 7);
+  const [year, mon, day] = today.split("-").map(Number);
+  const last = new Date(year, mon - 2, 1);
+  const lastMonth = `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, "0")}`;
+  const lastDays = new Date(year, mon - 1, 0).getDate();
+  const lastUpTo = `${lastMonth}-${String(Math.min(day, lastDays)).padStart(2, "0")}`;
+  const t = frDayTotals(today), y = frDayTotals(yesterday), m = frDayTotals(month), p = frDayTotals(lastMonth, lastUpTo);
+  const change = (now, before) => {
+    if (!before) return now ? `<em class="dash-up">지난달 같은 기간 0 → 새로 생김</em>` : `<em class="dim">지난달 같은 기간도 0</em>`;
+    const pct = Math.round(((now - before) / before) * 100);
+    return `<em class="${pct >= 0 ? "dash-up" : "dash-down"}">지난달 같은 기간보다 ${pct >= 0 ? "▲" : "▼"} ${Math.abs(pct)}%</em>`;
+  };
+  const card = (label, key, fmt, extra = "") => `<div class="stat dash-sale">
+      <span>${label}</span>
+      <b>${fmt(m[key])}</b>
+      <small>이번 달 (${month.slice(5)}월 1일~오늘)</small>
+      <p class="dash-days"><span>오늘 <strong>${fmt(t[key])}</strong></span><span>어제 <strong>${fmt(y[key])}</strong></span></p>
+      ${change(m[key], p[key])}${extra}
+    </div>`;
+  return `
+    <div class="stats dash-sales">
+      ${card("앱 뽑기 매출", "appTp", (v) => `${frNum(v)} TP`, `<small class="dim">이번 달 ${frNum(m.appQty)}장 뽑힘</small>`)}
+      ${card("매장 기기 판매", "salesQty", (v) => `${frNum(v)}장`, `<small class="dim">매장이 매일 입력한 수량</small>`)}
+      ${card("가맹 발주 금액", "frAmount", frKrw, `<small class="dim">이번 달 입금 확인 ${frKrw(m.frPaid)} · 미확인 ${frKrw(m.frAmount - m.frPaid)}</small>`)}
+    </div>
+    <p class="hint">지금은 이 브라우저 기록만 모은 숫자예요. 서버가 붙으면 실제 전체 숫자로 바뀌어요.</p>`;
+}
+function frDashTop() {
+  const days = Array.from({ length: 7 }, (_, i) => frDay(-i));
+  const tally = (pairs) => [...pairs.reduce((map, [name, qty]) => map.set(name, (map.get(name) || 0) + qty), new Map())].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const app = tally(days.flatMap((d) => frAppPurchases(d)).map((order) => [order.productName || order.artist || "상품", Number(order.count || 0)]));
+  const store = tally(days.flatMap((d) => frMonthSalesRows(d)).map((row) => [row.group, row.qty]));
+  const list = (title, rows, menu) => `<div class="dash-top">
+      <h4>${title}</h4>
+      ${rows.length ? `<ol>${rows.map(([name, qty]) => `<li><span>${esc(name)}</span><b>${frNum(qty)}장</b></li>`).join("")}</ol>` : `<p class="dim">최근 7일 기록이 없어요.</p>`}
+      <button class="text-btn" type="button" data-menu="${menu}">자세히 ›</button>
+    </div>`;
+  return `<div class="dash-tops">${list("앱 상품 (뽑힌 장수)", app, "popular")}${list("매장 그룹 (기기 판매 장수)", store, "fr-sales")}</div>`;
+}
+ // 이번 달 숫자는 아래 "월별 매출"로 옮겼다(2026-12-07).
 
 /* ---------- 본사 대시보드: 월별 매출(2026-12-07) ----------
    앱 뽑기 결제(TP)와 가맹 발주 금액(원), 매장 기기 판매 장수를 월별로 모아 보여 주고 엑셀로 내려받는다.
@@ -493,7 +546,7 @@ function frDashMonthly() {
     </div>
     <div class="stats mini">
       ${stat("앱 뽑기 매출", `${frNum(now.appTp)} TP`, `${frNum(now.appQty)}장`)}
-      ${stat("가맹 발주 금액", frKrw(now.frAmount), `${frNum(now.frQty)}장 · 입금 확인 ${frKrw(now.frPaid)}`)}
+      ${stat("가맹 발주 금액", frKrw(now.frAmount), `${frNum(now.frQty)}장 · 입금 확인 ${frKrw(now.frPaid)} · 미확인 ${frKrw(now.frAmount - now.frPaid)}`)}
       ${stat("매장 기기 판매", `${frNum(now.salesQty)}장`, "매장이 입력한 수량")}
     </div>
     <div class="table-wrap"><table class="order-table fr-table fr-month-table">
@@ -1286,11 +1339,111 @@ function frRenderMySales() {
     </div>
     <div class="fr-total"><span>${ft("a_blank")}</span><button class="save" type="button" data-fr="save-sales">${ft(entry ? "a_resave" : "a_save")}</button></div>
     <section class="policy-block">
-      <h3>${ft("a_recent")}</h3>
-      <table class="order-table fr-table"><thead><tr><th>${ft("a_date")}</th><th>${ft("a_qty_col")}</th><th>${ft("a_input_col")}</th></tr></thead>
-      <tbody>${recent.map((day) => { const e = fr.sales?.[store.id]?.[day]; const t = frSalesTotals(e); return `<tr class="${day === date ? "on" : ""}${!e && day !== frDay() ? " is-exc" : ""}" data-fr-sales-day="${day}"><td>${day}</td><td class="num">${e ? `${t.qty}장` : "—"}</td><td>${state(day, e)}</td></tr>`; }).join("")}</tbody></table>
+      <div class="cal-head"><h3>판매 달력</h3>${frCalNav()}</div>
+      <p class="hint">날짜를 누르면 위 입력이 그날로 바뀌어요. 빨간 칸은 입력이 빠진 날이에요.</p>
+      ${frCalendar(frUi.calMonth, (day) => {
+        const e = fr.sales?.[store.id]?.[day];
+        const missing = !e && day < frDay();
+        return { attrs: `data-fr-sales-day="${day}"`, on: day === date, warn: missing, body: e ? `<b>${frNum(frSalesTotals(e).qty)}장</b>` : missing ? `<small>미입력</small>` : "" };
+      })}
     </section>`;
 }
+
+/* ---------- 매출 달력(2026-12-09, 기획 엑셀 '판매 관리 > 달력', '매출 관리 > 달력') ----------
+   본사: 날짜 칸마다 그날 매출 금액 = 앱 뽑기(TP, 1 TP = 1원) + 가맹 발주 금액(발주일 기준, 대시보드와 같은 기준).
+   가맹점: 기기 판매는 금액을 받지 않으므로 장수만 보여 준다. 미래 날짜는 비워 둔다. */
+function frCalMonthShift(month, by) {
+  const [year, mon] = month.split("-").map(Number);
+  const d = new Date(year, mon - 1 + by, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+function frCalNav() {
+  const [year, mon] = frUi.calMonth.split("-").map(Number);
+  return `<div class="cal-nav">
+      <button class="text-btn" type="button" data-cal-move="-1" aria-label="이전 달">‹</button>
+      <label class="cal-month"><b>${year}년 ${mon}월</b><input type="month" data-cal-month value="${esc(frUi.calMonth)}" aria-label="달 고르기" /></label>
+      <button class="text-btn" type="button" data-cal-move="1" aria-label="다음 달">›</button>
+      ${frUi.calMonth !== frDay().slice(0, 7) ? `<button class="text-btn" type="button" data-cal-today>이번 달</button>` : ""}
+    </div>`;
+}
+function frCalendar(month, cellOf) {
+  const [year, mon] = month.split("-").map(Number);
+  const first = new Date(year, mon - 1, 1).getDay();
+  const last = new Date(year, mon, 0).getDate();
+  const today = frDay();
+  const cells = Array.from({ length: first }, () => `<div class="cal-cell blank"></div>`);
+  for (let d = 1; d <= last; d += 1) {
+    const day = `${month}-${String(d).padStart(2, "0")}`;
+    const future = day > today;
+    const cell = future ? { body: "" } : cellOf(day);
+    const weekday = (first + d - 1) % 7;
+    cells.push(`<button type="button" class="cal-cell${cell.on ? " on" : ""}${cell.warn ? " warn" : ""}${day === today ? " today" : ""}${future ? " future" : ""}${weekday === 0 ? " sun" : weekday === 6 ? " sat" : ""}" ${future ? "disabled" : cell.attrs || ""}>
+        <span class="cal-d">${d}</span>${cell.body || ""}</button>`);
+  }
+  return `<div class="cal">${["일", "월", "화", "수", "목", "금", "토"].map((w, i) => `<div class="cal-w${i === 0 ? " sun" : i === 6 ? " sat" : ""}">${w}</div>`).join("")}${cells.join("")}</div>`;
+}
+function frShortWon(value) {
+  if (value >= 10000) return `${(Math.round(value / 1000) / 10).toLocaleString("ko-KR")}만`;
+  return frNum(value);
+}
+function frRenderSalesCal() {
+  const month = frUi.calMonth;
+  const m = frDayTotals(month);
+  const pick = frUi.calDay.startsWith(month) ? frUi.calDay : "";
+  // 칸 하나에 세 줄: 앱 뽑기(원) · 가맹 발주(원) · 매장 기기 판매(장). 입력 안 한 매장은 날짜를 눌렀을 때 아래 상세에만 보여 준다.
+  const stores = fr.franchises.filter((store) => store.status === "active");
+  const entered = (day) => stores.filter((store) => fr.sales?.[store.id]?.[day]).length;
+  const cal = frCalendar(month, (day) => {
+    const t = frDayTotals(day);
+    const line = (kind, label, value) => `<span class="cal-line ${kind}${value ? "" : " zero"}"><i>${label}</i>${value || "—"}</span>`;
+    return {
+      attrs: `data-cal-day="${day}"`,
+      on: day === pick,
+      body: line("app", "앱", t.appTp ? `${frShortWon(t.appTp)}원` : "")
+        + line("fr", "가맹", t.frAmount ? `${frShortWon(t.frAmount)}원` : "")
+        + line("dev", "기기", t.salesQty ? `${frNum(t.salesQty)}장` : ""),
+    };
+  });
+  let detail = `<p class="hint">날짜를 누르면 그날 내역이 여기 나와요.</p>`;
+  if (pick) {
+    const t = frDayTotals(pick);
+    const app = frAppPurchases(pick);
+    const pay = frPayRows(pick);
+    const [, pm, pd] = pick.split("-").map(Number);
+    detail = `
+      <h3>${pm}월 ${pd}일 · 합계 ${frKrw(t.appTp + t.frAmount)}</h3>
+      <div class="stats mini">
+        <div class="stat"><span>앱 뽑기</span><b>${frNum(t.appTp)} TP</b><small class="dim">${app.length}건 · ${frNum(t.appQty)}장</small></div>
+        <div class="stat"><span>가맹 발주</span><b>${frKrw(t.frAmount)}</b><small class="dim">${pay.length}건 · 입금 확인 ${frKrw(t.frPaid)}</small></div>
+        <div class="stat"><span>매장 기기 판매</span><b>${frNum(t.salesQty)}장</b><small class="dim">입력 ${entered(pick)}/${stores.length}곳${entered(pick) < stores.length ? ` · 안 넣은 곳: ${esc(stores.filter((store) => !fr.sales?.[store.id]?.[pick]).map((store) => store.name).join(", "))}` : ""}</small></div>
+      </div>
+      ${pay.length ? `<table class="order-table fr-table"><thead><tr><th>가맹 발주</th><th>매장</th><th class="num">장수</th><th class="num">금액</th><th>입금</th></tr></thead>
+        <tbody>${pay.map((order) => `<tr data-menu="fr-orders" data-fr-open-order="${esc(order.id)}"><td class="id">${esc(order.id)}</td><td>${esc(frStoreName(order.franchiseId))}</td><td class="num">${frQty(order)}장</td><td class="num">${frKrw(order.total)}</td><td>${order.paidOn ? `확인 ${esc(order.paidOn.slice(5))}` : `<span class="fr-low">미확인</span>`}</td></tr>`).join("")}</tbody></table>` : ""}
+      ${app.length ? `<table class="order-table fr-table"><thead><tr><th>앱 뽑기 상품</th><th class="num">장수</th><th class="num">금액</th></tr></thead>
+        <tbody>${app.map((order) => `<tr><td>${esc(order.productName || order.artist || "상품")}</td><td class="num">${frNum(order.count)}장</td><td class="num">${frNum(order.price)} TP</td></tr>`).join("")}</tbody></table>` : ""}`;
+  }
+  document.getElementById("main").innerHTML = `
+    <div class="cal-head">${frCalNav()}
+      <div class="cal-sums">
+        <span class="cal-sum app"><i>앱 뽑기</i><b>${frKrw(m.appTp)}</b></span>
+        <span class="cal-sum fr"><i>가맹 발주</i><b>${frKrw(m.frAmount)}</b></span>
+        <span class="cal-sum dev"><i>매장 기기 판매</i><b>${frNum(m.salesQty)}장</b></span>
+      </div>
+    </div>
+    <p class="hint">앱 = 뽑기 결제(1 TP = 1원) · 가맹 = 가맹 발주 금액(발주일 기준) · 기기 = 매장이 입력한 판매 장수. 지금은 이 브라우저 기록만 모은 숫자예요.</p>
+    ${cal}
+    <section class="cal-detail">${detail}</section>`;
+}
+document.addEventListener("click", (event) => {
+  const move = event.target.closest("[data-cal-move]");
+  if (move) { frUi.calMonth = frCalMonthShift(frUi.calMonth, Number(move.dataset.calMove)); render(); return; }
+  if (event.target.closest("[data-cal-today]")) { frUi.calMonth = frDay().slice(0, 7); frUi.calDay = frDay(); render(); return; }
+  const day = event.target.closest("[data-cal-day]");
+  if (day) { frUi.calDay = day.dataset.calDay; render(); }
+});
+document.addEventListener("change", (event) => {
+  if (event.target.matches?.("[data-cal-month]")) { frUi.calMonth = event.target.value || frDay().slice(0, 7); render(); }
+});
 
 /* ---------- 이벤트 ---------- */
 

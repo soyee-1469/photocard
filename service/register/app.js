@@ -2125,6 +2125,11 @@ function renameCategoryValue(category, listName, index, next, apply) {
   apply(before, after);
 }
 
+// 대시보드(2026-12-09): 들어오자마자 볼 순서대로 ① 지금 할 일 ② 어제·오늘·이번 달 ③ 본사 재고 경고 ④ 최근 7일 잘 팔린 것 ⑤ 월별 매출(접힘).
+let dashMonthsOpen = false;
+document.addEventListener("toggle", (event) => {
+  if (event.target.matches?.("[data-dash-months]")) dashMonthsOpen = event.target.open;
+}, true);
 function renderDash() {
   const ordersOf = (status) => orders.filter((order) => order.status === status).length;
   const todo = (n, label, sub, attrs, warn) => ({ n, label, sub, attrs, warn });
@@ -2133,24 +2138,41 @@ function renderDash() {
     todo(ordersOf("preparing"), "배송 준비 중", "송장을 넣고 발송 처리해요", 'data-menu="orders" data-filter="preparing"'),
     todo(orders.filter(hasException).length, "문제 주문", "보류·지연·반송된 주문이에요", 'data-menu="orders" data-filter="exception"', true),
     ...frDashTodos(),
-    todo(stockShortCount(), "재고 0장 카드", "뽑기에서 빠져 있어요", 'data-menu="cards"'),
   ].filter((item) => item.n);
-  const soldOut = products.filter((item) => !item.deletedAt && item.status === "out").length;
-  const facts = [["배송중", `${ordersOf("shipped")}건`], ["품절로 둔 상품", `${soldOut}개`], ...frDashFacts()];
-  // 넓은 화면에서는 두 단: 왼쪽은 현황과 월별 매출, 오른쪽은 좁은 지금 할 일. 좁으면 한 줄로 쌓인다(2026-12-07).
+  // 본사(앱) 재고: 판매중 상품 중 남은 장수가 기준 이하인 것. 기준은 상품별 값, 없으면 앱 화면 설정의 기본값.
+  const lowBase = Number(displaySetting().lowStock) || 5;
+  const lowProducts = activeBundles().filter((product) => product.status === "on")
+    .map((product) => ({ product, left: bundleStock(product), limit: Number(product.lowStock) || lowBase }))
+    .filter((row) => row.left <= row.limit).sort((a, b) => a.left - b.left);
+  const hqWarn = [
+    ...lowProducts.map(({ product, left }) => todo(`${left}장`, bundleTitle(product), left ? "본사 재고가 얼마 안 남았어요. 입고를 준비해요" : "본사 재고가 다 떨어졌어요", `data-open-bundle="${escapeAttr(product.id)}"`, !left)),
+    todo(stockShortCount(), "재고 0장 카드", "뽑기에서 빠져 있어요", 'data-menu="cards"'),
+  ].filter((item) => item.n && item.n !== "0");
+  const todoButtons = (list) => `<div class="todo-list">${list.map((item) => `
+          <button type="button" class="todo${item.warn ? " warn" : ""}" ${item.attrs}><b>${esc(String(item.n))}</b><span>${esc(item.label)}<small>${esc(item.sub)}</small></span><i>›</i></button>`).join("")}</div>`;
   document.getElementById("main").innerHTML = `
     <div class="dash-grid">
-      <section class="dash-col">
-        <h3>현황</h3>
-        <div class="stats mini dash-facts">${facts.map(([label, value]) => `<div class="stat"><span>${label}</span><b>${esc(String(value))}</b></div>`).join("")}</div>
-        ${frDashMonthly()}
-      </section>
       <section class="dash-col dash-todo">
-        <h3>지금 할 일 <small class="dim">${todos.length}가지</small></h3>
-        ${todos.length ? `<div class="todo-list">${todos.map((item) => `
-          <button type="button" class="todo${item.warn ? " warn" : ""}" ${item.attrs}><b>${esc(String(item.n))}</b><span>${esc(item.label)}<small>${esc(item.sub)}</small></span><i>›</i></button>`).join("")}</div>`
-          : `<p class="todo-none">지금 처리할 일이 없어요.</p>`}
+        <h3>① 지금 할 일 <small class="dim">${todos.length}가지</small></h3>
+        ${todos.length ? todoButtons(todos) : `<p class="todo-none">지금 처리할 일이 없어요.</p>`}
       </section>
+      <section class="dash-col">
+        <div class="dash-h"><h3>② 어제·오늘 매출</h3><button class="text-btn" type="button" data-menu="sales-cal">달력으로 보기 ›</button></div>
+        ${frDashSales()}
+      </section>
+      <section class="dash-col">
+        <h3>③ 본사 재고 경고</h3>
+        ${hqWarn.length ? todoButtons(hqWarn) : `<p class="todo-none">본사 재고는 넉넉해요.</p>`}
+        <p class="hint">매장 재고 부족은 가맹점이 보고 발주해요. 서버가 붙으면 가맹점에 메일·문자로 알려요.</p>
+      </section>
+      <section class="dash-col">
+        <h3>④ 최근 7일 잘 팔린 것</h3>
+        ${frDashTop()}
+      </section>
+      <details class="dash-col dash-months" data-dash-months ${dashMonthsOpen ? "open" : ""}>
+        <summary><h3>⑤ 월별 매출</h3><small class="dim">지난 6개월 · 엑셀 내려받기</small></summary>
+        ${frDashMonthly()}
+      </details>
     </div>`;
 }
 
@@ -2735,8 +2757,8 @@ function renderBundles() {
   }
   // 일반과 레어(특전)는 섞이지 않게 묶음별로 보여 주고, 순서는 묶음 안에서만 바꾼다.
   const rowOf = (entry, index, list) => `
-      <tr data-open-bundle="${escapeAttr(entry.id)}">
-        <td class="move-cell"><button type="button" class="mini-move" data-bundle-move="${escapeAttr(entry.id)}" data-dir="-1" ${index === 0 ? "disabled" : ""}>▲</button><button type="button" class="mini-move" data-bundle-move="${escapeAttr(entry.id)}" data-dir="1" ${index === list.length - 1 ? "disabled" : ""}>▼</button></td>
+      <tr data-open-bundle="${escapeAttr(entry.id)}" data-bundle-group="${bundleGroupOf(entry)}" data-bundle-id="${escapeAttr(entry.id)}">
+        <td class="move-cell">${q ? `<span class="bundle-grip off" title="검색 중에는 순서를 바꿀 수 없어요">⠿</span>` : `<span class="bundle-grip" data-bundle-grip title="잡고 위아래로 끌어 순서를 바꿔요" aria-label="끌어서 순서 바꾸기">⠿</span>`}</td>
         <td><b>${escapeAttr(artistName(entry.artistId))}</b></td>
         <td><span class="line-badge ${entry.tier !== "normal" ? "rare" : ""}">${escapeAttr(tierLabelOf(entry.tier))}</span></td>
         <td class="num">${Number(entry.price || 0).toLocaleString("ko-KR")} TP</td>
@@ -2748,7 +2770,7 @@ function renderBundles() {
   const q = bundleQuery.trim().toLowerCase();
   const hit = (entry) => !q || [artistName(entry.artistId), entry.artistId, bundleTitle(entry)].some((text) => String(text || "").toLowerCase().includes(q));
   const rows = BUNDLE_GROUPS.map(([key, label]) => {
-    // 순서(▲▼)는 검색과 상관없이 묶음 전체 기준이라, 검색 중에는 걸러진 줄만 보여 준다.
+    // 순서는 묶음 전체 기준이라, 검색 중에는 걸러진 줄만 보여 주고 끌어 옮기기는 막는다.
     const list = activeBundles().filter((entry) => bundleGroupOf(entry) === key);
     if (!list.filter(hit).length) return "";
     return `<tr class="bundle-group-row"><th colspan="8">${label} <small>${list.length}개</small></th></tr>${list.map((entry, index) => (hit(entry) ? rowOf(entry, index, list) : "")).join("")}`;
@@ -2760,7 +2782,7 @@ function renderBundles() {
         <button class="save" id="save" type="button">이 브라우저에 저장</button>
       </div>
     </div>
-    <p class="hint">가수마다 일반·레어 상품이 자동으로 생겨요. 줄을 누르면 가격·판매·노출을 고치고, ▲▼로 순서를 바꿔요.</p>
+    <p class="hint">가수마다 일반·레어 상품이 자동으로 생겨요. 줄을 누르면 가격·판매·노출을 고치고, 왼쪽 ⠿를 잡고 끌어서 순서를 바꿔요.</p>
     <div class="bundle-tools"><input id="bundle-q" type="search" placeholder="가수 이름으로 찾기" value="${escapeAttr(bundleQuery)}" /></div>
     <div class="table-wrap">
       <table class="product-table bundle-table">
@@ -3030,17 +3052,6 @@ document.body.addEventListener("click", (event) => {
     return;
   }
   // 판매 상품
-  const bundleMove = event.target.closest("[data-bundle-move]");
-  if (bundleMove) {
-    event.stopPropagation();
-    const moving = products.find((entry) => entry.id === bundleMove.dataset.bundleMove);
-    const list = activeBundles().filter((entry) => bundleGroupOf(entry) === bundleGroupOf(moving));
-    const at = list.findIndex((entry) => entry.id === moving.id);
-    const other = list[at + Number(bundleMove.dataset.dir)];
-    if (other) [list[at].sort, other.sort] = [other.sort, list[at].sort];
-    render();
-    return;
-  }
   const sheetButton = event.target.closest("[data-bundle-sheet]");
   if (sheetButton) {
     bundleSheet = bundleSheet === sheetButton.dataset.bundleSheet ? "" : sheetButton.dataset.bundleSheet;
@@ -4049,3 +4060,49 @@ savedSnapshot = catalogSnapshot();
 paintSaveState();
 // 칸을 고치거나 눌러서 값이 바뀌면(다시 그리지 않는 칸 포함) 저장 버튼 상태를 맞춘다.
 ["change", "click"].forEach((type) => document.addEventListener(type, () => setTimeout(paintSaveState)));
+
+// 판매 상품 순서: ⠿를 잡고 끌어서 옮긴다(2026-12-09, ▲▼ 대신). 마우스·손가락 모두 포인터 이벤트로 받는다.
+// 일반과 레어(특전)는 섞이지 않게 같은 묶음 안에서만 움직인다. 놓으면 그 묶음의 순서값을 새 줄 순서대로 다시 나눈다.
+let bundleDrag = null;
+document.addEventListener("pointerdown", (event) => {
+  const grip = event.target.closest("[data-bundle-grip]");
+  if (!grip || event.button !== 0) return;
+  event.preventDefault();
+  const row = grip.closest("tr");
+  try { grip.setPointerCapture(event.pointerId); } catch (error) { /* 잡기 실패해도 문서 이벤트로 따라간다 */ }
+  row.classList.add("is-dragging");
+  document.body.classList.add("is-row-dragging");
+  bundleDrag = { row, group: row.dataset.bundleGroup, moved: false };
+});
+document.addEventListener("pointermove", (event) => {
+  if (!bundleDrag) return;
+  const { row, group } = bundleDrag;
+  const target = [...row.parentElement.querySelectorAll(`tr[data-bundle-group="${group}"]`)].find((other) => {
+    if (other === row) return false;
+    const box = other.getBoundingClientRect();
+    return event.clientY >= box.top && event.clientY <= box.bottom;
+  });
+  if (!target) return;
+  const box = target.getBoundingClientRect();
+  if (event.clientY > box.top + box.height / 2) target.after(row); else target.before(row);
+  bundleDrag.moved = true;
+});
+function endBundleDrag() {
+  if (!bundleDrag) return;
+  const { row, group, moved } = bundleDrag;
+  bundleDrag = null;
+  document.body.classList.remove("is-row-dragging");
+  if (moved) {
+    const order = [...row.parentElement.querySelectorAll(`tr[data-bundle-group="${group}"]`)].map((tr) => tr.dataset.bundleId);
+    const list = activeBundles().filter((entry) => bundleGroupOf(entry) === group);
+    const slots = list.map((entry) => entry.sort).sort((a, b) => a - b);
+    order.forEach((id, i) => { const entry = list.find((item) => item.id === id); if (entry) entry.sort = slots[i]; });
+  }
+  render();
+}
+document.addEventListener("pointerup", endBundleDrag);
+document.addEventListener("pointercancel", endBundleDrag);
+// ⠿를 누른 건 줄 열기가 아니다.
+window.addEventListener("click", (event) => {
+  if (event.target.closest?.(".bundle-grip")) event.stopPropagation();
+}, true);
