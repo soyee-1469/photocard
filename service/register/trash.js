@@ -1,6 +1,9 @@
 // 삭제한 내역(2026-12-07). 무엇을 지우든 바로 없애지 않고 여기 모아 둔다. 자동으로 지우지 않고, 여기서 다시 삭제를 눌러야 완전히 지운다.
 //   · 행사(카드 묶음)·판매 상품·가맹점은 원래 자리에서 '삭제 표시(deletedAt)'만 달고 남는다.
-//   · 배너·공지·가수·가맹 그룹·행사에서 뺀 카드는 통째로 Data "trash"에 옮겨 둔다.
+//   · 가수·가맹 그룹·행사에서 뺀 카드는 통째로 Data "trash"에 옮겨 둔다.
+// 2026-12-09 사용자 결정: 내역에 모으는 건 상품 쪽(가수·행사·카드·판매 상품)과 가맹점·가맹 그룹뿐이다.
+//   앨범·배너·공지·배송 국가·선반 커버 사진은 "정말 삭제?"를 한 번 묻고 바로 지운다(data-ask-delete). 다시 필요하면 새로 등록한다.
+//   예전에 내역에 들어간 배너·공지 등은 되살리기·삭제가 계속 되도록 아래 처리를 남겨 둔다.
 const TRASH_KIND = { pack: "행사 (카드 묶음)", product: "판매 상품", store: "가맹점", banner: "배너", notice: "공지", category: "가수", "fr-group": "가맹 그룹", card: "카드" };
 let trashAsk = "";
 
@@ -104,7 +107,7 @@ function renderTrash() {
     </tr>`;
   };
   document.getElementById("main").innerHTML = `
-    <p class="hint">삭제한 것이 여기 모여요. 되살릴 수 있고, 여기서 <b>삭제</b>를 눌러야 완전히 지워져요.</p>
+    <p class="hint">삭제한 가수·행사·카드·판매 상품·가맹점·가맹 그룹이 여기 모여요. 되살릴 수 있고, 여기서 <b>삭제</b>를 눌러야 완전히 지워져요. 앨범·배너·공지·배송 국가·선반 커버 사진은 여기 오지 않고 바로 지워져요.</p>
     <table class="order-table trash-table">
       <thead><tr><th>종류</th><th>이름</th><th>삭제한 날</th><th></th></tr></thead>
       <tbody>${list.map(row).join("") || `<tr><td class="empty" colspan="4">삭제한 내역이 없어요.</td></tr>`}</tbody>
@@ -131,3 +134,22 @@ document.addEventListener("click", (event) => {
   } else return;
   render();
 });
+
+// 바로 지우는 버튼(data-ask-delete): 첫 번째 누름은 "정말 삭제?"로 바꾸기만 하고, 4초 안에 한 번 더 누르면 지운다.
+window.addEventListener("click", (event) => {
+  const button = event.target.closest?.("[data-ask-delete]");
+  if (!button || button.dataset.armed) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const label = button.textContent;
+  button.dataset.armed = "1";
+  button.classList.add("ask-armed");
+  button.textContent = "정말 삭제?";
+  button.title = "한 번 더 누르면 지워요. 되돌릴 수 없어요";
+  setTimeout(() => {
+    if (!button.isConnected) return;
+    delete button.dataset.armed;
+    button.classList.remove("ask-armed");
+    button.textContent = label;
+  }, 4000);
+}, true);

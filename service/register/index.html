@@ -6,9 +6,22 @@
     <title>포토카드 관리자</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-    <link rel="stylesheet" href="./styles.css?v=145" />
+    <link rel="stylesheet" href="./styles.css?v=154" />
   </head>
   <body>
+    <div class="login" id="login" hidden>
+      <form class="login-box" id="login-form" autocomplete="off">
+        <p class="kicker">포토카드</p>
+        <h1>관리자 로그인</h1>
+        <p class="hint">본사 관리자, 가맹 대표, 매장 계정 모두 여기서 로그인해요. 아이디로 맞는 화면이 열려요.</p>
+        <label>아이디<input name="loginId" autocomplete="off" required /></label>
+        <label>비밀번호<input name="password" type="password" autocomplete="off" /></label>
+        <p class="login-error" data-login-error></p>
+        <button class="save" type="submit">로그인</button>
+        <p class="hint">처음이면 본사가 보낸 비밀번호 설정 링크로 비밀번호를 먼저 정해요. 비밀번호를 잊으면 본사에 문의해 주세요.</p>
+        <p class="login-demo" id="login-demo"></p>
+      </form>
+    </div>
     <div class="office">
     <nav class="side-nav" id="admin-nav">
       <p class="kicker">포토카드 관리자</p>
@@ -44,6 +57,7 @@
         <button type="button" data-menu="fr-supply" data-kind="set">발주 설정</button>
         <button type="button" data-menu="trash" data-kind="set">삭제한 내역</button>
       </div>
+      <button type="button" data-menu="my-all" data-role="store" data-multi hidden>내 매장 전체</button>
       <button type="button" data-menu="my-dash" data-role="store" data-i18n="nav_dash" hidden>대시보드</button>
       <p class="group" data-role="store" data-i18n="nav_g_order" hidden>발주</p>
       <button type="button" data-menu="my-order" data-role="store" data-i18n="nav_order" hidden>발주하기</button>
@@ -59,9 +73,11 @@
       </div>
       <div class="fr-role">
         <span class="fr-who" id="fr-who">관리자</span>
-        <label>보기 전환 <small>목업</small>
-          <select id="fr-role" aria-label="관리자 또는 가맹점 화면"></select>
+        <label hidden>매장
+          <select id="fr-role" aria-label="볼 매장 고르기"></select>
         </label>
+        <button class="text-btn" type="button" data-fr="back-hq" hidden>본사 화면으로</button>
+        <button class="text-btn" type="button" data-fr="logout">로그아웃</button>
       </div>
       <div class="reg-example" id="reg-example" hidden>
         <strong>등록 예시</strong>
@@ -84,6 +100,6 @@
     <script src="../shared/stock-catalog.js?v=13"></script>
     <script src="../shared/data.js?v=4"></script>
     <script src="../shared/common.js?v=12"></script>
-    <script>Data.boot(["./data.js?v=23", "./franchise.js?v=63", "./insights.js?v=12", "./intake.js?v=7", "./trash.js?v=4", "./app.js?v=115", "./guard.js?v=2", "./mobile.js?v=4", "./help.js?v=1"]);</script>
+    <script>Data.boot(["./data.js?v=23", "./franchise.js?v=67", "./insights.js?v=15", "./intake.js?v=9", "./trash.js?v=9", "./app.js?v=120", "./guard.js?v=3", "./mobile.js?v=4", "./help.js?v=1"]);</script>
   </body>
 </html>

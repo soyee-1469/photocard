@@ -380,7 +380,7 @@ function bundleShelfSection(product) {
           ${custom.length ? `
           <div>
             <button type="button" class="text-btn" data-shelf-move="${index}" data-dir="-1" ${index === 0 ? "disabled" : ""}>◀</button>
-            <button type="button" class="text-btn" data-shelf-remove="${index}">빼기</button>
+            <button type="button" class="text-btn" data-shelf-remove="${index}" data-ask-delete>빼기</button>
             <button type="button" class="text-btn" data-shelf-move="${index}" data-dir="1" ${index === list.length - 1 ? "disabled" : ""}>▶</button>
           </div>` : ""}
         </figure>`).join("")}

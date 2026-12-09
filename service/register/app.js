@@ -1184,7 +1184,7 @@ function bannerCard(banner) {
       <div class="actions">
         <button class="text-btn" data-banner-move="${banner.id}" data-dir="-1" type="button">위로</button>
         <button class="text-btn" data-banner-move="${banner.id}" data-dir="1" type="button">아래로</button>
-        <button class="text-btn" data-banner-delete="${banner.id}" type="button">삭제</button>
+        <button class="text-btn" data-banner-delete="${banner.id}" data-ask-delete type="button">삭제</button>
       </div>
     </div>
   </div>`;
@@ -2111,7 +2111,7 @@ function albumRows(artist) {
       <label>앨범명 EN
         <input data-album-en="${index}" value="${escapeAttr(album.nameEn || album.name || "")}" placeholder="JUMP" />
       </label>
-      <button class="text-btn" type="button" data-album-remove="${index}">빼기</button>
+      <button class="text-btn" type="button" data-album-remove="${index}" data-ask-delete>빼기</button>
     </div>`;
   }).join("");
 }
@@ -2379,6 +2379,40 @@ let cardHomeQuery = "";
 function cardHomeHay(...parts) {
   return parts.filter(Boolean).join(" ").toLowerCase().replace(/\s+/g, "");
 }
+// 카드관리 맨 위 '가수별 재고(오늘)'(2026-12-09).
+// 어제까지 재고 + 오늘 입고 − 오늘 판매 = 지금 재고. 지금 재고는 카드 재고 합계이고, 어제까지 재고는 거꾸로 계산한다.
+// 오늘 입고 = 본사 재고 입고 기록(그룹 이름), 오늘 판매 = 앱 뽑기 결제(가수 이름). 이름으로 가수를 찾는다.
+// 서버가 붙으면 재고 변동 기록(입고·판매·수정)을 날짜별로 남겨 그날 마감 재고를 바로 읽는다.
+function artistIdByName(name) {
+  const key = String(name || "").trim().toLowerCase();
+  if (!key) return "";
+  return categories.find((artist) => [artist.id, artist.name, artist.profileName, artist.nameEn].some((value) => String(value || "").trim().toLowerCase() === key))?.id || "";
+}
+function cardStockSummary() {
+  const today = frDay();
+  const rows = new Map();
+  const row = (id) => { if (!rows.has(id)) rows.set(id, { id, now: 0, inToday: 0, soldToday: 0 }); return rows.get(id); };
+  activePacks().forEach((item) => { row(item.artistId).now += item.cards.reduce((n, card) => n + (Number(card.stock) > 0 ? Number(card.stock) : 0), 0); });
+  intakeHistory().filter((entry) => String(entry.at || "").slice(0, 10) === today && entry.server)
+    .forEach((entry) => Object.entries(entry.byGroup || {}).forEach(([group, qty]) => { row(artistIdByName(group) || `?${group}`).inToday += Number(qty || 0); }));
+  frAppPurchases(today).forEach((order) => { row(artistIdByName(order.artist) || `?${order.artist}`).soldToday += Number(order.count || 0); });
+  const list = [...rows.values()].map((r) => ({ ...r, before: r.now - r.inToday + r.soldToday }));
+  if (!list.length) return "";
+  const sum = list.reduce((t, r) => ({ before: t.before + r.before, inToday: t.inToday + r.inToday, soldToday: t.soldToday + r.soldToday, now: t.now + r.now }), { before: 0, inToday: 0, soldToday: 0, now: 0 });
+  const name = (id) => (id.startsWith("?") ? `${id.slice(1)} (가수 등록 안 됨)` : artistName(id));
+  const num = (v, sign = "") => (v ? `${sign}${v.toLocaleString("ko-KR")}` : `<span class="dim">0</span>`);
+  return `
+    <section class="cs-sum">
+      <h3>가수별 재고 <small class="dim">오늘 ${today.slice(5).replace("-", "/")}</small></h3>
+      <div class="table-wrap"><table class="order-table cs-table">
+        <thead><tr><th>가수</th><th class="num">어제까지 재고</th><th class="num">오늘 입고</th><th class="num">오늘 판매</th><th class="num">지금 재고</th></tr></thead>
+        <tbody>${list.map((r) => `<tr><td><b>${escapeAttr(name(r.id))}</b></td><td class="num">${num(r.before)}</td><td class="num cs-in">${num(r.inToday, "+")}</td><td class="num cs-out">${num(r.soldToday, "−")}</td><td class="num"><b>${r.now.toLocaleString("ko-KR")}</b></td></tr>`).join("")}</tbody>
+        <tfoot><tr><td>합계</td><td class="num">${num(sum.before)}</td><td class="num cs-in">${num(sum.inToday, "+")}</td><td class="num cs-out">${num(sum.soldToday, "−")}</td><td class="num"><b>${sum.now.toLocaleString("ko-KR")}</b></td></tr></tfoot>
+      </table></div>
+      <p class="hint">단위는 장. 판매 = 앱에서 뽑힌 장수. 입고는 재고에 실제로 반영된 것만 더해요(지금은 서버 연결 전이라 0).</p>
+    </section>`;
+}
+
 function renderCardHome() {
   const stockOf = (item) => item.cards.reduce((n, card) => n + (Number(card.stock) > 0 ? Number(card.stock) : 0), 0);
   const artists = categories.filter((artist) => activePacks().some((item) => item.artistId === artist.id));
@@ -2430,6 +2464,7 @@ function renderCardHome() {
       </div>
     </div>
     <input class="ch-search" id="card-home-q" value="${escapeAttr(cardHomeQuery)}" placeholder="가수, 앨범, 행사, 멤버, 관리번호(P003)로 찾기" />
+    ${cardStockSummary()}
     <p class="hint">가수를 누르면 앨범과 행사가 펼쳐져요. 행사를 누르면 그 행사의 카드를 고쳐요.</p>
     <div id="ch-list">${blocks || `<p class="empty">등록된 행사가 없어요.</p>`}</div>
     <p class="empty" id="ch-none" hidden>찾는 결과가 없어요.</p>`;
@@ -2487,7 +2522,7 @@ function renderCards() {
     </div>
     <p class="hint">카드는 따로 팔지 않아요. 랜덤 상품 안의 구성이에요. 재고는 수량만 적고, 뽑힐 때 보유 카드가 생겨요.</p>
     <div class="grid">
-      <label class="span-2">연결 상품
+      <label class="span-2">들어 있는 행사 <small class="dim">잘못 들어갔으면 여기서 다른 행사로 옮겨요</small>
         <select data-card-move="${entry.index}">
           ${activePacks().map((item) => `<option value="${item.id}" ${item.id === entry.item.id ? "selected" : ""}>${escapeAttr(artistName(item.artistId))} ${escapeAttr(item.album)} ${escapeAttr(item.eventName || "")}</option>`).join("")}
         </select>
@@ -2555,7 +2590,7 @@ function renderPolicy() {
       <td><input data-zone="${index}" data-zone-field="w250" value="${escapeAttr(zone.w250)}" placeholder="원" /></td>
       <td><input data-zone="${index}" data-zone-field="w500" value="${escapeAttr(zone.w500)}" placeholder="원" /></td>
       <td><input data-zone="${index}" data-zone-field="days" value="${escapeAttr(zone.days)}" placeholder="기간" /></td>
-      <td><button class="text-btn" type="button" data-zone-remove="${index}">빼기</button></td>
+      <td><button class="text-btn" type="button" data-zone-remove="${index}" data-ask-delete>빼기</button></td>
     </tr>`).join("");
   document.getElementById("main").innerHTML = `
     <p class="hint">국가와 무게구간별 배송비를 적어요. 비우면 앱에 미정으로 나와요. 관세는 포함하지 않아요.</p>
@@ -2657,7 +2692,7 @@ function renderNotice() {
       <label class="check">상단 고정<input data-notice-flag="pin" type="checkbox" ${item.pin ? "checked" : ""} /></label>
       <label class="check">팝업<input data-notice-flag="popup" type="checkbox" ${item.popup ? "checked" : ""} /></label>
     </div>
-    <button class="text-btn" id="delete-notice" type="button">삭제</button>`;
+    <button class="text-btn" id="delete-notice" data-ask-delete type="button">삭제</button>`;
 }
 
 function paintHeader() {
@@ -3347,8 +3382,6 @@ document.body.addEventListener("click", (event) => {
     return;
   }
   if (event.target.id === "delete-notice") {
-    const goneNotice = notices.find((item) => item.id === noticeId);
-    if (goneNotice) trashAdd("notice", goneNotice.title || "공지", goneNotice);
     notices = notices.filter((item) => item.id !== noticeId);
     noticeId = notices[0]?.id || "";
     saveNotices();
@@ -3532,8 +3565,6 @@ document.body.addEventListener("click", (event) => {
     return;
   }
   if (event.target.dataset.bannerDelete) {
-    const goneBanner = banners.find((banner) => banner.id === event.target.dataset.bannerDelete);
-    if (goneBanner) trashAdd("banner", goneBanner.title || goneBanner.name || "배너", goneBanner);
     banners = banners.filter((banner) => banner.id !== event.target.dataset.bannerDelete);
     render();
     return;

@@ -1511,7 +1511,7 @@ main > .ohold { display: flex; align-items: center; justify-content: space-betwe
 .ik-drop span { color: var(--muted, #8d8d96); font-size: 13px; }
 .ik-drop.is-over, .ik-drop:hover { border-color: #7b6cf6; background: rgba(123, 108, 246, .06); }
 .ik-alert { padding: 12px 14px; border-radius: 10px; background: rgba(255, 90, 90, .1); border: 1px solid rgba(255, 90, 90, .35); margin: 12px 0; }
-.ik-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+.ik-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
 .ik-summary > div { border: 1px solid var(--line, #2a2a30); border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; }
 .ik-summary span, .ik-summary small { color: var(--muted, #8d8d96); font-size: 12px; }
 .ik-summary b { font-size: 20px; }
@@ -1849,3 +1849,71 @@ body.is-row-dragging, body.is-row-dragging * { cursor: grabbing !important; user
 .cal-sum b { font-size: 17px; margin: 0; }
 @media (max-width: 760px) { .cal-line { font-size: 10px; gap: 2px; } .cal-line i { display: none; } }
 .cal-miss.today { color: var(--muted); }
+
+/* 카드관리 가수별 재고 */
+.cs-sum { margin: 4px 0 20px; display: grid; gap: 8px; }
+.cs-sum h3 { margin: 0; }
+.cs-table td, .cs-table th { padding: 10px 14px; }
+.cs-table tfoot td { font-weight: 700; border-top: 1px solid var(--line); }
+.cs-in { color: #7fdca3; }
+.cs-out { color: #ff9a9a; }
+.cs-table { table-layout: auto; width: 100%; } .cs-table td:first-child, .cs-table th:first-child { max-width: none; width: 30%; overflow: visible; text-overflow: clip; white-space: nowrap; text-align: left; }
+
+/* 입고: 행사 확인 */
+.ik-event { min-width: 220px; }
+.ik-event small { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.ik-event select { width: 100%; max-width: 320px; }
+.ik-event select.ik-need { border-color: #f5a742; }
+.ik-event .ik-warn { color: #f5b866; }
+.ik-state.wait { background: rgba(245,167,66,.2); color: #f5b866; }
+.ik-table tr.is-wait td { background: rgba(245,167,66,.06); }
+.ik-summary .is-wait b { color: #f5b866; }
+
+/* 발주 설정: 보기 전용 목록 + 줄 편집 */
+.fr-sup { max-width: 760px; }
+.fr-sup .fr-sup-row { cursor: pointer; }
+.fr-sup .fr-sup-row:hover td { background: rgba(255,255,255,.03); }
+.fr-sup .fr-sup-row.on td { background: rgba(167,139,250,.12); }
+.fr-sup td.num { text-align: right; font-weight: 700; }
+.fr-sup-edit td { background: rgba(167,139,250,.06); padding: 14px 16px !important; }
+.fr-sup-form { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.fr-sup-form label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); margin: 0; }
+.fr-sup-form label input { width: 180px; }
+.fr-sup-form .fr-face-pick { justify-items: center; cursor: pointer; }
+.fr-sup-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.fr-sup-new { margin-top: 10px; padding: 14px 16px; border-radius: 12px; background: var(--surface); max-width: 760px; box-sizing: border-box; }
+.text-btn.danger { color: #ff8a8a; }
+.fr-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; margin: 0; }
+.fr-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.fr-switch i { position: relative; width: 38px; height: 22px; border-radius: 999px; background: #3a3a42; transition: background .15s; flex: none; }
+.fr-switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+.fr-switch input:checked + i { background: #5fd38d; }
+.fr-switch input:checked + i::after { left: 19px; }
+.fr-switch input:focus-visible + i { outline: 2px solid #a78bfa; outline-offset: 2px; }
+.fr-switch span { font-size: 13px; }
+.fr-sup-more { max-width: 760px; }
+.fr-sup-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.fr-sup-line span { display: grid; gap: 2px; font-weight: 600; }
+.fr-sup-line small { font-weight: 400; font-size: 12px; color: var(--muted); }
+.fr-sup-line select, .fr-sup-line input { width: 200px; }
+.fr-sup td { white-space: nowrap; } .fr-sup-actions { flex-basis: 100%; justify-content: flex-end; }
+.ask-armed { color: #ff8a8a !important; font-weight: 700; }
+
+/* 로그인(목업, 2026-12-09) */
+.login { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: var(--bg, #0b0b0c); padding: 24px; }
+.login[hidden] { display: none; }
+.login-box { width: min(380px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 28px; border-radius: 16px; background: var(--panel, #151517); border: 1px solid var(--line, #2a2a2e); }
+.login-box h1 { margin: 0; font-size: 22px; }
+.login-box label { display: flex; flex-direction: column; gap: 6px; }
+.login-box .save { width: 100%; }
+.login-error { min-height: 1em; margin: 0; color: #ff6b6b; font-size: 13px; }
+.login-demo { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.6; word-break: keep-all; }
+body.logged-out .office { visibility: hidden; }
+.fr-role .text-btn { white-space: nowrap; }
+.fr-role [hidden] { display: none !important; }
+
+/* 가맹점 관리 상세 페이지(2026-12-09): 대표 · 매장 · 매장 계정을 나란히 */
+.fr-page-head { margin-bottom: 12px; }
+.fr-store-page .fr-detail { max-width: 1280px; }
+.fr-store-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; margin-top: 8px; }
+.fr-part { padding: 4px 18px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel, transparent); min-width: 0; }

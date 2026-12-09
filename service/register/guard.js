@@ -46,6 +46,14 @@
     // 저장하면 지킬 것이 없다. 되돌리기도 마찬가지. 기본값 불러오기는 아직 저장 전이다.
     if (target.closest(SAVE) || target.closest("[data-app-display-revert]")) { setTimeout(() => { dirty = false; }, 0); return; }
     if (target.closest("[data-draw-reset], [data-app-display-reset]")) { dirty = true; return; }
+    // 로그아웃·본사 화면으로 돌아가기도 화면을 떠나는 일이다.
+    const leave = target.closest("[data-fr='logout'], [data-fr='back-hq']");
+    if (leave && dirty && hasSave() && !leave.dataset.guardOk) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      ask(() => { dirty = false; leave.dataset.guardOk = "1"; leave.click(); delete leave.dataset.guardOk; });
+      return;
+    }
     const menu = target.closest("[data-menu]");
     if (!menu || !dirty) return;
     if (!hasSave()) { dirty = false; return; }

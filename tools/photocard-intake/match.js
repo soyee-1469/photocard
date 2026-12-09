@@ -2,6 +2,7 @@
 //
 //   node tools/photocard-intake/match.js <새 스캔 폴더>   새 스캔을 기존 P번호와 대조해 보고서를 만든다
 //   node tools/photocard-intake/match.js --test           기존 카드로 시험(한 장씩 빼고 다시 찾기)
+//   node tools/photocard-intake/match.js --events         새 카드에 적을 행사코드 목록
 //
 // 기준(기존 카드) = 프로젝트의 `포토카드 스캔/P###_..._NN_1앞|2뒤.jpg`. P번호 = 카드 한 종류, NN = 같은 카드 n번째 장.
 // 판정은 파일 이름이 아니라 이미지(macOS Vision 특징 벡터)로 한다. 앞면·뒷면을 둘 다 본다
@@ -413,14 +414,42 @@ function applyDecisions(decisions) {
 //   새 카드 = 제품번호 빈칸 + 제품명 → 관리자가 새 번호를 매김. 그래서 제품명은 카드마다 달라야 한다.
 const PACKAGE_ROOT = process.env.PHOTOCARD_PACKAGE_DIR || path.join(process.env.HOME || "", "포토카드 입고");
 const PACKAGED = () => path.join(OUT_DIR, "packaged.json");
-const INTAKE_COLUMNS = ["제품번호", "수령일", "구분", "그룹", "앨범/버전", "멤버", "제품명", "등급", "이번 입고 수량", "앞면 파일", "뒷면 파일", "확신도", "시세(원)", "시세 출처", "시세 확인일", "메모"];
+const INTAKE_COLUMNS = ["제품번호", "수령일", "구분", "그룹", "앨범/버전", "행사코드", "행사명", "행사 종류", "멤버", "제품명", "등급", "이번 입고 수량", "앞면 파일", "뒷면 파일", "확신도", "시세(원)", "시세 출처", "시세 확인일", "메모"];
 // AI 조사 결과(info)에 꼭 있어야 하는 칸
 const NEW_REQUIRED = ["구분", "그룹", "앨범/버전", "멤버", "제품명"];
 
-function missingInfo(entry) {
+// 행사(2026-12-09): 새 카드는 관리자 행사 목록(service/shared/stock-catalog.js 의 ALBUM_UNITS)의 코드로만 적는다.
+// 이름을 직접 쓰면 오타로 같은 카드가 두 행사로 갈릴 수 있어서다. 목록에 없으면 "NEW" + 행사명 + 행사 종류.
+// 서버가 생기기 전이라 관리자에서 새로 만든 행사는 여기 목록에 없다(그때는 NEW로 넘기고 관리자가 골라 준다).
+const CATALOG_FILE = path.join(PROJECT, "service", "shared", "stock-catalog.js");
+const EVENT_TYPE_LABELS = { album: "앨범 수록", pob: "사전예약 특전", fansign: "팬사인 / 영상통화", japan: "일본반 특전", unknown: "기타" };
+function loadEvents() {
+  try {
+    const vm = require("vm");
+    const box = {};
+    vm.runInNewContext(`${fs.readFileSync(CATALOG_FILE, "utf8")}\n;this.units = typeof ALBUM_UNITS !== "undefined" ? ALBUM_UNITS : [];`, box);
+    return box.units.map((u) => ({ code: u.id, artistId: u.artistId, album: u.album || "", name: u.event || "", type: EVENT_TYPE_LABELS[u.eventType] || "기타" }));
+  } catch (error) {
+    return [];
+  }
+}
+function eventProblem(info, events = loadEvents()) {
+  const code = String(info["행사코드"] || "").trim();
+  if (!code) return "행사코드";
+  if (code.toUpperCase() === "NEW") {
+    if (!String(info["행사명"] || "").trim()) return "행사명(새 행사)";
+    if (!Object.values(EVENT_TYPE_LABELS).includes(String(info["행사 종류"] || "").trim())) return "행사 종류(새 행사)";
+    return "";
+  }
+  return events.some((e) => e.code === code) ? "" : `행사코드 ${code}가 목록에 없음`;
+}
+
+function missingInfo(entry, events) {
   if (!entry.info) return ["AI 조사 전"];
   if (entry.info.sameAs) return [];
-  return NEW_REQUIRED.filter((key) => !String(entry.info[key] || "").trim());
+  const missing = NEW_REQUIRED.filter((key) => !String(entry.info[key] || "").trim());
+  const ev = eventProblem(entry.info, events);
+  return ev ? [...missing, ev] : missing;
 }
 
 // 아직 입고 폴더로 안 넘긴 것: 반영한 재고 추가 + 조사가 끝난 새 카드
@@ -439,10 +468,11 @@ function pendingPackage() {
   }
   const queue = readJson(NEW_QUEUE(), []);
   const fresh = queue.filter((entry) => !entry.packaged);
+  const events = loadEvents();
   return {
     stock,
-    ready: fresh.filter((entry) => !missingInfo(entry).length),
-    waiting: fresh.filter((entry) => missingInfo(entry).length).map((entry) => ({ id: entry.id, front: entry.front, back: entry.back, missing: missingInfo(entry) })),
+    ready: fresh.filter((entry) => !missingInfo(entry, events).length),
+    waiting: fresh.filter((entry) => missingInfo(entry, events).length).map((entry) => ({ id: entry.id, front: entry.front, back: entry.back, missing: missingInfo(entry, events) })),
   };
 }
 
@@ -464,6 +494,13 @@ function buildPackage({ date = new Date() } = {}) {
     if (back) row.backs.push(back);
     fs.copyFileSync(path.join(REF_DIR, front), path.join(imgDir, front));
     if (back) fs.copyFileSync(path.join(REF_DIR, back), path.join(imgDir, back));
+  };
+  const events = loadEvents();
+  // 행사코드가 목록 코드면 행사명·종류는 목록 값으로 채운다(사람이 읽는 용도). 있는 카드(재고 추가)는 행사를 비운다: 관리자가 지금 행사 그대로 둔다.
+  const withEvent = (info) => {
+    const code = String(info["행사코드"] || "").trim();
+    const hit = events.find((e) => e.code === code);
+    return hit ? { "행사코드": code, "행사명": hit.name, "행사 종류": hit.type } : { "행사코드": code.toUpperCase() === "NEW" ? "NEW" : code, "행사명": info["행사명"] || "", "행사 종류": info["행사 종류"] || "" };
   };
   const pick = (row) => Object.fromEntries(["구분", "그룹", "앨범/버전", "멤버", "제품명", "등급", "확신도", "시세(원)", "시세 출처", "시세 확인일"].map((k) => [k, row?.[k] ?? ""]));
 
@@ -501,7 +538,7 @@ function buildPackage({ date = new Date() } = {}) {
       const hit = src && cache[keyOf(src)];
       if (hit && name) cache[keyOf(path.join(REF_DIR, name))] = hit;
     }
-    addLine(key, "신규", { ...pick(info), "제품명": title, "메모": info["메모"] || "" }, front, back);
+    addLine(key, "신규", { ...pick(info), ...withEvent(info), "제품명": title, "메모": info["메모"] || "" }, front, back);
     let sheetRow = sheetRowOf(sheet, key);
     if (!sheetRow) {
       sheetRow = { ...Object.fromEntries(sheet.header.map((k) => [k, ""])), ...pick(info), "제품번호": "", "수령일": day, "제품명": title, "수량": "0", "메모": info["메모"] || "", _fronts: [], "등급": info["등급"] || "NORMAL" };
@@ -547,11 +584,12 @@ function buildPackage({ date = new Date() } = {}) {
   };
 }
 
-module.exports = { matchFolder, applyDecisions, selfTest, pendingPackage, buildPackage, INTAKE_COLUMNS, REF_DIR, OUT_DIR, PACKAGE_ROOT, thresholds: { NEAR_FRONT, SAME_PIXEL, DIFF_PIXEL, SAME_BACK } };
+module.exports = { matchFolder, applyDecisions, selfTest, pendingPackage, buildPackage, loadEvents, INTAKE_COLUMNS, REF_DIR, OUT_DIR, PACKAGE_ROOT, thresholds: { NEAR_FRONT, SAME_PIXEL, DIFF_PIXEL, SAME_BACK } };
 
 if (require.main === module) {
   const arg = process.argv[2];
   if (arg === "--test") selfTest();
+  else if (arg === "--events") loadEvents().forEach((e) => console.log(`${e.code}\t${e.artistId} · ${e.album} · ${e.name} (${e.type})`));
   else if (arg) matchFolder(arg).then((out) => { console.log(out.summary); console.log(out.reportFile); });
-  else console.log("사용법: node tools/photocard-intake/match.js <새 스캔 폴더> | --test");
+  else console.log("사용법: node tools/photocard-intake/match.js <새 스캔 폴더> | --test | --events(행사코드 목록)");
 }

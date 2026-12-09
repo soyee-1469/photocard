@@ -19,6 +19,8 @@ const INTAKE_SERVER = {
   // batch.rows 중 ok 인 줄만 넘어온다. 줄마다 images: [{ name, file }] 가 붙어 있다.
   // 해야 할 일(한 트랜잭션): 같은 폴더(batch.name) 반영 기록 확인 → 이미지 업로드(intakeResize 로 줄여서)
   //   → 신규: 새 제품번호를 서버에서 다시 매겨(동시에 올려도 겹치지 않게) cards 행 추가(수량 = 이번 입고 수량), 이미지는 images[].target 이름으로
+  //     넣을 행사 = row.target.packId(기존 행사). row.target.newEvent 면 그 값으로 행사를 먼저 만들고 넣는다(같은 폴더 안 같은 newEvent는 하나만).
+  //     추가 줄은 카드가 지금 있는 행사 그대로다(행사를 바꾸지 않는다).
   //   / 추가: row.code 재고 += 이번 입고 수량 → 반영 기록 남기기
   async apply(batch) {
     return { ok: false, reason: "서버 연결 전이라 재고·이미지는 아직 바뀌지 않았어요. 확인 기록만 남겼어요." };
@@ -125,13 +127,15 @@ function intakeTableToRows(grid) {
 
 // ── 입고표 양식(.xlsx) 내려받기 ──
 // 열은 Mac 스캔 도구(tools/photocard-intake/match.js INTAKE_COLUMNS)가 만드는 입고표와 같다. 바꾸면 둘 다 바꾼다.
-const INTAKE_COLUMNS = ["제품번호", "수령일", "구분", "그룹", "앨범/버전", "멤버", "제품명", "등급", "이번 입고 수량", "앞면 파일", "뒷면 파일", "확신도", "시세(원)", "시세 출처", "시세 확인일", "메모"];
+const INTAKE_COLUMNS = ["제품번호", "수령일", "구분", "그룹", "앨범/버전", "행사코드", "행사명", "행사 종류", "멤버", "제품명", "등급", "이번 입고 수량", "앞면 파일", "뒷면 파일", "확신도", "시세(원)", "시세 출처", "시세 확인일", "메모"];
 const INTAKE_GUIDE = [
   ["칸", "적는 법"],
   ["제품번호", "있는 카드면 P001 처럼 적어요. 새 카드면 비워 두세요. 관리자가 자동으로 매겨요."],
   ["제품명", "카드마다 하나뿐인 이름. 제품번호가 비었을 때 이 이름으로 기존 카드를 찾고, 없으면 새 카드로 등록해요. 예: TWICE_THIS_IS_FOR_Sana_v1"],
   ["구분", "일반 또는 특전"],
   ["그룹 · 앨범/버전 · 멤버", "새 카드는 꼭 적어요. 앨범/버전에는 이름만 적고 근거·추정은 메모에 적어요."],
+  ["행사코드", "새 카드가 들어갈 행사. 관리자 행사 목록의 코드만 적어요(예: cortis-greengreen-everline-ld). 목록에 없는 행사면 NEW. 있는 카드(제품번호 있음)는 지금 행사 그대로라 비워도 돼요."],
+  ["행사명 · 행사 종류", "사람이 알아보라고 적는 이름. 행사코드가 NEW일 때만 새 행사 이름과 종류(앨범 수록 · 사전예약 특전 · 팬사인 / 영상통화 · 일본반 특전 · 기타)로 써요. 새 행사는 관리자가 확인 화면에서 직접 눌러야 만들어져요."],
   ["등급", "NORMAL · RARE · SUPER_RARE"],
   ["이번 입고 수량", "이번에 들어온 장수만(총수량 아님). 재고에 더해져요."],
   ["앞면 파일 · 뒷면 파일", "이미지 폴더 안의 파일 이름. 여러 장이면 쉼표로 이어 적고, 앞면 개수 = 수량 = 뒷면 개수."],
@@ -139,8 +143,8 @@ const INTAKE_GUIDE = [
   [],
   ["예시", ""],
   INTAKE_COLUMNS,
-  ["P001", "2026-12-05", "일반", "CORTIS", "GREENGREEN 스크래치 카드 (미개봉, 핑크 로고)", "스크래치(미개봉)", "CORTIS_GREENGREEN_SCRATCH-PINK", "NORMAL", 2, "P001_CORTIS_GREENGREEN_SCRATCH-PINK_05_1앞.jpg, P001_CORTIS_GREENGREEN_SCRATCH-PINK_06_1앞.jpg", "P001_CORTIS_GREENGREEN_SCRATCH-PINK_05_2뒤.jpg, P001_CORTIS_GREENGREEN_SCRATCH-PINK_06_2뒤.jpg", "높음", "", "", "", "있는 카드 → 재고 +2"],
-  ["", "2026-12-05", "일반", "TWICE", "THIS IS FOR", "Sana", "TWICE_THIS_IS_FOR_Sana_v3", "NORMAL", 1, "NEW_TWICE_THIS_IS_FOR_Sana_v3_01_1앞.jpg", "NEW_TWICE_THIS_IS_FOR_Sana_v3_01_2뒤.jpg", "중간", "3000", "번개장터", "2026-12-05", "새 카드 → 제품번호 자동"],
+  ["P001", "2026-12-05", "일반", "CORTIS", "GREENGREEN 스크래치 카드 (미개봉, 핑크 로고)", "", "", "", "스크래치(미개봉)", "CORTIS_GREENGREEN_SCRATCH-PINK", "NORMAL", 2, "P001_CORTIS_GREENGREEN_SCRATCH-PINK_05_1앞.jpg, P001_CORTIS_GREENGREEN_SCRATCH-PINK_06_1앞.jpg", "P001_CORTIS_GREENGREEN_SCRATCH-PINK_05_2뒤.jpg, P001_CORTIS_GREENGREEN_SCRATCH-PINK_06_2뒤.jpg", "높음", "", "", "", "있는 카드 → 재고 +2"],
+  ["", "2026-12-05", "일반", "TWICE", "THIS IS FOR", "twice-this-is-for", "앨범 수록", "앨범 수록", "Sana", "TWICE_THIS_IS_FOR_Sana_v3", "NORMAL", 1, "NEW_TWICE_THIS_IS_FOR_Sana_v3_01_1앞.jpg", "NEW_TWICE_THIS_IS_FOR_Sana_v3_01_2뒤.jpg", "중간", "3000", "번개장터", "2026-12-05", "새 카드 → 제품번호 자동"],
 ];
 
 function intakeCrc32(bytes) {
@@ -324,10 +328,11 @@ function intakeCheck(rows, files, name) {
     if (missing.length) problems.push(`이미지 폴더에 없는 파일: ${missing.slice(0, 3).join(", ")}${missing.length > 3 ? ` 외 ${missing.length - 3}개` : ""}`);
     if (done) problems.push("이미 반영한 입고 폴더예요");
     const current = known.get(code);
+    const event = intakeEventOf(row, kind, current);
     // 올릴 때 쓸 이름: 파일 이름 맨 앞(P### 또는 NEW)을 정해진 제품번호로 바꾼다.
     const target = (file) => (code ? file.replace(/^(P\d{3,}|NEW)_/, `${code}_`) : file);
     return {
-      ...row, code, excelCode, title, kind, qty, fronts, backs, problems, notes,
+      ...row, code, excelCode, title, kind, qty, fronts, backs, problems, notes, event,
       ok: !problems.length,
       currentStock: kind === "추가" && current ? Number(current.card.stock) || 0 : null,
       currentName: current ? `${artistName(current.pack.artistId)} · ${current.card.member || ""}` : "",
@@ -335,6 +340,57 @@ function intakeCheck(rows, files, name) {
     };
   });
 }
+
+// ── 행사 정하기(2026-12-09) ──
+// 같은 카드가 두 행사로 갈리지 않게: 있는 카드는 지금 행사 그대로(행사 칸을 보지 않는다).
+// 새 카드는 행사코드가 관리자 행사와 정확히 같을 때만 자동. 아니면 '행사 확인 필요'로 멈추고
+// 관리자가 기존 행사를 고르거나 '새 행사 만들기'를 직접 골라야 반영된다. 이름으로 짐작해 붙이지 않는다.
+function intakeEventLabel(pack) {
+  return `${artistName(pack.artistId)} · ${pack.album || "앨범 없음"} · ${pack.eventName || "행사 없음"}`;
+}
+function intakeEventOf(row, kind, current) {
+  if (kind === "추가") return current ? { packId: current.pack.id, auto: true } : null;
+  if (kind !== "신규") return null;
+  const code = String(row["행사코드"] || "").trim();
+  const artistId = artistIdByName(row["그룹"]);
+  const albumText = String(row["앨범/버전"] || "").trim();
+  const albums = [...new Set(activePacks().filter((item) => item.artistId === artistId).map((item) => item.album).filter(Boolean))];
+  const album = albums.filter((name) => albumText.toLowerCase().startsWith(name.toLowerCase())).sort((a, b) => b.length - a.length)[0] || albumText;
+  const typeText = String(row["행사 종류"] || "").trim();
+  const eventType = (EVENT_TYPES.find((type) => type.label === typeText || type.id === typeText) || EVENT_TYPES.find((type) => type.id === "unknown")).id;
+  const draft = { artistId, album, eventName: String(row["행사명"] || "").trim(), eventType };
+  const hit = code && code.toUpperCase() !== "NEW" ? activePacks().find((item) => item.id === code) : null;
+  if (hit) return { packId: hit.id, auto: true };
+  return {
+    packId: "", auto: false, draft,
+    why: !code ? "행사코드가 비어 있어요" : code.toUpperCase() === "NEW" ? "새 행사로 적혀 있어요" : `행사코드 ${code}가 관리자에 없어요`,
+  };
+}
+// 반영해도 되는 줄: 문제 없음 + 행사가 정해짐(자동이거나 관리자가 고름).
+function intakeRowOk(row) {
+  return row.ok && (!row.event || row.event.auto || Boolean(row.event.packId));
+}
+function intakeEventCell(row, index) {
+  if (!row.event) return `<span class="muted">-</span>`;
+  const pack = row.event.packId && row.event.packId !== "new" ? activePacks().find((item) => item.id === row.event.packId) : null;
+  if (row.event.auto) return `${escapeAttr(pack ? intakeEventLabel(pack) : "-")}${row.kind === "추가" ? `<small>있는 카드라 지금 행사 그대로</small>` : ""}`;
+  const { draft } = row.event;
+  const same = activePacks().filter((item) => item.artistId === draft.artistId);
+  const near = (item) => (item.album === draft.album ? 0 : 1);
+  return `<select data-intake-event="${index}" class="${row.event.packId ? "" : "ik-need"}">
+      <option value="">행사를 골라 주세요</option>
+      ${same.sort((a, b) => near(a) - near(b) || String(a.album).localeCompare(String(b.album))).map((item) => `<option value="${escapeAttr(item.id)}" ${row.event.packId === item.id ? "selected" : ""}>${escapeAttr(intakeEventLabel(item))}</option>`).join("")}
+      <option value="new" ${row.event.packId === "new" ? "selected" : ""}>+ 새 행사 만들기: ${escapeAttr(draft.album || "앨범?")} · ${escapeAttr(draft.eventName || "이름 없음")} (${escapeAttr(EVENT_TYPES.find((type) => type.id === draft.eventType)?.label || "기타")})</option>
+    </select><small class="${row.event.packId ? "" : "ik-warn"}">${escapeAttr(row.event.why)}${row.event.packId === "new" ? " · 반영하면 새 행사가 생겨요" : ""}</small>`;
+}
+document.addEventListener("change", (event) => {
+  const select = event.target.closest?.("[data-intake-event]");
+  if (!select || !intakeBatch) return;
+  const row = intakeBatch.rows[Number(select.dataset.intakeEvent)];
+  // 같은 새 카드(같은 제품번호)가 여러 줄이면 같이 정한다.
+  intakeBatch.rows.filter((item) => item === row || (item.kind === "신규" && item.code && item.code === row.code)).forEach((item) => { if (item.event && !item.event.auto) item.event.packId = select.value; });
+  renderIntake();
+});
 
 // ── 화면 ──
 const intakeUrls = new Map();
@@ -351,8 +407,9 @@ function renderIntake() {
   let body = "";
   if (batch?.error) body = `<p class="ik-alert">${escapeAttr(batch.error)}</p>`;
   else if (batch) {
-    const ok = batch.rows.filter((row) => row.ok);
+    const ok = batch.rows.filter(intakeRowOk);
     const bad = batch.rows.filter((row) => !row.ok);
+    const waiting = batch.rows.filter((row) => row.ok && !intakeRowOk(row));
     const sum = (list, kind) => list.filter((row) => row.kind === kind).reduce((n, row) => n + (row.qty || 0), 0);
     const kinds = (list, kind) => list.filter((row) => row.kind === kind).length;
     body = `
@@ -360,22 +417,25 @@ function renderIntake() {
         <div><span>폴더</span><b>${escapeAttr(batch.name)}</b><small>${escapeAttr(batch.sheetName || "")} · 이미지 ${batch.files.size}장</small></div>
         <div><span>재고 추가</span><b>${sum(ok, "추가")}장</b><small>${kinds(ok, "추가")}종</small></div>
         <div><span>신규 카드</span><b>${kinds(ok, "신규")}종</b><small>${sum(ok, "신규")}장</small></div>
+        <div class="${waiting.length ? "is-wait" : ""}"><span>행사 확인 필요</span><b>${waiting.length}줄</b><small>${waiting.length ? "행사를 골라야 반영돼요" : "없어요"}</small></div>
         <div class="${bad.length ? "is-bad" : ""}"><span>문제</span><b>${bad.length}줄</b><small>${bad.length ? "이 줄은 반영하지 않아요" : "없어요"}</small></div>
       </div>
       <div class="table-wrap">
         <table class="ik-table">
-          <thead><tr><th>상태</th><th>제품번호</th><th>구분</th><th>카드</th><th>그룹 · 멤버</th><th>앨범/버전</th><th class="num">이번 입고</th><th class="num">반영 후 재고</th><th>확인할 것</th></tr></thead>
-          <tbody>${batch.rows.map((row) => {
+          <thead><tr><th>상태</th><th>제품번호</th><th>구분</th><th>카드</th><th>그룹 · 멤버</th><th>앨범/버전</th><th>들어갈 행사</th><th class="num">이번 입고</th><th class="num">반영 후 재고</th><th>확인할 것</th></tr></thead>
+          <tbody>${batch.rows.map((row, index) => {
             const firstFront = row.images.find((img) => img.name === row.fronts[0])?.file;
             const firstBack = row.images.find((img) => img.name === row.backs[0])?.file;
+            const wait = row.ok && !intakeRowOk(row);
             const after = !row.ok ? "-" : row.kind === "추가" && row.currentStock != null ? `${row.currentStock} → ${row.currentStock + (row.qty || 0)}장` : row.kind === "신규" ? `${row.qty || 0}장(새로)` : "-";
-            return `<tr class="${row.ok ? "" : "is-bad"}">
-              <td><span class="ik-state ${row.ok ? "ok" : "bad"}">${row.ok ? "정상" : "문제"}</span></td>
+            return `<tr class="${row.ok ? (wait ? "is-wait" : "") : "is-bad"}">
+              <td><span class="ik-state ${row.ok ? (wait ? "wait" : "ok") : "bad"}">${row.ok ? (wait ? "행사 확인" : "정상") : "문제"}</span></td>
               <td><b>${escapeAttr(row.code || row.excelCode || "-")}</b><small>${row.kind === "신규" && row.code ? "자동 번호" : `${row.line}행`}</small></td>
               <td><span class="line-badge ${row.kind === "신규" ? "rare" : ""}">${escapeAttr(row.kind || "-")}</span></td>
               <td><div class="ik-pair">${intakeThumb(firstFront)}${intakeThumb(firstBack)}</div></td>
               <td>${escapeAttr(row["그룹"] || "")} · ${escapeAttr(row["멤버"] || "")}${row.kind === "추가" && row.currentName ? `<small>관리자: ${escapeAttr(row.currentName)}</small>` : ""}</td>
               <td>${escapeAttr(row["앨범/버전"] || "")}</td>
+              <td class="ik-event">${intakeEventCell(row, index)}</td>
               <td class="num">${row.qty || "-"}장</td>
               <td class="num">${after}</td>
               <td>${row.problems.map((p) => `<div class="ik-problem">${escapeAttr(p)}</div>`).join("")}${row.notes.map((n) => `<div class="ik-note">${escapeAttr(n)}</div>`).join("")}${row.problems.length || row.notes.length ? "" : `<span class="muted">-</span>`}</td>
@@ -439,7 +499,8 @@ document.addEventListener("click", async (event) => {
     return;
   }
   if (event.target.closest("[data-intake-apply]")) {
-    const ok = intakeBatch.rows.filter((row) => row.ok);
+    // 줄마다 event: { packId } (기존 행사) 또는 { newEvent: { artistId, album, eventName, eventType } } 를 붙여 넘긴다.
+    const ok = intakeBatch.rows.filter(intakeRowOk).map((row) => ({ ...row, target: row.event?.packId === "new" ? { newEvent: row.event.draft } : { packId: row.event?.packId || "" } }));
     const result = await INTAKE_SERVER.apply({ name: intakeBatch.name, rows: ok });
     const history = intakeHistory();
     history.push({
@@ -447,6 +508,8 @@ document.addEventListener("click", async (event) => {
       at: new Date().toISOString(),
       stock: ok.filter((row) => row.kind === "추가").reduce((n, row) => n + row.qty, 0),
       fresh: ok.filter((row) => row.kind === "신규").length,
+      // 그룹별 이번 입고 장수(신규+추가). 카드관리 '가수별 재고'의 오늘 입고에 쓴다(2026-12-09).
+      byGroup: ok.reduce((map, row) => { const group = String(row["그룹"] || "").trim() || "그룹 없음"; map[group] = (map[group] || 0) + Number(row.qty || 0); return map; }, {}),
       // 새 카드 제품명 → 매긴 번호. 서버 전까지 같은 번호를 다시 매기지 않고, 다음 입고 때 제품명으로 찾는다.
       titles: Object.fromEntries(ok.filter((row) => row.kind === "신규").map((row) => [row.title, row.code])),
       server: Boolean(result.ok),

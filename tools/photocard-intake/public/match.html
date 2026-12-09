@@ -149,7 +149,7 @@
     // 입고 폴더: 반영한 재고 추가 + AI 조사가 끝난 새 카드를 관리자에 올릴 형식으로 묶는다.
     function paintPending(p) {
       if (!p) return;
-      const waiting = p.waiting.length ? `<div class="muted" style="margin-top:6px">AI 조사를 기다리는 새 카드 ${p.waiting.length}장: ${p.waiting.map((w) => esc(w.front)).join(", ")} — 조사가 끝나야 입고 폴더에 들어가요.</div>` : "";
+      const waiting = p.waiting.length ? `<div class="muted" style="margin-top:6px">AI 조사를 기다리는 새 카드 ${p.waiting.length}장: ${p.waiting.map((w) => `${esc(w.front.split("/").pop())} <span style="color:#f5b866">(빠짐: ${esc((w.missing || []).join(", "))})</span>`).join(", ")} — 조사가 끝나야 입고 폴더에 들어가요. 새 카드의 행사는 목록의 행사코드로만 적어요(목록에 없으면 NEW).</div>` : "";
       $("pkg").innerHTML = `<h2>입고 폴더 만들기</h2>
         <div>넘길 준비: <b>재고 추가 ${p.stock}장</b> · <b>새 카드 ${p.ready}장</b>(조사 끝)</div>${waiting}
         <p class="hint">「${esc(p.root)}/입고_날짜/」에 입고표.xlsx 와 이미지/ 폴더를 만들어요. 그 폴더를 관리자 「입고」에 그대로 올리면 돼요. 엑셀 수량은 이번에 들어온 장수예요. 있는 카드는 제품번호가, 새 카드는 제품번호 없이 제품명만 들어가요(번호는 관리자가 매겨요).</p>
