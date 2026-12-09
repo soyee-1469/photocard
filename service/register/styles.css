@@ -1934,3 +1934,11 @@ body.logged-out .office { visibility: hidden; }
 .pf-pin input { letter-spacing: .4em; font-size: 20px; text-align: center; }
 .pf-pin .ochips { justify-content: center; }
 .fr-form input.fr-need { border-color: #ff6b6b; }
+
+/* 메뉴 묶음 이름(상품·가맹·앱 꾸미기·설정)을 위 메뉴와 같은 크기로(2026-12-09) */
+.side-nav button.group { height: 40px; font-size: 14px; font-weight: 700; }
+.side-nav button.group::after { font-size: 12px; }
+.dash-sale > span small, .dash-days small { display: inline; margin: 0; font-size: 12px; color: var(--muted); }
+.dash-days > span { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.dash-days strong { display: inline; }
+.stat.dash-sale > span:first-child { display: flex; flex-direction: row; align-items: baseline; gap: 4px; }

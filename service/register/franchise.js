@@ -640,6 +640,7 @@ function frDayTotals(prefix, upTo) {
     appQty: app.reduce((sum, order) => sum + Number(order.count || 0), 0),
     salesQty: sales.reduce((sum, row) => sum + row.qty, 0),
     frAmount: pay.reduce((sum, order) => sum + Number(order.total || 0), 0),
+    frCount: pay.length,
     frPaid: pay.filter((order) => order.paidOn).reduce((sum, order) => sum + Number(order.total || 0), 0),
   };
 }
@@ -653,23 +654,25 @@ function frDashSales() {
   const lastDays = new Date(year, mon - 1, 0).getDate();
   const lastUpTo = `${lastMonth}-${String(Math.min(day, lastDays)).padStart(2, "0")}`;
   const t = frDayTotals(today), y = frDayTotals(yesterday), m = frDayTotals(month), p = frDayTotals(lastMonth, lastUpTo);
+  // 2026-12-09 사용자: "앱 뽑기 매출 (기간)" 아래 큰 합계, 그 아래 "오늘 (장수) 금액 · 어제 (장수) 금액"만 깔끔하게.
+  // 지난달 비교는 지난달 같은 기간에 숫자가 있을 때만 보여 준다(0이면 % 계산이 안 돼 헷갈렸다).
   const change = (now, before) => {
-    if (!before) return now ? `<em class="dash-up">지난달 같은 기간 0 → 새로 생김</em>` : `<em class="dim">지난달 같은 기간도 0</em>`;
+    if (!before) return "";
     const pct = Math.round(((now - before) / before) * 100);
     return `<em class="${pct >= 0 ? "dash-up" : "dash-down"}">지난달 같은 기간보다 ${pct >= 0 ? "▲" : "▼"} ${Math.abs(pct)}%</em>`;
   };
-  const card = (label, key, fmt, extra = "") => `<div class="stat dash-sale">
-      <span>${label}</span>
+  const range = `${Number(month.slice(5))}/1~${Number(today.slice(5, 7))}/${Number(today.slice(8))}`;
+  const card = (label, key, fmt, day, extra = "") => `<div class="stat dash-sale">
+      <span>${label} <small class="dim">(${range})</small></span>
       <b>${fmt(m[key])}</b>
-      <small>이번 달 (${month.slice(5)}월 1일~오늘)</small>
-      <p class="dash-days"><span>오늘 <strong>${fmt(t[key])}</strong></span><span>어제 <strong>${fmt(y[key])}</strong></span></p>
+      <p class="dash-days"><span>오늘 ${day(t)}</span><span>어제 ${day(y)}</span></p>
       ${change(m[key], p[key])}${extra}
     </div>`;
   return `
     <div class="stats dash-sales">
-      ${card("앱 뽑기 매출", "appTp", (v) => `${frNum(v)} TP`, `<small class="dim">이번 달 ${frNum(m.appQty)}장 뽑힘</small>`)}
-      ${card("매장 기기 판매", "salesQty", (v) => `${frNum(v)}장`, `<small class="dim">매장이 매일 입력한 수량</small>`)}
-      ${card("가맹 발주 금액", "frAmount", frKrw, `<small class="dim">이번 달 입금 확인 ${frKrw(m.frPaid)} · 미확인 ${frKrw(m.frAmount - m.frPaid)}</small>`)}
+      ${card("앱 뽑기 매출", "appTp", (v) => `${frNum(v)} TP`, (d) => `<small>(${frNum(d.appQty)}장)</small> <strong>${frNum(d.appTp)} TP</strong>`)}
+      ${card("매장 기기 판매", "salesQty", (v) => `${frNum(v)}장`, (d) => `<strong>${frNum(d.salesQty)}장</strong>`)}
+      ${card("가맹 발주 금액", "frAmount", frKrw, (d) => `<small>(${frNum(d.frCount)}건)</small> <strong>${frKrw(d.frAmount)}</strong>`, `<small class="dim">입금 확인 ${frKrw(m.frPaid)} · 미확인 ${frKrw(m.frAmount - m.frPaid)}</small>`)}
     </div>
     <p class="hint">지금은 이 브라우저 기록만 모은 숫자예요. 서버가 붙으면 실제 전체 숫자로 바뀌어요.</p>`;
 }
