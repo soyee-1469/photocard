@@ -47,7 +47,7 @@
     if (target.closest(SAVE) || target.closest("[data-app-display-revert]")) { setTimeout(() => { dirty = false; }, 0); return; }
     if (target.closest("[data-draw-reset], [data-app-display-reset]")) { dirty = true; return; }
     // 로그아웃·본사 화면으로 돌아가기도 화면을 떠나는 일이다.
-    const leave = target.closest("[data-fr='logout'], [data-fr='back-hq']");
+    const leave = target.closest("[data-fr='logout'], [data-fr='back-hq'], [data-fr='switch-profile']");
     if (leave && dirty && hasSave() && !leave.dataset.guardOk) {
       event.preventDefault();
       event.stopImmediatePropagation();

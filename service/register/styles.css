@@ -1917,3 +1917,20 @@ body.logged-out .office { visibility: hidden; }
 .fr-store-page .fr-detail { max-width: 1280px; }
 .fr-store-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; margin-top: 8px; }
 .fr-part { padding: 4px 18px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel, transparent); min-width: 0; }
+
+/* 넷플릭스 방식 프로필 고르기(2026-12-09) */
+.pf-box { width: min(720px, 100%); align-items: center; text-align: center; }
+.pf-box[hidden], #login-form[hidden] { display: none; }
+.pf-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; margin: 8px 0; }
+.pf-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 132px; padding: 14px 8px; border: 2px solid transparent; border-radius: 14px; background: transparent; color: inherit; cursor: pointer; }
+.pf-tile:hover:not(:disabled), .pf-tile.on { border-color: var(--accent, #ff4d5a); }
+.pf-tile:disabled { opacity: .45; cursor: not-allowed; }
+.pf-face { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 12px; background: #2d6cdf; font-size: 34px; font-weight: 800; color: #fff; }
+.pf-face.is-owner { background: #e8a33d; }
+.pf-tile small { color: var(--muted); }
+.pf-tile em { font-style: normal; font-size: 12px; color: var(--muted); }
+.pf-pin { display: flex; flex-direction: column; gap: 10px; width: min(280px, 100%); text-align: left; }
+.pf-pin label { display: flex; flex-direction: column; gap: 6px; }
+.pf-pin input { letter-spacing: .4em; font-size: 20px; text-align: center; }
+.pf-pin .ochips { justify-content: center; }
+.fr-form input.fr-need { border-color: #ff6b6b; }

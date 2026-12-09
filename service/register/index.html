@@ -6,14 +6,14 @@
     <title>포토카드 관리자</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-    <link rel="stylesheet" href="./styles.css?v=154" />
+    <link rel="stylesheet" href="./styles.css?v=156" />
   </head>
   <body>
     <div class="login" id="login" hidden>
       <form class="login-box" id="login-form" autocomplete="off">
         <p class="kicker">포토카드</p>
         <h1>관리자 로그인</h1>
-        <p class="hint">본사 관리자, 가맹 대표, 매장 계정 모두 여기서 로그인해요. 아이디로 맞는 화면이 열려요.</p>
+        <p class="hint">본사와 가맹점 모두 여기서 로그인해요. 가맹점은 로그인한 뒤 대표 또는 매장 프로필을 골라요.</p>
         <label>아이디<input name="loginId" autocomplete="off" required /></label>
         <label>비밀번호<input name="password" type="password" autocomplete="off" /></label>
         <p class="login-error" data-login-error></p>
@@ -21,6 +21,7 @@
         <p class="hint">처음이면 본사가 보낸 비밀번호 설정 링크로 비밀번호를 먼저 정해요. 비밀번호를 잊으면 본사에 문의해 주세요.</p>
         <p class="login-demo" id="login-demo"></p>
       </form>
+      <div class="login-box pf-box" id="profile-pick" hidden></div>
     </div>
     <div class="office">
     <nav class="side-nav" id="admin-nav">
@@ -65,6 +66,7 @@
       <p class="group" data-role="store" data-i18n="nav_g_store" hidden>매장</p>
       <button type="button" data-menu="my-stock" data-role="store" data-i18n="nav_stock" hidden>재고 현황</button>
       <button type="button" data-menu="my-sales" data-role="store" data-i18n="nav_sales" hidden>판매 입력</button>
+      <button type="button" data-menu="my-pins" data-role="store" data-owner-only hidden>매장 PIN</button>
     </nav>
     <div class="office-main">
     <header class="top">
@@ -77,6 +79,7 @@
           <select id="fr-role" aria-label="볼 매장 고르기"></select>
         </label>
         <button class="text-btn" type="button" data-fr="back-hq" hidden>본사 화면으로</button>
+        <button class="text-btn" type="button" data-fr="switch-profile" hidden>프로필 바꾸기</button>
         <button class="text-btn" type="button" data-fr="logout">로그아웃</button>
       </div>
       <div class="reg-example" id="reg-example" hidden>
@@ -100,6 +103,6 @@
     <script src="../shared/stock-catalog.js?v=13"></script>
     <script src="../shared/data.js?v=4"></script>
     <script src="../shared/common.js?v=12"></script>
-    <script>Data.boot(["./data.js?v=23", "./franchise.js?v=67", "./insights.js?v=15", "./intake.js?v=9", "./trash.js?v=9", "./app.js?v=120", "./guard.js?v=3", "./mobile.js?v=4", "./help.js?v=1"]);</script>
+    <script>Data.boot(["./data.js?v=23", "./franchise.js?v=71", "./insights.js?v=15", "./intake.js?v=9", "./trash.js?v=9", "./app.js?v=120", "./guard.js?v=4", "./mobile.js?v=4", "./help.js?v=1"]);</script>
   </body>
 </html>

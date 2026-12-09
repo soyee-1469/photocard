@@ -3508,14 +3508,15 @@ function openHaptic(kind) {
 
 // 포장 찢는 소리. 찢기 시작할 때 소리 앞머리가 나오고, 손가락이 움직이는 동안만 이어지다가,
 // 손을 떼면 소리 끝부분이 나와 찢김이 끝나는 순간과 같이 끝난다.
+// 2026-12-09: 사용자가 준 06_tear_b.mp3(2.5초)로 바꿨다. 0.15초까지 무음, 1.35~1.85초에 큰 찢김이 한 번 더 있어 그 부분을 떼는 순간에 쓴다.
 const TEAR_SOUND = {
-  src: "tears/tear.mp3?v=1",
+  src: "fx/tear.mp3?v=1",
   volume: 0.9,
-  start: 0.2, // 초, 파일 앞의 조용한 구간은 건너뛰고 찢는 소리 본체부터 튼다
-  hold: 0.95, // 초, 드래그 중에는 여기까지만 쓴다(뒤는 떼는 순간을 위해 남긴다)
-  loop: [0.45, 0.95], // 끝까지 가도 손가락이 계속 움직이면 이 구간을 돈다
-  bodyEnd: 1.22, // 찢는 소리 본체가 끝나는 곳. 그 뒤는 잔향
-  tailFull: 0.14, // 끝까지 끌고 뗐을 때 남겨 트는 길이
+  start: 0.15, // 초, 파일 앞의 조용한 구간은 건너뛰고 찢는 소리 본체부터 튼다
+  hold: 1.3, // 초, 드래그 중에는 여기까지만 쓴다(뒤는 떼는 순간을 위해 남긴다)
+  loop: [0.4, 1.3], // 끝까지 가도 손가락이 계속 움직이면 이 구간을 돈다
+  bodyEnd: 1.85, // 찢는 소리 본체가 끝나는 곳. 그 뒤는 잔향
+  tailFull: 0.5, // 끝까지 끌고 뗐을 때 남겨 트는 길이(마지막 큰 찢김)
   idle: 120, // ms, 손가락이 멈춘 뒤 소리가 잦아들기까지
 };
 const tearAudio = { ctx: null, buffer: null, voice: null, pos: 0.2, idle: 0 };
@@ -3564,8 +3565,8 @@ function sfxPlay(src, volume = 1, offset = 0, rate = 1) {
 
 // 포장 덱이 부채꼴로 펼쳐질 때 나는 소리. 소리의 정점이 펼쳐지는 도중에 오도록 lead(ms)만큼 먼저 튼다.
 const DECK_FAN_SOUND = { src: "fx/deck-fan.m4a?v=1", volume: 0.9, lead: 200 };
-// 고른 포장이 가운데로 올라오며 한 바퀴 돌 때 나는 휙 소리.
-const PACK_SPIN_SOUND = { src: "fx/pack-spin.mp3?v=1", volume: 0.8 };
+// 카드(포장) 선택 완료 소리. 고른 포장이 가운데로 올라올 때 난다(2026-12-09 사용자가 준 05_select_a.mp3).
+const PACK_SPIN_SOUND = { src: "fx/select.mp3?v=1", volume: 0.9 };
 // 카드가 돌 때 나는 휙 소리. 찢고 나온 카드는 빠르게 돌다 느려지므로 [ms, 음량]으로 점점 작게 여러 번 튼다.
 const CARD_SPIN_SOUND = {
   src: "fx/card-spin.mp3?v=1",
@@ -3576,14 +3577,15 @@ const CARD_SPIN_SOUND = {
 // 카드가 올라와 돌기 직전에 나는 펑 소리.
 // 폭발음(mixkit explosion-hit, 원본 8.4초)의 앞 6.5초를 쓴다. 뒤쪽은 거의 무음이라 잘랐고 마지막 1초는 줄였다.
 // rate 1: 원본 속도 그대로 튼다.
-const CARD_POP_SOUND = { src: "fx/card-boom.m4a?v=3", volume: 0.9, rate: 1 };
+// 2026-12-09: 오픈 때 웅장하고 기대감 있는 소리로 사용자가 준 07_open_d.mp3(3.7초)로 바꿨다.
+const CARD_POP_SOUND = { src: "fx/open.mp3?v=1", volume: 0.85, rate: 1 };
 
 function cardPop() {
   sfxPlay(CARD_POP_SOUND.src, CARD_POP_SOUND.volume, 0, CARD_POP_SOUND.rate);
 }
 
-// 포장을 섞는 동안 나는 카드 섞는 소리. start(초)만큼 앞을 잘라 0.5초쯤 나고, 섞기가 1.2초쯤이라 at(ms)에 두 번 이어 튼다.
-const DECK_SHUFFLE_SOUND = { src: "fx/deck-shuffle.mp3?v=1", volume: 0.8, start: 0.1, at: [210, 730] };
+// 포장을 섞는 동안 나는 카드 섞는 소리(2026-12-09 사용자가 준 03_shuffle_b.mp3). 소리가 1.2초쯤이고 섞기도 1.2초쯤이라 한 번만 튼다.
+const DECK_SHUFFLE_SOUND = { src: "fx/shuffle.mp3?v=1", volume: 0.85, start: 0.03, at: [210] };
 
 // 포장이 터지며 카드가 나올 때 나는 소리(과자 봉지 뜯는 소리를 2배 속도로).
 // at(ms)은 찢기가 끝난 뒤 조각이 떨다가 흩어지는 순간(piece-fly 40%), spreadAt은 2-1-2 펼침에서 포장이 밝아지며 터지는 순간이다.

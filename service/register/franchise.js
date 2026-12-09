@@ -43,7 +43,7 @@ const FR_TODO = {
   all: "모든 단계를 한 번에 봐요.",
 };
 const FR_HQ_SCREENS = ["sales-cal", "fr-stores", "fr-orders", "fr-stock", "fr-sales", "fr-supply"];
-const FR_MY_SCREENS = ["my-all", "my-dash", "my-order", "my-ship", "my-stock", "my-sales"];
+const FR_MY_SCREENS = ["my-all", "my-pins", "my-dash", "my-order", "my-ship", "my-stock", "my-sales"];
 const FR_TITLES = {
   "sales-cal": "매출 달력",
   "fr-stores": "가맹점 관리",
@@ -52,6 +52,7 @@ const FR_TITLES = {
   "fr-sales": "기기 판매",
   "fr-supply": "발주 설정",
   "my-all": "내 매장 전체",
+  "my-pins": "매장 PIN",
   "my-dash": "대시보드",
   "my-order": "발주하기",
   "my-ship": "배송 관리",
@@ -258,39 +259,51 @@ function frMigrateOwners(data) {
     if (devices % 4) { store.devices = Math.ceil(devices / 4) * 4; changed = true; }
   });
   if ("groupPack" in data) { delete data.groupPack; changed = true; }
+  // 매장 계정(매장마다 아이디)은 넷플릭스 방식 프로필 + PIN으로 바꿨다(2026-12-09).
+  [...data.franchises, ...(data.removed || [])].forEach((store) => {
+    if ("loginId" in store) { delete store.loginId; delete store.lastLogin; changed = true; }
+  });
   return changed;
 }
 
 let fr = frLoad();
 setTimeout(() => { if (typeof frSyncGroups === "function") frSyncGroups(); }, 0);
 // 로그인(목업, 2026-12-09): 세션은 이 기기에만 남긴다. 비밀번호는 확인하지 않는다(서버가 생기면 POST /auth/login).
-// { kind: "hq" } · { kind: "owner", id: 대표 id, storeId: 고른 매장, byHq?: 본사가 미리 보는 중 } · { kind: "store", id: 매장 id }
+// { kind: "hq" } · { kind: "owner", id: 대표 id, profile: null | "owner" | 매장 id, storeId: 고른 매장, byHq?: 본사가 미리 보는 중 }
+// 넷플릭스 방식(2026-12-09 사용자 결정): 아이디는 가맹점(대표) 하나. 로그인 뒤 프로필(대표 / 매장들)을 고르고 그 프로필의 PIN 4자리를 넣는다.
+// 대표 프로필 = 자기 매장 전부, 매장 프로필 = 그 매장만. PIN은 대표가 정하고(본사도 모른다), 5번 틀리면 잠긴다. 대표 PIN을 잊으면 본사가 초기화한다.
 const FR_SESSION_KEY = "photocard-admin-session-v1";
 let frSession = Data.device.json(FR_SESSION_KEY) || null;
 let frRole = "hq"; // "hq" 또는 지금 보고 있는 매장 id
 const frUi = {
   storeId: "", orderId: "", orderTab: "list", orderStep: "all", orderStore: "", stockStore: "",
   salesMonth: frDay().slice(0, 7), salesStore: "", salesKey: "", settleMonth: frDay().slice(0, 7), dashMonth: frDay().slice(0, 7), calMonth: frDay().slice(0, 7), calDay: frDay(),
-  myOrderId: "", salesDate: frDay(), draftOrder: {}, draftShip: null, pwLink: {},
+  pick: null, myOrderId: "", salesDate: frDay(), draftOrder: {}, draftShip: null, pwLink: {},
 };
 (() => {
   const as = new URLSearchParams(location.search).get("as");
   const asStore = as && fr.franchises.find((item) => item.id === as);
-  if (asStore) frSession = { kind: "owner", id: asStore.ownerId, storeId: asStore.id, byHq: true };
+  if (asStore) frSession = { kind: "owner", id: asStore.ownerId, profile: "owner", storeId: asStore.id, byHq: true };
+  if (frSession && frSession.kind !== "hq" && frSession.kind !== "owner") frSession = null; // 예전 매장 계정 세션
   frApplySession();
 })();
+// 계약자 이메일은 필수(2026-12-09 사용자): 비밀번호 설정 링크를 이메일로 보낸다.
+function frEmailOk(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim()); }
 function frOwner(id) { return (fr.owners || []).find((item) => item.id === id); }
+function frOwnerStores() { return frSession?.kind === "owner" ? fr.franchises.filter((store) => store.ownerId === frSession.id) : []; }
 function frAccountStores() {
-  if (!frSession || frSession.kind === "hq") return [];
-  if (frSession.kind === "owner") return fr.franchises.filter((store) => store.ownerId === frSession.id);
-  return fr.franchises.filter((store) => store.id === frSession.id);
+  const all = frOwnerStores();
+  if (!frSession?.profile || frSession.profile === "owner") return all;
+  return all.filter((store) => store.id === frSession.profile);
 }
-function frMulti() { return frSession?.kind === "owner" && frAccountStores().length > 1; }
+function frIsOwnerProfile() { return frSession?.kind === "owner" && frSession.profile === "owner"; }
+function frMulti() { return frIsOwnerProfile() && frAccountStores().length > 1; }
+function frPicking() { return frSession?.kind === "owner" && !frSession.profile; }
 function frApplySession() {
   frRole = "hq";
   if (!frSession || frSession.kind === "hq") return;
   const stores = frAccountStores();
-  if (!stores.length) { frSession = null; return; }
+  if (!stores.length) { if (frSession.profile && frSession.profile !== "owner" && frOwnerStores().length) { frSession.profile = null; frApplySession(); return; } frSession = null; return; }
   frRole = stores.some((store) => store.id === frSession.storeId) ? frSession.storeId : stores[0].id;
 }
 function frKeepSession() { Data.device.putJson(FR_SESSION_KEY, frSession); }
@@ -306,19 +319,50 @@ function frLogin(loginId) {
   if (id === "admin") frSession = { kind: "hq" };
   else {
     const owner = (fr.owners || []).find((item) => (item.loginId || "").toLowerCase() === id);
-    const store = owner ? null : fr.franchises.find((item) => (item.loginId || "").toLowerCase() === id);
-    const account = owner || store;
-    if (!account) return "없는 아이디예요.";
-    if (account.status === "inactive") return "사용이 멈춘 계정이에요. 본사에 문의해 주세요.";
-    frSession = owner ? { kind: "owner", id: owner.id } : { kind: "store", id: store.id };
-    if (!frAccountStores().length) { frSession = null; return "운영 중인 매장이 없어요. 본사에 문의해 주세요."; }
-    if (account.status === "pending") account.status = "active"; // 목업: 처음 로그인하면 비밀번호를 정한 것으로 본다
-    account.lastLogin = frNow();
+    if (!owner) return "없는 아이디예요.";
+    if (owner.status === "inactive") return "사용이 멈춘 계정이에요. 본사에 문의해 주세요.";
+    frSession = { kind: "owner", id: owner.id, profile: null };
+    if (!frOwnerStores().length) { frSession = null; return "운영 중인 매장이 없어요. 본사에 문의해 주세요."; }
+    if (owner.status === "pending") owner.status = "active"; // 목업: 처음 로그인하면 비밀번호를 정한 것으로 본다
+    owner.lastLogin = frNow();
     frSave();
   }
   frKeepSession();
   frApplySession();
-  screen = !frIsStore() ? "dash" : frMulti() ? "my-all" : "my-dash";
+  screen = !frIsStore() ? "dash" : "my-dash";
+  frUi.pick = null;
+  // 매장 PIN을 하나도 안 정했으면(혼자 운영) 프로필 고르기 없이 바로 대표로 들어간다.
+  if (frPicking() && !frOwnerStores().some((store) => store.pin)) frEnterProfile("owner");
+  return "";
+}
+// 프로필 고르기 + PIN. 목업이라 PIN을 브라우저 데이터에 둔다. 서버에서는 해시로 저장하고 서버가 확인한다.
+function frPinHolder(target) { return target === "owner" ? frOwner(frSession?.id) : fr.franchises.find((store) => store.id === target); }
+function frEnterProfile(target) {
+  frSession.profile = target;
+  frSession.storeId = target === "owner" ? frSession.storeId : target;
+  frKeepSession();
+  frApplySession();
+  screen = frMulti() ? "my-all" : "my-dash";
+  frUi.pick = null;
+}
+function frTryPin(target, pin, again) {
+  const holder = frPinHolder(target);
+  if (!holder) return "다시 골라 주세요.";
+  if (holder.pinLocked) return target === "owner" ? "잠겼어요. 본사에 대표 PIN 초기화를 요청해 주세요." : "잠겼어요. 대표에게 이 매장 PIN을 다시 정해 달라고 해 주세요.";
+  if (!/^\d{4}$/.test(pin)) return "숫자 4자리를 넣어 주세요.";
+  if (!holder.pin) {
+    if (target !== "owner") return "대표가 아직 이 매장 PIN을 정하지 않았어요.";
+    if (pin !== again) return "두 번 넣은 PIN이 달라요.";
+    holder.pin = pin; // 대표 PIN을 처음 정한다
+  } else if (holder.pin !== pin) {
+    holder.pinFails = (holder.pinFails || 0) + 1;
+    if (holder.pinFails >= 5) holder.pinLocked = true;
+    frSave();
+    return holder.pinLocked ? "5번 틀려서 잠겼어요." : `PIN이 틀렸어요. (${holder.pinFails}/5)`;
+  }
+  holder.pinFails = 0;
+  frSave();
+  frEnterProfile(target);
   return "";
 }
 function frLogout() {
@@ -455,6 +499,7 @@ function frGuardScreen() {
   if (frIsStore() && !FR_MY_SCREENS.includes(screen)) screen = "my-dash";
   if (!frIsStore() && FR_MY_SCREENS.includes(screen)) screen = "dash";
   if (screen === "my-all" && !frMulti()) screen = "my-dash";
+  if (screen === "my-pins" && !frIsOwnerProfile()) screen = "my-dash";
 }
 function frOwns(name) { return FR_HQ_SCREENS.includes(name) || FR_MY_SCREENS.includes(name); }
 function frTitle(name) {
@@ -469,7 +514,7 @@ function frPaintRole() {
   const store = frMe();
   const multi = frMulti();
   document.querySelectorAll("[data-role]").forEach((node) => {
-    node.hidden = node.dataset.role !== (frIsStore() ? "store" : "hq") || (node.dataset.multi !== undefined && !multi);
+    node.hidden = node.dataset.role !== (frIsStore() ? "store" : "hq") || (node.dataset.multi !== undefined && !multi) || (node.dataset.ownerOnly !== undefined && !frIsOwnerProfile());
   });
   document.querySelectorAll("[data-i18n]").forEach((node) => { node.textContent = ft(node.dataset.i18n); });
   const kicker = document.querySelector("#admin-nav .kicker");
@@ -484,24 +529,59 @@ function frPaintRole() {
   const who = document.getElementById("fr-who");
   if (who) {
     const owner = frSession?.kind === "owner" ? frOwner(frSession.id) : null;
-    who.textContent = !frSession ? "" : frSession.byHq ? "본사에서 보는 중" : frSession.kind === "hq" ? "본사 관리자" : owner ? `가맹 대표 · ${owner.name || owner.loginId}` : `매장 계정 · ${store?.name || ""}`;
+    who.textContent = !frSession ? "" : frSession.byHq ? "본사에서 보는 중" : frSession.kind === "hq" ? "본사 관리자" : frIsOwnerProfile() ? `대표 · ${owner?.name || owner?.loginId || ""}` : `매장 · ${store?.name || ""}`;
     who.classList.toggle("is-store", frIsStore());
   }
   const back = document.querySelector("[data-fr='back-hq']");
   if (back) back.hidden = !frSession?.byHq;
+  const swap = document.querySelector("[data-fr='switch-profile']");
+  if (swap) swap.hidden = frSession?.kind !== "owner" || frSession.byHq || !frOwnerStores().some((item) => item.pin);
   frPaintLogin();
 }
 function frPaintLogin() {
   const box = document.getElementById("login");
   if (!box) return;
-  box.hidden = Boolean(frSession);
-  document.body.classList.toggle("logged-out", !frSession);
+  const picking = frPicking();
+  box.hidden = Boolean(frSession) && !picking;
+  document.body.classList.toggle("logged-out", !frSession || picking);
+  document.getElementById("login-form").hidden = picking;
+  const pickBox = document.getElementById("profile-pick");
+  pickBox.hidden = !picking;
+  if (picking) pickBox.innerHTML = frProfilePickHtml();
   const demo = document.getElementById("login-demo");
   if (demo) {
     const owners = (fr.owners || []).filter((owner) => fr.franchises.some((store) => store.ownerId === owner.id));
-    const staff = fr.franchises.filter((store) => store.loginId);
-    demo.innerHTML = `목업이라 비밀번호는 확인하지 않아요. 써 볼 아이디: <b>admin</b> (본사)${owners.map((owner) => ` · <b>${esc(owner.loginId)}</b> (가맹 대표 ${esc(owner.name || "")})`).join("")}${staff.map((store) => ` · <b>${esc(store.loginId)}</b> (매장 계정 ${esc(store.name)})`).join("")}`;
+    demo.innerHTML = `목업이라 비밀번호는 확인하지 않아요. 써 볼 아이디: <b>admin</b> (본사)${owners.map((owner) => ` · <b>${esc(owner.loginId)}</b> (가맹점 ${esc(owner.name || "")})`).join("")}`;
   }
+}
+function frProfilePickHtml() {
+  const owner = frOwner(frSession.id) || {};
+  const tiles = [{ target: "owner", name: "대표", sub: owner.name || "", holder: owner }, ...frOwnerStores().map((store) => ({ target: store.id, name: store.name, sub: "매장", holder: store }))];
+  const pick = frUi.pick;
+  const tile = (item) => {
+    const state = item.holder.pinLocked ? "잠김" : item.holder.pin ? "🔒 PIN" : item.target === "owner" ? "PIN 정하기" : "PIN 없음";
+    const off = !item.holder.pin && item.target !== "owner";
+    return `<button type="button" class="pf-tile ${pick?.target === item.target ? "on" : ""}" data-fr-profile="${esc(item.target)}" ${off ? "disabled" : ""}>
+      <span class="pf-face ${item.target === "owner" ? "is-owner" : ""}">${esc(item.name.slice(0, 1))}</span>
+      <b>${esc(item.name)}</b><small>${esc(item.sub)}</small><em>${state}</em>
+    </button>`;
+  };
+  const holder = pick ? frPinHolder(pick.target) : null;
+  const firstOwner = pick?.target === "owner" && holder && !holder.pin;
+  return `
+    <p class="kicker">${esc(owner.loginId || "")}</p>
+    <h1>누가 쓰나요?</h1>
+    <div class="pf-grid">${tiles.map(tile).join("")}</div>
+    <p class="hint">PIN이 없는 매장은 대표가 '매장 PIN'에서 정하면 열려요.</p>
+    ${pick ? `
+      <form class="pf-pin" id="pin-form" autocomplete="off">
+        <label>${firstOwner ? "대표 PIN을 정해요 (숫자 4자리)" : `${esc(pick.target === "owner" ? "대표" : frStore(pick.target)?.name || "")} PIN`}
+          <input name="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" autofocus /></label>
+        ${firstOwner ? `<label>한 번 더<input name="again" type="password" inputmode="numeric" maxlength="4" autocomplete="off" /></label>` : ""}
+        <p class="login-error">${esc(pick.error || "")}</p>
+        <div class="ochips"><button class="save" type="submit">들어가기</button><button class="text-btn" type="button" data-fr-profile-cancel>취소</button></div>
+      </form>` : ""}
+    <button class="text-btn" type="button" data-fr="logout">로그아웃</button>`;
 }
 function frRender() {
   ({
@@ -512,6 +592,7 @@ function frRender() {
     "fr-sales": frRenderSales,
     "fr-supply": frRenderSupply,
     "my-all": frRenderMyAll,
+    "my-pins": frRenderMyPins,
     "my-dash": frRenderMyDash,
     "my-order": frRenderMyOrder,
     "my-ship": frRenderMyShip,
@@ -680,7 +761,7 @@ function frRenderStores() {
     <tr class="${store.id === frUi.storeId ? "on" : ""}" data-fr-pick-store="${esc(store.id)}">
       <td class="id">${esc(store.name)}</td>
       <td>${esc(owner.name || "—")} <small class="dim">${esc(owner.loginId || "")}</small></td>
-      <td>${store.loginId ? esc(store.loginId) : `<span class="dim">없음</span>`}</td>
+      <td>${store.pinLocked ? `<span class="fr-bad">잠김</span>` : store.pin ? "정함" : `<span class="dim">없음</span>`}</td>
       <td>${esc(store.phone || "—")}</td>
       <td class="num">${store.devices || 0}대</td>
       <td>${badge}</td>
@@ -697,7 +778,7 @@ function frRenderStores() {
     </div>
     <div class="table-wrap">
       <table class="order-table fr-table">
-        <thead><tr><th>매장</th><th>가맹 대표</th><th>매장 계정</th><th>연락처</th><th>계약 기기</th><th>상태</th><th>대표 최종 접속</th></tr></thead>
+        <thead><tr><th>매장</th><th>가맹 대표</th><th>매장 PIN</th><th>연락처</th><th>계약 기기</th><th>상태</th><th>대표 최종 접속</th></tr></thead>
         <tbody>${rows || `<tr><td class="empty" colspan="7">가맹점이 없어요.</td></tr>`}</tbody>
       </table>
     </div>`;
@@ -722,7 +803,7 @@ function frStoreDetail(store) {
         ${ownerField("대표 이름", "name")}
         ${ownerField("대표 아이디", "loginId", owner.status === "pending" ? "" : "readonly")}
         ${ownerField("대표 연락처", "phone")}
-        ${ownerField("대표 이메일", "email", `placeholder="비밀번호 설정 링크 받을 주소"`)}
+        ${ownerField("계약자 이메일 (필수)", "email", `type="email" placeholder="비밀번호 설정 링크를 받아요" class="${frEmailOk(owner.email) ? "" : "fr-need"}"`)}
         <label>대표 계정 상태
           <select data-fr-owner-field="status">
             <option value="active" ${owner.status === "active" ? "selected" : ""}>활성</option>
@@ -734,7 +815,7 @@ function frStoreDetail(store) {
       </div>
       ${linkNote(owner.id, "대표")}
       <div class="ochips">
-        <button class="text-btn" type="button" data-fr="pw-link" data-who="owner">대표에게 비밀번호 설정 링크 보내기</button>
+        <button class="text-btn" type="button" data-fr="pw-link" data-who="owner">계약자 이메일로 비밀번호 설정 링크 보내기</button>
         <button class="text-btn" type="button" data-fr="add-branch">이 대표에 매장 추가</button>
       </div>
 
@@ -765,17 +846,16 @@ function frStoreDetail(store) {
 
       </div>
       <div class="fr-part">
-      <h4>매장 계정 <small>선택 · 직원이 따로 쓸 때. 이 매장만 봐요</small></h4>
-      ${store.loginId ? `
-        <div class="fr-form">
-          ${field("매장 계정 아이디", "loginId", store.lastLogin ? "readonly" : "")}
-          <label>최종 접속<input value="${esc(store.lastLogin || "아직 없음")}" readonly /></label>
-        </div>
-        ${linkNote(`store:${store.id}`, "직원")}
-        <div class="ochips">
-          <button class="text-btn" type="button" data-fr="pw-link" data-who="store">직원에게 비밀번호 설정 링크 보내기</button>
-          <button class="text-btn fr-danger" type="button" data-fr="store-account-remove" data-ask-delete>매장 계정 없애기</button>
-        </div>` : `<div class="ochips"><button class="text-btn" type="button" data-fr="store-account-make">매장 계정 만들기</button></div>`}
+      <h4>프로필 PIN <small>넷플릭스 방식 · PIN은 대표가 정해요. 본사는 몰라요</small></h4>
+      <dl>
+        <div><dt>대표 PIN</dt><dd>${owner.pinLocked ? `<span class="fr-bad">잠김</span>` : owner.pin ? "정함" : "안 정함 (처음 들어올 때 정해요)"}</dd></div>
+        <div><dt>이 매장 PIN</dt><dd>${store.pinLocked ? `<span class="fr-bad">잠김</span>` : store.pin ? "정함" : "없음 (대표만 써요)"}</dd></div>
+      </dl>
+      <div class="ochips">
+        <button class="text-btn" type="button" data-fr="pin-reset" data-target="owner" data-ask-delete>대표 PIN 초기화</button>
+        ${store.pin || store.pinLocked ? `<button class="text-btn" type="button" data-fr="pin-reset" data-target="store" data-ask-delete>이 매장 PIN 초기화</button>` : ""}
+      </div>
+      <p class="hint">대표가 PIN을 잊었거나 잠겼을 때만 초기화해요. 대표 PIN을 초기화하면 대표가 다음에 들어올 때 새로 정해요. 매장 PIN은 보통 대표가 직접 바꿔요.</p>
 
       <h4>기록</h4>
       <dl>
@@ -1332,6 +1412,28 @@ document.addEventListener("input", (event) => {
 
 function frMyOrders() { return fr.orders.filter((order) => order.franchiseId === frRole); }
 
+function frRenderMyPins() {
+  const owner = frOwner(frSession?.id) || {};
+  const row = (target, name, holder) => `
+    <tr>
+      <td class="id">${esc(name)}</td>
+      <td>${holder.pinLocked ? `<span class="fr-bad">잠김 (5번 틀림)</span>` : holder.pin ? "정함" : `<span class="dim">안 정함</span>`}</td>
+      <td><input type="password" inputmode="numeric" maxlength="4" placeholder="숫자 4자리" data-fr-pin-input="${esc(target)}" ${target !== "owner" && !owner.pin ? "disabled" : ""} /></td>
+      <td><button class="text-btn" type="button" data-fr-pin-save="${esc(target)}" ${target !== "owner" && !owner.pin ? "disabled" : ""}>${holder.pin || holder.pinLocked ? "바꾸기" : "정하기"}</button>
+        ${target !== "owner" && (holder.pin || holder.pinLocked) ? `<button class="text-btn" type="button" data-fr-pin-clear="${esc(target)}" data-ask-delete>PIN 없애기</button>` : ""}</td>
+    </tr>`;
+  document.getElementById("main").innerHTML = `
+    <p class="hint">넷플릭스처럼 로그인한 뒤 프로필을 골라 들어와요. 매장 매니저는 가맹점 아이디로 로그인하고 <b>자기 매장을 골라 그 매장 PIN</b>을 넣어요. 그 매장만 보여요.<br>
+    PIN은 대표만 정하고 본사도 몰라요. 매장 PIN을 정하려면 먼저 대표 PIN을 정해야 해요(매니저가 대표 화면에 못 들어오게). 매장 PIN이 하나도 없으면 로그인하자마자 대표 화면이 열려요.</p>
+    <div class="table-wrap">
+      <table class="order-table fr-table">
+        <thead><tr><th>프로필</th><th>PIN</th><th>새 PIN</th><th></th></tr></thead>
+        <tbody>${row("owner", "대표", owner)}${frOwnerStores().map((store) => row(store.id, store.name, store)).join("")}</tbody>
+      </table>
+    </div>
+    <p class="hint">매니저가 바뀌면 그 매장 PIN을 바꿔요. 대표 PIN을 잊으면 본사에 초기화를 요청해요.</p>`;
+}
+
 function frRenderMyAll() {
   const stores = frAccountStores();
   const rows = stores.map((store) => {
@@ -1699,7 +1801,7 @@ document.addEventListener("click", (event) => {
   const jump = target.closest("[data-fr-switch-store], [data-fr-goto-store]");
   if (jump) {
     if (jump.dataset.frGotoStore) { frUi.storeId = jump.dataset.frGotoStore; frUi.storeOpen = true; }
-    else if (frSession?.kind === "owner") { frSession.storeId = jump.dataset.frSwitchStore; frKeepSession(); frApplySession(); screen = "my-dash"; }
+    else if (frIsOwnerProfile()) { frSession.storeId = jump.dataset.frSwitchStore; frKeepSession(); frApplySession(); screen = "my-dash"; }
     render();
     return;
   }
@@ -1711,7 +1813,7 @@ document.addEventListener("click", (event) => {
   if (roleView) {
     const store = frStore(roleView.dataset.store);
     if (!store) return;
-    frSession = { kind: "owner", id: store.ownerId, storeId: store.id, byHq: true };
+    frSession = { kind: "owner", id: store.ownerId, profile: "owner", storeId: store.id, byHq: true };
     frKeepSession();
     frApplySession();
     screen = "my-dash";
@@ -1735,26 +1837,28 @@ document.addEventListener("click", (event) => {
     const base = frStore(frUi.storeId);
     if (!base) return;
     const id = `store-${Date.now().toString(36)}`;
-    fr.franchises.push({ id, ownerId: base.ownerId, name: "새 매장", loginId: "", owner: "", phone: "", email: "", country: base.country || "VN", province: "", city: "", address: "", addressDetail: "", postcode: "", devices: 4, groups: [], status: "active", createdOn: frDay(), lastLogin: "" });
+    fr.franchises.push({ id, ownerId: base.ownerId, name: "새 매장", owner: "", phone: "", email: "", country: base.country || "VN", province: "", city: "", address: "", addressDetail: "", postcode: "", devices: 4, groups: [], status: "active", createdOn: frDay(), lastLogin: "" });
     frUi.storeId = id;
     frUi.storeOpen = true;
     toast("같은 대표에 매장을 추가했어요. 매장 이름과 주소를 채워 주세요.");
     frRerender();
     return;
   }
-  if (action === "store-account-make" || action === "store-account-remove") {
+  if (action === "pin-reset") {
     const store = frStore(frUi.storeId);
-    if (!store) return;
-    if (action === "store-account-remove") { store.loginId = ""; store.lastLogin = ""; delete frUi.pwLink[`store:${store.id}`]; toast("매장 계정을 없앴어요. 대표 계정은 그대로예요."); }
-    else {
-      const base = (frOwner(store.ownerId)?.loginId || "store").replace(/-s\d+$/, "");
-      let n = 1;
-      while (frLoginTaken(`${base}-s${n}`)) n += 1;
-      store.loginId = `${base}-s${n}`;
-      store.lastLogin = "";
-      toast("매장 계정을 만들었어요. 아이디를 확인하고 비밀번호 설정 링크를 보내세요.");
-    }
+    const holder = button.dataset.target === "owner" ? frOwner(store?.ownerId) : store;
+    if (!holder) return;
+    holder.pin = ""; holder.pinFails = 0; holder.pinLocked = false;
+    toast(button.dataset.target === "owner" ? "대표 PIN을 초기화했어요. 대표가 다음에 들어올 때 새로 정해요." : "이 매장 PIN을 지웠어요. 대표가 다시 정하면 매장 프로필이 열려요.");
     frRerender();
+    return;
+  }
+  if (action === "switch-profile") {
+    if (frSession?.kind !== "owner") return;
+    frSession.profile = null;
+    frUi.pick = null;
+    frKeepSession();
+    render();
     return;
   }
   if (action === "add-store") {
@@ -1763,10 +1867,10 @@ document.addEventListener("click", (event) => {
     let n = (fr.owners || []).length + 1;
     while (frLoginTaken(`owner${n}`)) n += 1;
     fr.owners = [...(fr.owners || []), { id: ownerId, name: "", loginId: `owner${n}`, phone: "", email: "", status: "pending", createdOn: frDay(), lastLogin: "" }];
-    fr.franchises.push({ id, ownerId, name: "새 매장", loginId: "", owner: "", phone: "", email: "", country: "VN", province: "", city: "", address: "", addressDetail: "", postcode: "", devices: 4, groups: [], status: "active", createdOn: frDay(), lastLogin: "" });
+    fr.franchises.push({ id, ownerId, name: "새 매장", owner: "", phone: "", email: "", country: "VN", province: "", city: "", address: "", addressDetail: "", postcode: "", devices: 4, groups: [], status: "active", createdOn: frDay(), lastLogin: "" });
     frUi.storeId = id;
     frUi.storeOpen = true;
-    toast("가맹 대표와 첫 매장을 만들었어요. 정보를 채우고 대표에게 비밀번호 설정 링크를 보내세요.");
+    toast("가맹 대표와 첫 매장을 만들었어요. 계약자 이메일을 넣고 비밀번호 설정 링크를 보내세요.");
     frRerender();
     return;
   }
@@ -1830,13 +1934,15 @@ document.addEventListener("click", (event) => {
   if (action === "pw-link") {
     const store = frStore(frUi.storeId);
     if (!store) return;
-    frUi.pwLink[button.dataset.who === "store" ? `store:${store.id}` : store.ownerId] = frNow();
-    toast("비밀번호 설정 링크를 보냈어요");
+    const owner = frOwner(store.ownerId);
+    if (!frEmailOk(owner?.email)) { toast("계약자 이메일을 먼저 넣어 주세요. 링크는 이메일로 보내요"); return; }
+    frUi.pwLink[store.ownerId] = frNow();
+    toast(`비밀번호 설정 링크를 ${owner.email}(으)로 보냈어요`);
     frRerender();
     return;
   }
   if (action === "stores-excel") {
-    frSheet("franchises.xls", [{ name: "가맹점", rows: [["매장", "가맹 대표", "대표 아이디", "매장 계정", "매장 담당자", "연락처", "이메일", "국가", "주소", "계약 기기", "취급 그룹", "상태", "등록일", "최종 접속"], ...fr.franchises.map((s) => [s.name, frOwner(s.ownerId)?.name || "", frOwner(s.ownerId)?.loginId || "", s.loginId || "", s.owner, s.phone, frOwner(s.ownerId)?.email || "", frCountryName(s.country, "ko"), frAddrLine({ ...frShipDefault(s), country: "" }, "ko"), s.devices, s.groups.map(frGroupName).join(", "), s.status, s.createdOn, frOwner(s.ownerId)?.lastLogin || ""])] }]);
+    frSheet("franchises.xls", [{ name: "가맹점", rows: [["매장", "가맹 대표", "대표 아이디", "매장 PIN", "매장 담당자", "연락처", "이메일", "국가", "주소", "계약 기기", "취급 그룹", "상태", "등록일", "최종 접속"], ...fr.franchises.map((s) => [s.name, frOwner(s.ownerId)?.name || "", frOwner(s.ownerId)?.loginId || "", s.pin ? "정함" : "없음", s.owner, s.phone, frOwner(s.ownerId)?.email || "", frCountryName(s.country, "ko"), frAddrLine({ ...frShipDefault(s), country: "" }, "ko"), s.devices, s.groups.map(frGroupName).join(", "), s.status, s.createdOn, frOwner(s.ownerId)?.lastLogin || ""])] }]);
     return;
   }
   if (action === "orders-excel") {
@@ -2125,7 +2231,7 @@ document.addEventListener("input", (event) => {
 document.addEventListener("change", (event) => {
   const target = event.target;
   if (target.id === "fr-role") {
-    if (!frSession || frSession.kind !== "owner") return;
+    if (!frIsOwnerProfile()) return;
     frSession.storeId = target.value;
     frKeepSession();
     frApplySession();
@@ -2133,7 +2239,7 @@ document.addEventListener("change", (event) => {
     render();
     return;
   }
-  const loginField = target.dataset.frStoreField === "loginId" ? frStore(frUi.storeId) : target.dataset.frOwnerField === "loginId" ? frOwner(frStore(frUi.storeId)?.ownerId) : null;
+  const loginField = target.dataset.frOwnerField === "loginId" ? frOwner(frStore(frUi.storeId)?.ownerId) : null;
   if (loginField) {
     const value = target.value.trim();
     if (!value) { toast("아이디를 비울 수 없어요"); render(); return; }
@@ -2215,5 +2321,47 @@ document.addEventListener("submit", (event) => {
   form.querySelector("[data-login-error]").textContent = error;
   if (error) return;
   form.reset();
+  render();
+});
+
+// 프로필 고르기 · PIN (넷플릭스 방식)
+document.addEventListener("click", (event) => {
+  const tile = event.target.closest("[data-fr-profile]");
+  if (tile && !tile.disabled) {
+    const target = tile.dataset.frProfile;
+    const holder = frPinHolder(target);
+    frUi.pick = { target, error: holder?.pinLocked ? (target === "owner" ? "잠겼어요. 본사에 대표 PIN 초기화를 요청해 주세요." : "잠겼어요. 대표에게 이 매장 PIN을 다시 정해 달라고 해 주세요.") : "" };
+    frPaintLogin();
+    document.querySelector("#pin-form input")?.focus();
+    return;
+  }
+  if (event.target.closest("[data-fr-profile-cancel]")) { frUi.pick = null; frPaintLogin(); return; }
+  const save = event.target.closest("[data-fr-pin-save]");
+  if (save && !save.disabled) {
+    const target = save.dataset.frPinSave;
+    const input = document.querySelector(`[data-fr-pin-input="${CSS.escape(target)}"]`);
+    const holder = frPinHolder(target);
+    if (!holder || !frIsOwnerProfile()) return;
+    if (!/^\d{4}$/.test(input.value)) { toast("숫자 4자리를 넣어 주세요"); return; }
+    holder.pin = input.value; holder.pinFails = 0; holder.pinLocked = false;
+    toast(target === "owner" ? "대표 PIN을 바꿨어요" : "매장 PIN을 정했어요. 매니저에게 직접 알려 주세요");
+    frRerender();
+    return;
+  }
+  const clear = event.target.closest("[data-fr-pin-clear]");
+  if (clear && frIsOwnerProfile()) {
+    const holder = frPinHolder(clear.dataset.frPinClear);
+    if (!holder) return;
+    holder.pin = ""; holder.pinFails = 0; holder.pinLocked = false;
+    toast("매장 PIN을 없앴어요. 이 매장 프로필로는 못 들어와요");
+    frRerender();
+  }
+});
+document.addEventListener("submit", (event) => {
+  if (event.target.id !== "pin-form" || !frUi.pick) return;
+  event.preventDefault();
+  const form = event.target;
+  const error = frTryPin(frUi.pick.target, form.elements.pin.value, form.elements.again?.value);
+  if (error) { frUi.pick.error = error; frPaintLogin(); document.querySelector("#pin-form input")?.focus(); return; }
   render();
 });
