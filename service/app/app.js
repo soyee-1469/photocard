@@ -432,9 +432,34 @@ function rates() {
   return { tottKrw: config.tottKrw, usdKrw: config.usdKrw, at: "", fetchedAt: 0 };
 }
 
+// 시세 API 주소가 비어 있을 때(2026-12-09): USD 환율만 무료 공개 API(ExchangeRate-API open access, 키 없음, 하루 한 번 갱신)에서 받는다.
+// TOTT 시세는 공개 API가 없어 관리자 값(없으면 기본값)을 그대로 쓴다. 하루 한 번 바뀌는 값이라 1시간에 한 번만 부른다.
+// 이용 조건상 출처 표시가 필요해 환경설정 아래에 적었다. 서버가 생기면 서버가 받아 GET /app/rates로 내려 준다.
+const FREE_USD_API = "https://open.er-api.com/v6/latest/USD";
+const FREE_USD_EVERY = 60 * 60 * 1000;
+
+async function fetchFreeUsd() {
+  const saved = Data.device.json(RATES_KEY);
+  if (saved?.source === "free" && Date.now() - (Number(saved.fetchedAt) || 0) < FREE_USD_EVERY) return false;
+  try {
+    const response = await fetch(FREE_USD_API, { cache: "no-store" });
+    if (!response.ok) return false;
+    const data = await response.json();
+    const usdKrw = Number(data?.rates?.KRW);
+    if (data?.result !== "success" || !(usdKrw > 0)) return false;
+    const at = data.time_last_update_unix ? new Date(data.time_last_update_unix * 1000).toISOString() : new Date().toISOString();
+    Data.device.putJson(RATES_KEY, { tottKrw: ratesConfig().tottKrw, usdKrw, at, fetchedAt: Date.now(), source: "free" });
+    paintPrices();
+    return true;
+  } catch (error) {
+    console.warn(error);
+    return false; // 실패하면 마지막으로 받은 값(없으면 관리자 값 · 기본값)을 그대로 쓴다
+  }
+}
+
 async function fetchRates() {
   const url = ratesConfig().api;
-  if (!url) return false;
+  if (!url) return fetchFreeUsd();
   try {
     const response = await fetch(url, { cache: "no-store" });
     if (!response.ok) return false;
@@ -488,10 +513,12 @@ function priceSubOne(tp) {
   return `≈ $${(amount / usdKrw).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+// 결제 시트 아래 한 줄(2026-12-09 정리): 결제는 TP로만 하므로 TOTT 환율은 빼고, ≈ 금액이 무엇인지만 알려 준다.
+// 시세를 아직 못 받았을 때 "기본값"이라고 쓰면 헷갈려서 시각만 빼고 보여 준다.
 function rateNote() {
-  const { at, usdKrw, tottKrw } = rates();
-  const when = at ? `${clockText(new Date(at)).slice(11)} 기준` : "기본값";
-  return `환율 ${when} · 1 TP = ₩1 · 1 USD = ₩${Math.round(usdKrw).toLocaleString("ko-KR")} · 1 TOTT ≈ ${tpNumber(tottKrw)} TP`;
+  const { at, usdKrw } = rates();
+  const when = at ? ` (${clockText(new Date(at)).slice(11)} 기준)` : "";
+  return `≈ 금액은 참고용이에요. 1 TP = ₩1 · $1 = ₩${Math.round(usdKrw).toLocaleString("ko-KR")}${when}`;
 }
 
 function paintPrices() {
@@ -1846,9 +1873,9 @@ function home() {
     </header>`
     : `
     <header class="bar home-bar">
-      <button type="button" class="icon-btn home-btn" data-nav="home" aria-label="홈">${TAB_ICONS.home}</button>
+      <span class="bar-tools bar-left"><button type="button" class="icon-btn home-btn" data-nav="home" aria-label="홈">${TAB_ICONS.home}</button>${searchButton()}</span>
       <h1>포토카드</h1>
-      <span class="bar-tools">${searchButton()}${menuButton()}</span>
+      <span class="bar-tools">${menuButton()}</span>
     </header>`;
   const shelfArtists = new Set(SHELF_GROUPS.map((group) => group.artistId));
   const profiles = artistProfiles()
@@ -2646,7 +2673,7 @@ function topBar(title, { back = "home", label = "홈", right = menuButton(), cls
 }
 
 function menuButton() {
-  return `<button type="button" class="icon-btn" data-drawer aria-label="메뉴"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>`;
+  return `${soundButton()}<button type="button" class="icon-btn" data-drawer aria-label="메뉴"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>`;
 }
 
 const TAB_ICONS = {
@@ -2965,6 +2992,15 @@ function supportPage(kind) {
 }
 
 // 환경설정(기획 2장 Ver.01 항목). 6장 안내 문구의 '내 기본정보 설정'이 여기다: 첫 진입 팝업에서 고른 PUSH·마케팅 동의를 바꾼다.
+function soundRow(key, label, note) {
+  const on = soundPref()[key];
+  return `
+    <div class="set-row">
+      <span><b>${label}</b><small>${note}</small></span>
+      <button type="button" class="switch${on ? " on" : ""}" role="switch" aria-checked="${on}" data-sound="${key}" aria-label="${label}"><i></i></button>
+    </div>`;
+}
+
 function settings() {
   const saved = loadOnboard();
   const row = (key, label, note, on) => `
@@ -2982,6 +3018,13 @@ function settings() {
         ${row("marketing", "마케팅 수신 동의", "이벤트와 혜택 안내를 받아요.", Boolean(saved.marketing))}
         <p class="set-note">전송자 TOMATOK · 처리 일시 ${esc(when)}</p>
       </section>
+      <section class="set-box">
+        <h2>소리</h2>
+        ${soundRow("bgm", "배경음악", "뽑기 연출 중에 나오는 음악이에요.")}
+        ${soundRow("sfx", "효과음", "카드 섞기·찢기·오픈 소리예요.")}
+        <p class="set-note">이 기기에만 저장돼요.</p>
+      </section>
+      <p class="set-note">≈ $ 금액의 환율 출처: <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a></p>
     </div>
   `;
 }
@@ -3531,6 +3574,28 @@ function tearSoundContext() {
 
 const sfxCache = {};
 
+// 소리 켜고 끄기(2026-12-09). 이 기기에만 저장한다. 효과음과 배경음악을 따로 끈다.
+const SOUND_KEY = "photocard-sound-v1";
+function soundPref() { return { sfx: true, bgm: true, ...(Data.device.json(SOUND_KEY) || {}) }; }
+function setSoundPref(next) {
+  const pref = { ...soundPref(), ...next };
+  Data.device.putJson(SOUND_KEY, pref);
+  const ctx = tearAudio.ctx;
+  if (ctx && soundBus.sfx) soundBus.sfx.gain.setValueAtTime(pref.sfx ? 1 : 0, ctx.currentTime);
+  if (ctx && soundBus.bgm) soundBus.bgm.gain.setValueAtTime(pref.bgm ? 1 : 0, ctx.currentTime);
+  return pref;
+}
+// 모든 소리는 이 두 통로를 지나간다. 끄면 통로 음량만 0으로 내려 재생 중인 소리도 바로 멈춘다.
+const soundBus = { sfx: null, bgm: null };
+function soundOut(kind, ctx) {
+  if (!soundBus[kind]) {
+    soundBus[kind] = ctx.createGain();
+    soundBus[kind].gain.value = soundPref()[kind] ? 1 : 0;
+    soundBus[kind].connect(ctx.destination);
+  }
+  return soundBus[kind];
+}
+
 function sfxLoad(src) {
   const ctx = tearSoundContext();
   if (!ctx) return Promise.resolve(null);
@@ -3558,7 +3623,7 @@ function sfxPlay(src, volume = 1, offset = 0, rate = 1) {
     gain.gain.value = volume;
     source.playbackRate.value = rate;
     source.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(soundOut("sfx", ctx));
     source.start(0, offset);
   });
 }
@@ -3581,8 +3646,68 @@ const CARD_SPIN_SOUND = {
 const CARD_POP_SOUND = { src: "fx/open.mp3?v=1", volume: 0.85, rate: 1 };
 
 function cardPop() {
+  bgmDuck();
   sfxPlay(CARD_POP_SOUND.src, CARD_POP_SOUND.volume, 0, CARD_POP_SOUND.rate);
 }
+
+// 배경음악(2026-12-09 사용자): 포토카드 앱 시작부터 작게 반복해 튼다. 브라우저는 처음 한 번 누르기 전에는 소리를 막으므로 첫 터치 때 시작한다.
+// 카드 오픈 순간에는 오픈 소리가 잘 들리게 잠깐 줄였다가 다시 올린다. 앱을 내려 두면 끈다. 곡은 사용자가 새로 줄 예정(지금은 임시 곡).
+const DRAW_BGM = { src: "fx/draw-bgm.m4a?v=1", volume: 0.25, duck: 0.05, fadeIn: 1.5, fadeOut: 0.7, duckFor: 2600 };
+const bgm = { voice: null, gain: null, want: false };
+
+function bgmStart() {
+  if (bgm.want) return;
+  bgm.want = true;
+  const ctx = tearSoundContext();
+  if (!ctx) return;
+  sfxLoad(DRAW_BGM.src).then((buffer) => {
+    if (!buffer || !bgm.want || bgm.voice) return;
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    source.loop = true;
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(DRAW_BGM.volume, ctx.currentTime + DRAW_BGM.fadeIn);
+    source.connect(gain);
+    gain.connect(soundOut("bgm", ctx));
+    source.start();
+    bgm.voice = source;
+    bgm.gain = gain;
+  });
+}
+
+function bgmStop() {
+  bgm.want = false;
+  const { voice, gain } = bgm;
+  bgm.voice = null;
+  bgm.gain = null;
+  if (!voice || !tearAudio.ctx) return;
+  const now = tearAudio.ctx.currentTime;
+  gain.gain.cancelScheduledValues(now);
+  gain.gain.setValueAtTime(gain.gain.value, now);
+  gain.gain.linearRampToValueAtTime(0, now + DRAW_BGM.fadeOut);
+  voice.stop(now + DRAW_BGM.fadeOut + 0.05);
+}
+
+function bgmSync() {
+  if (document.hidden || !soundPref().bgm) { bgmStop(); return; }
+  bgmStart();
+}
+
+// 오픈 소리 동안 배경음악을 잠깐 줄였다가 다시 올린다.
+function bgmDuck() {
+  const { gain } = bgm;
+  const ctx = tearAudio.ctx;
+  if (!gain || !ctx) return;
+  const now = ctx.currentTime;
+  gain.gain.cancelScheduledValues(now);
+  gain.gain.setValueAtTime(gain.gain.value, now);
+  gain.gain.linearRampToValueAtTime(DRAW_BGM.duck, now + 0.25);
+  gain.gain.setValueAtTime(DRAW_BGM.duck, now + DRAW_BGM.duckFor / 1000);
+  gain.gain.linearRampToValueAtTime(DRAW_BGM.volume, now + DRAW_BGM.duckFor / 1000 + 1.5);
+}
+// 앱을 내려 두면 끈다(다시 오면 연출 중일 때만 다시 튼다).
+document.addEventListener("visibilitychange", () => { if (document.hidden) { bgmStop(); } else bgmSync(); });
 
 // 포장을 섞는 동안 나는 카드 섞는 소리(2026-12-09 사용자가 준 03_shuffle_b.mp3). 소리가 1.2초쯤이고 섞기도 1.2초쯤이라 한 번만 튼다.
 const DECK_SHUFFLE_SOUND = { src: "fx/shuffle.mp3?v=1", volume: 0.85, start: 0.03, at: [210] };
@@ -3618,7 +3743,7 @@ function tearVoice(offset, loop) {
   gain.gain.setValueAtTime(0, now);
   gain.gain.linearRampToValueAtTime(TEAR_SOUND.volume, now + 0.02);
   source.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(soundOut("sfx", ctx));
   source.start(0, offset);
   return { source, gain, offset, at: now, rate: 1 };
 }
@@ -3728,6 +3853,53 @@ function sealedPack() {
   `;
 }
 
+// 소리 버튼(2026-12-09): 모든 화면 머리의 스피커 아이콘을 누르면 작은 창이 열리고, 배경음악·효과음을 따로 끄고 켠다.
+// 뽑기 연출 중에 화면을 다시 그리면 애니메이션이 처음부터 돌므로, 창과 스위치는 그 자리에서만 바꾼다(render 안 함).
+function soundIcon(on) {
+  // 음표 아이콘(2026-12-09 사용자): 다른 머리 아이콘과 같은 22px · 선 두께 2. 꺼지면 사선을 긋는다.
+  const slash = on ? "" : `<path d="M3 3l18 18"></path>`;
+  return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle>${slash}</svg>`;
+}
+function soundButton() {
+  const pref = soundPref();
+  const on = pref.sfx || pref.bgm;
+  return `<span class="sound-wrap"><button type="button" class="icon-btn sound-btn${on ? "" : " is-off"}" data-sound-pop aria-haspopup="true" aria-label="소리 설정">${soundIcon(on)}</button></span>`;
+}
+function soundPopHtml() {
+  const pref = soundPref();
+  const row = (key, label) => `
+    <button type="button" class="sound-row" data-sound-pick="${key}" role="switch" aria-checked="${pref[key]}">
+      <span>${label}</span><i class="switch${pref[key] ? " on" : ""}"><i></i></i>
+    </button>`;
+  return `<div class="sound-pop" role="menu">${row("bgm", "배경음악")}${row("sfx", "효과음")}</div>`;
+}
+function closeSoundPop() { document.querySelectorAll(".sound-pop").forEach((node) => node.remove()); }
+document.addEventListener("click", (event) => {
+  const pick = event.target.closest?.("[data-sound-pick]");
+  const pop = event.target.closest?.("[data-sound-pop]");
+  if (!pick && !pop) { if (!event.target.closest?.(".sound-pop")) closeSoundPop(); return; }
+  event.stopPropagation();
+  event.preventDefault();
+  if (pop) {
+    const wrap = pop.parentElement;
+    const open = wrap.querySelector(".sound-pop");
+    closeSoundPop();
+    if (!open) wrap.insertAdjacentHTML("beforeend", soundPopHtml());
+    return;
+  }
+  const key = pick.dataset.soundPick;
+  const next = !soundPref()[key];
+  const pref = setSoundPref({ [key]: next });
+  if (key === "bgm") bgmSync();
+  pick.setAttribute("aria-checked", String(next));
+  pick.querySelector(".switch").classList.toggle("on", next);
+  document.querySelectorAll("[data-sound-pop]").forEach((button) => {
+    const on = pref.sfx || pref.bgm;
+    button.classList.toggle("is-off", !on);
+    button.innerHTML = soundIcon(on);
+  });
+}, true);
+
 // 개봉 흐름 공통 헤더(슬라이드 11~17): ←는 결과 화면으로 건너뛴다(Q13 기본값).
 function openBar(note) {
   return `
@@ -3735,6 +3907,7 @@ function openBar(note) {
       <button type="button" data-open-skip aria-label="결과로 건너뛰기">←</button>
       <h1>Photocard Open</h1>
       ${note ? `<span class="result-progress">${esc(note)}</span>` : ""}
+      ${soundButton()}
     </header>`;
 }
 
@@ -6069,8 +6242,8 @@ function exchangeHint() {
 
 function exchangeRateLine() {
   const { at } = rates();
-  const when = at ? `${clockText(new Date(at)).slice(11)} 기준` : "기본 환율";
-  return `1 TOTT ≈ ${tpText(tpPerTott())} TP · ${when}`;
+  const when = at ? ` · ${clockText(new Date(at)).slice(11)} 기준` : "";
+  return `1 TOTT ≈ ${tpText(tpPerTott())} TP${when}`;
 }
 
 // ---- 채우기: 솔라나(SOL) → TOTT 교환 ----
@@ -6109,8 +6282,8 @@ function fillHint() {
 
 function fillRateLine() {
   const { at } = rates();
-  const when = at ? `${clockText(new Date(at)).slice(11)} 기준` : "기본 환율";
-  return `1 SOL ≈ ${tottText(tottPerSol())} TOTT · ${when}`;
+  const when = at ? ` · ${clockText(new Date(at)).slice(11)} 기준` : "";
+  return `1 SOL ≈ ${tottText(tottPerSol())} TOTT${when}`;
 }
 
 function setFillSol(amount) {
@@ -6807,6 +6980,7 @@ function render() {
   armDeck();
   armOpenCut();
   armSpread();
+  bgmSync();
   armResultCarousel();
   armWalletRail();
   armWalletDrag();
@@ -7442,6 +7616,12 @@ app.addEventListener("click", (event) => {
   } else if (albumSearchClose) {
     state.albumSearch = false;
     state.albumQuery = "";
+  } else if (event.target.closest("[data-sound]")) {
+    const key = event.target.closest("[data-sound]").dataset.sound;
+    const was = soundPref()[key];
+    setSoundPref({ [key]: !was });
+    if (key === "bgm" && was) bgmStop();
+    toast(`${key === "bgm" ? "배경음악" : "효과음"}을 ${was ? "껐어요" : "켰어요"}.`);
   } else if (consentHit) {
     // 환경설정 > 내 기본정보 설정: PUSH·마케팅 동의를 켜고 끈다.
     const key = consentHit.dataset.consent;

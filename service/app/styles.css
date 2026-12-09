@@ -4563,3 +4563,15 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
   .zoom-view { animation: none; }
   .zoom-face.is-ease { transition: none; }
 }
+
+/* 소리 버튼과 작은 창(2026-12-09): 모양은 .icon-btn(메뉴 아이콘)과 같다 */
+.sound-wrap { position: relative; display: inline-flex; }
+.sound-btn.is-off { color: #7d7d84; }
+.open-bar .sound-wrap { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); }
+.open-bar .result-progress { right: 58px; }
+.sound-pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; min-width: 180px; padding: 6px; border-radius: 14px; background: #1f1f22; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+.sound-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 10px 10px; border: 0; border-radius: 10px; background: transparent; color: #fff; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.sound-row:hover { background: rgba(255, 255, 255, .06); }
+.sound-row .switch { pointer-events: none; flex: none; }
+.sound-row .switch { display: block; background: #3a3a3f; } .sound-row .switch.on { background: #cd313e; }
+.home-bar .bar-left { justify-self: start; }
