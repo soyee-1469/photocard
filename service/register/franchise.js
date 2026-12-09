@@ -7,7 +7,7 @@
    - 앱 주문 배송은 전부 본사(A안)라 가맹점 배송 관리는 자기 발주만 본다. */
 
 const FR_KEY = "photocard-franchise-v1";
-const FR_LOW = 20;
+const FR_LOW = 30; // 매장 재고 부족 기준: 30장 미만(기획 명세, 2026-12-09 사용자 확정)
 // 화면에 보이는 단계는 4개다(기획 명세 2026-12-03). 발주 대기 안의 본사 진행
 // (confirmed 입금·주문 전 → supplier 카드 오는 중 → received 출고 준비)은 본사만 본다.
 const FR_STATUS = [
@@ -43,7 +43,7 @@ const FR_TODO = {
   all: "모든 단계를 한 번에 봐요.",
 };
 const FR_HQ_SCREENS = ["sales-cal", "fr-stores", "fr-orders", "fr-stock", "fr-sales", "fr-supply"];
-const FR_MY_SCREENS = ["my-all", "my-pins", "my-dash", "my-order", "my-ship", "my-stock", "my-sales"];
+const FR_MY_SCREENS = ["my-all", "my-stores", "my-machines", "my-dash", "my-order", "my-ship", "my-stock", "my-sales"];
 const FR_TITLES = {
   "sales-cal": "매출 달력",
   "fr-stores": "가맹점 관리",
@@ -52,7 +52,8 @@ const FR_TITLES = {
   "fr-sales": "기기 판매",
   "fr-supply": "발주 설정",
   "my-all": "내 매장 전체",
-  "my-pins": "매장 PIN",
+  "my-stores": "매장 관리",
+  "my-machines": "기기 재고",
   "my-dash": "대시보드",
   "my-order": "발주하기",
   "my-ship": "배송 관리",
@@ -236,10 +237,10 @@ function frLoad() {
   return seed;
 }
 
-// 계정 구조(2026-12-09 사용자 결정): 가맹 계약 = '가맹 대표' 계정 하나, 그 아래 매장(franchises)이 딸린다.
-// 대표는 자기 매장을 모두 보고 매장을 골라 발주·수령·판매 입력을 대신한다. 매장 계정(직원용)은 선택이고 자기 매장만 본다.
-// 예전 기록은 매장마다 대표를 하나씩 만들고, 매장의 아이디·접속 기록을 대표로 옮긴다.
-// 계약 기기는 4대 단위(2026-12-09)라 4의 배수가 아니면 올림한다.
+// 계정 구조(2026-12-09 사용자 결정, 넷플릭스 PIN 방식을 바꿈):
+// 본사가 계약하면 '가맹 대표' 아이디를 만들고 링크 + 초기 비밀번호를 알려 준다. 대표는 처음 로그인할 때 새 비밀번호와 본인 정보를 넣는다.
+// 매장은 대표가 직접 만들고, 매장마다 아이디 + 초기 비밀번호를 정해 매장에 준다. 매장 계정은 자기 매장만 보고, 처음 로그인할 때 새 비밀번호를 정한다.
+// 발주는 매장 계정이 직접 하거나, 대표가 매장을 골라 대신 한다. 계약 기기 수는 본사가 정한다(4대 단위).
 function frMigrateOwners(data) {
   let changed = false;
   if (!Array.isArray(data.owners)) {
@@ -259,9 +260,13 @@ function frMigrateOwners(data) {
     if (devices % 4) { store.devices = Math.ceil(devices / 4) * 4; changed = true; }
   });
   if ("groupPack" in data) { delete data.groupPack; changed = true; }
-  // 매장 계정(매장마다 아이디)은 넷플릭스 방식 프로필 + PIN으로 바꿨다(2026-12-09).
+  // PIN(넷플릭스 방식)은 없앴다. 매장 계정은 loginId · accountStatus(pending/active/inactive) · lastLogin으로 둔다.
+  [...(data.owners || []), ...data.franchises, ...(data.removed || [])].forEach((item) => {
+    ["pin", "pinFails", "pinLocked"].forEach((key) => { if (key in item) { delete item[key]; changed = true; } });
+  });
   [...data.franchises, ...(data.removed || [])].forEach((store) => {
-    if ("loginId" in store) { delete store.loginId; delete store.lastLogin; changed = true; }
+    if (store.loginId === undefined) { store.loginId = ""; changed = true; }
+    if (!store.accountStatus) { store.accountStatus = store.loginId ? "active" : ""; changed = true; }
   });
   return changed;
 }
@@ -269,9 +274,7 @@ function frMigrateOwners(data) {
 let fr = frLoad();
 setTimeout(() => { if (typeof frSyncGroups === "function") frSyncGroups(); }, 0);
 // 로그인(목업, 2026-12-09): 세션은 이 기기에만 남긴다. 비밀번호는 확인하지 않는다(서버가 생기면 POST /auth/login).
-// { kind: "hq" } · { kind: "owner", id: 대표 id, profile: null | "owner" | 매장 id, storeId: 고른 매장, byHq?: 본사가 미리 보는 중 }
-// 넷플릭스 방식(2026-12-09 사용자 결정): 아이디는 가맹점(대표) 하나. 로그인 뒤 프로필(대표 / 매장들)을 고르고 그 프로필의 PIN 4자리를 넣는다.
-// 대표 프로필 = 자기 매장 전부, 매장 프로필 = 그 매장만. PIN은 대표가 정하고(본사도 모른다), 5번 틀리면 잠긴다. 대표 PIN을 잊으면 본사가 초기화한다.
+// { kind: "hq" } · { kind: "owner", id: 대표 id, storeId: 고른 매장, byHq?: 본사가 미리 보는 중, setup?: 첫 로그인 } · { kind: "store", storeId, setup? }
 const FR_SESSION_KEY = "photocard-admin-session-v1";
 let frSession = Data.device.json(FR_SESSION_KEY) || null;
 let frRole = "hq"; // "hq" 또는 지금 보고 있는 매장 id
@@ -283,27 +286,32 @@ const frUi = {
 (() => {
   const as = new URLSearchParams(location.search).get("as");
   const asStore = as && fr.franchises.find((item) => item.id === as);
-  if (asStore) frSession = { kind: "owner", id: asStore.ownerId, profile: "owner", storeId: asStore.id, byHq: true };
-  if (frSession && frSession.kind !== "hq" && frSession.kind !== "owner") frSession = null; // 예전 매장 계정 세션
+  if (asStore) frSession = { kind: "owner", id: asStore.ownerId, storeId: asStore.id, byHq: true };
+  if (frSession && !["hq", "owner", "store"].includes(frSession.kind)) frSession = null;
+  if (frSession && "profile" in frSession) frSession = null; // 예전 PIN 방식 세션은 다시 로그인
   frApplySession();
 })();
-// 계약자 이메일은 필수(2026-12-09 사용자): 비밀번호 설정 링크를 이메일로 보낸다.
+// 계약자 이메일(2026-12-09): 링크 · 초기 비밀번호를 이메일로도 보낼 수 있다.
 function frEmailOk(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim()); }
 function frOwner(id) { return (fr.owners || []).find((item) => item.id === id); }
-function frOwnerStores() { return frSession?.kind === "owner" ? fr.franchises.filter((store) => store.ownerId === frSession.id) : []; }
-function frAccountStores() {
-  const all = frOwnerStores();
-  if (!frSession?.profile || frSession.profile === "owner") return all;
-  return all.filter((store) => store.id === frSession.profile);
+function frOwnerStores() {
+  if (frSession?.kind === "owner") return fr.franchises.filter((store) => store.ownerId === frSession.id);
+  if (frSession?.kind === "store") return fr.franchises.filter((store) => store.id === frSession.storeId);
+  return [];
 }
-function frIsOwnerProfile() { return frSession?.kind === "owner" && frSession.profile === "owner"; }
+function frAccountStores() { return frOwnerStores(); }
+function frIsOwnerProfile() { return frSession?.kind === "owner"; }
 function frMulti() { return frIsOwnerProfile() && frAccountStores().length > 1; }
-function frPicking() { return frSession?.kind === "owner" && !frSession.profile; }
+function frPicking() { return Boolean(frSession?.setup); }
 function frApplySession() {
   frRole = "hq";
   if (!frSession || frSession.kind === "hq") return;
   const stores = frAccountStores();
-  if (!stores.length) { if (frSession.profile && frSession.profile !== "owner" && frOwnerStores().length) { frSession.profile = null; frApplySession(); return; } frSession = null; return; }
+  if (!stores.length) {
+    if (frSession.kind === "owner") { frRole = "__none"; return; } // 아직 매장이 없는 대표: '매장 관리'에서 매장을 만든다
+    frSession = null;
+    return;
+  }
   frRole = stores.some((store) => store.id === frSession.storeId) ? frSession.storeId : stores[0].id;
 }
 function frKeepSession() { Data.device.putJson(FR_SESSION_KEY, frSession); }
@@ -313,56 +321,57 @@ function frLoginTaken(loginId, self) {
   if (id === "admin") return true;
   return [...(fr.owners || []), ...fr.franchises].some((item) => item !== self && (item.loginId || "").toLowerCase() === id);
 }
+// 초기 비밀번호(목업): 본사·대표가 상대에게 알려 줄 임시 비밀번호. 서버에서는 해시로만 두고, 첫 로그인 때 새 비밀번호로 바꾸게 한다.
+function frTempPw() {
+  const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+  return Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+}
+function frLoginLink() { return `${location.origin}${location.pathname}`; }
 function frLogin(loginId) {
   const id = String(loginId || "").trim().toLowerCase();
   if (!id) return "아이디를 넣어 주세요.";
   if (id === "admin") frSession = { kind: "hq" };
   else {
     const owner = (fr.owners || []).find((item) => (item.loginId || "").toLowerCase() === id);
-    if (!owner) return "없는 아이디예요.";
-    if (owner.status === "inactive") return "사용이 멈춘 계정이에요. 본사에 문의해 주세요.";
-    frSession = { kind: "owner", id: owner.id, profile: null };
-    if (!frOwnerStores().length) { frSession = null; return "운영 중인 매장이 없어요. 본사에 문의해 주세요."; }
-    if (owner.status === "pending") owner.status = "active"; // 목업: 처음 로그인하면 비밀번호를 정한 것으로 본다
-    owner.lastLogin = frNow();
+    const store = !owner && fr.franchises.find((item) => (item.loginId || "").toLowerCase() === id);
+    if (owner) {
+      if (owner.status === "inactive") return "사용이 멈춘 계정이에요. 본사에 문의해 주세요.";
+      frSession = { kind: "owner", id: owner.id, setup: owner.status === "pending" };
+      owner.lastLogin = frNow();
+    } else if (store) {
+      if (store.accountStatus === "inactive" || store.status === "inactive") return "사용이 멈춘 매장 계정이에요. 가맹 대표에게 문의해 주세요.";
+      if (frOwner(store.ownerId)?.status === "inactive") return "가맹 계정이 멈춰 있어요. 본사에 문의해 주세요.";
+      frSession = { kind: "store", storeId: store.id, setup: store.accountStatus === "pending" };
+      store.lastLogin = frNow();
+    } else return "없는 아이디예요.";
     frSave();
   }
   frKeepSession();
   frApplySession();
-  screen = !frIsStore() ? "dash" : "my-dash";
-  frUi.pick = null;
-  // 매장 PIN을 하나도 안 정했으면(혼자 운영) 프로필 고르기 없이 바로 대표로 들어간다.
-  if (frPicking() && !frOwnerStores().some((store) => store.pin)) frEnterProfile("owner");
+  screen = !frIsStore() ? (frSession.kind === "owner" ? "my-stores" : "dash") : frMulti() ? "my-all" : "my-dash";
   return "";
 }
-// 프로필 고르기 + PIN. 목업이라 PIN을 브라우저 데이터에 둔다. 서버에서는 해시로 저장하고 서버가 확인한다.
-function frPinHolder(target) { return target === "owner" ? frOwner(frSession?.id) : fr.franchises.find((store) => store.id === target); }
-function frEnterProfile(target) {
-  frSession.profile = target;
-  frSession.storeId = target === "owner" ? frSession.storeId : target;
+// 첫 로그인: 새 비밀번호(+ 대표는 본인 정보)를 넣어야 들어간다. 목업이라 비밀번호는 저장하지 않는다.
+function frFinishSetup(form) {
+  const pw = form.elements.pw.value;
+  if (pw.length < 8) return "새 비밀번호는 8자 이상으로 정해 주세요.";
+  if (pw !== form.elements.pw2.value) return "두 번 넣은 비밀번호가 달라요.";
+  if (frSession.kind === "owner") {
+    const owner = frOwner(frSession.id);
+    const name = form.elements.name.value.trim();
+    const phone = form.elements.phone.value.trim();
+    const email = form.elements.email.value.trim();
+    if (!name || !phone) return "이름과 연락처를 넣어 주세요.";
+    if (!frEmailOk(email)) return "이메일을 확인해 주세요.";
+    Object.assign(owner, { name, phone, email, status: "active", tempPw: "" });
+  } else {
+    const store = frStore(frSession.storeId);
+    Object.assign(store, { accountStatus: "active", tempPw: "" });
+  }
+  frSession.setup = false;
+  frSave();
   frKeepSession();
   frApplySession();
-  screen = frMulti() ? "my-all" : "my-dash";
-  frUi.pick = null;
-}
-function frTryPin(target, pin, again) {
-  const holder = frPinHolder(target);
-  if (!holder) return "다시 골라 주세요.";
-  if (holder.pinLocked) return target === "owner" ? "잠겼어요. 본사에 대표 PIN 초기화를 요청해 주세요." : "잠겼어요. 대표에게 이 매장 PIN을 다시 정해 달라고 해 주세요.";
-  if (!/^\d{4}$/.test(pin)) return "숫자 4자리를 넣어 주세요.";
-  if (!holder.pin) {
-    if (target !== "owner") return "대표가 아직 이 매장 PIN을 정하지 않았어요.";
-    if (pin !== again) return "두 번 넣은 PIN이 달라요.";
-    holder.pin = pin; // 대표 PIN을 처음 정한다
-  } else if (holder.pin !== pin) {
-    holder.pinFails = (holder.pinFails || 0) + 1;
-    if (holder.pinFails >= 5) holder.pinLocked = true;
-    frSave();
-    return holder.pinLocked ? "5번 틀려서 잠겼어요." : `PIN이 틀렸어요. (${holder.pinFails}/5)`;
-  }
-  holder.pinFails = 0;
-  frSave();
-  frEnterProfile(target);
   return "";
 }
 function frLogout() {
@@ -499,7 +508,8 @@ function frGuardScreen() {
   if (frIsStore() && !FR_MY_SCREENS.includes(screen)) screen = "my-dash";
   if (!frIsStore() && FR_MY_SCREENS.includes(screen)) screen = "dash";
   if (screen === "my-all" && !frMulti()) screen = "my-dash";
-  if (screen === "my-pins" && !frIsOwnerProfile()) screen = "my-dash";
+  if ((screen === "my-stores" || screen === "my-machines") && !frIsOwnerProfile()) screen = "my-dash";
+  if (frRole === "__none") screen = "my-stores";
 }
 function frOwns(name) { return FR_HQ_SCREENS.includes(name) || FR_MY_SCREENS.includes(name); }
 function frTitle(name) {
@@ -514,7 +524,8 @@ function frPaintRole() {
   const store = frMe();
   const multi = frMulti();
   document.querySelectorAll("[data-role]").forEach((node) => {
-    node.hidden = node.dataset.role !== (frIsStore() ? "store" : "hq") || (node.dataset.multi !== undefined && !multi) || (node.dataset.ownerOnly !== undefined && !frIsOwnerProfile());
+    const noStore = frRole === "__none" && node.dataset.menu !== "my-stores"; // 매장이 아직 없는 대표는 '매장 관리'만
+    node.hidden = node.dataset.role !== (frIsStore() ? "store" : "hq") || (node.dataset.multi !== undefined && !multi) || (node.dataset.ownerOnly !== undefined && !frIsOwnerProfile()) || noStore;
   });
   document.querySelectorAll("[data-i18n]").forEach((node) => { node.textContent = ft(node.dataset.i18n); });
   const kicker = document.querySelector("#admin-nav .kicker");
@@ -529,59 +540,48 @@ function frPaintRole() {
   const who = document.getElementById("fr-who");
   if (who) {
     const owner = frSession?.kind === "owner" ? frOwner(frSession.id) : null;
-    who.textContent = !frSession ? "" : frSession.byHq ? "본사에서 보는 중" : frSession.kind === "hq" ? "본사 관리자" : frIsOwnerProfile() ? `대표 · ${owner?.name || owner?.loginId || ""}` : `매장 · ${store?.name || ""}`;
+    who.textContent = !frSession ? "" : frSession.byHq ? "본사에서 보는 중" : frSession.kind === "hq" ? "본사 관리자" : frIsOwnerProfile() ? `가맹 대표 · ${owner?.name || owner?.loginId || ""}` : `매장 · ${store?.name || ""}`;
     who.classList.toggle("is-store", frIsStore());
   }
   const back = document.querySelector("[data-fr='back-hq']");
   if (back) back.hidden = !frSession?.byHq;
-  const swap = document.querySelector("[data-fr='switch-profile']");
-  if (swap) swap.hidden = frSession?.kind !== "owner" || frSession.byHq || !frOwnerStores().some((item) => item.pin);
   frPaintLogin();
 }
 function frPaintLogin() {
   const box = document.getElementById("login");
   if (!box) return;
-  const picking = frPicking();
-  box.hidden = Boolean(frSession) && !picking;
-  document.body.classList.toggle("logged-out", !frSession || picking);
-  document.getElementById("login-form").hidden = picking;
-  const pickBox = document.getElementById("profile-pick");
-  pickBox.hidden = !picking;
-  if (picking) pickBox.innerHTML = frProfilePickHtml();
+  const setup = frPicking();
+  box.hidden = Boolean(frSession) && !setup;
+  document.body.classList.toggle("logged-out", !frSession || setup);
+  document.getElementById("login-form").hidden = setup;
+  const setupBox = document.getElementById("profile-pick");
+  setupBox.hidden = !setup;
+  if (setup && !setupBox.querySelector("#setup-form")) setupBox.innerHTML = frSetupHtml();
   const demo = document.getElementById("login-demo");
   if (demo) {
-    const owners = (fr.owners || []).filter((owner) => fr.franchises.some((store) => store.ownerId === owner.id));
-    demo.innerHTML = `목업이라 비밀번호는 확인하지 않아요. 써 볼 아이디: <b>admin</b> (본사)${owners.map((owner) => ` · <b>${esc(owner.loginId)}</b> (가맹점 ${esc(owner.name || "")})`).join("")}`;
+    const owners = (fr.owners || []).filter((owner) => owner.loginId);
+    const stores = fr.franchises.filter((store) => store.loginId);
+    demo.innerHTML = `목업이라 비밀번호는 확인하지 않아요. 써 볼 아이디: <b>admin</b> (본사)${owners.map((owner) => ` · <b>${esc(owner.loginId)}</b> (가맹 대표${owner.name ? ` ${esc(owner.name)}` : ""})`).join("")}${stores.map((store) => ` · <b>${esc(store.loginId)}</b> (매장 ${esc(store.name)})`).join("")}`;
   }
 }
-function frProfilePickHtml() {
-  const owner = frOwner(frSession.id) || {};
-  const tiles = [{ target: "owner", name: "대표", sub: owner.name || "", holder: owner }, ...frOwnerStores().map((store) => ({ target: store.id, name: store.name, sub: "매장", holder: store }))];
-  const pick = frUi.pick;
-  const tile = (item) => {
-    const state = item.holder.pinLocked ? "잠김" : item.holder.pin ? "🔒 PIN" : item.target === "owner" ? "PIN 정하기" : "PIN 없음";
-    const off = !item.holder.pin && item.target !== "owner";
-    return `<button type="button" class="pf-tile ${pick?.target === item.target ? "on" : ""}" data-fr-profile="${esc(item.target)}" ${off ? "disabled" : ""}>
-      <span class="pf-face ${item.target === "owner" ? "is-owner" : ""}">${esc(item.name.slice(0, 1))}</span>
-      <b>${esc(item.name)}</b><small>${esc(item.sub)}</small><em>${state}</em>
-    </button>`;
-  };
-  const holder = pick ? frPinHolder(pick.target) : null;
-  const firstOwner = pick?.target === "owner" && holder && !holder.pin;
+function frSetupHtml() {
+  const owner = frSession.kind === "owner" ? frOwner(frSession.id) || {} : null;
+  const store = frSession.kind === "store" ? frStore(frSession.storeId) : null;
   return `
-    <p class="kicker">${esc(owner.loginId || "")}</p>
-    <h1>누가 쓰나요?</h1>
-    <div class="pf-grid">${tiles.map(tile).join("")}</div>
-    <p class="hint">PIN이 없는 매장은 대표가 '매장 PIN'에서 정하면 열려요.</p>
-    ${pick ? `
-      <form class="pf-pin" id="pin-form" autocomplete="off">
-        <label>${firstOwner ? "대표 PIN을 정해요 (숫자 4자리)" : `${esc(pick.target === "owner" ? "대표" : frStore(pick.target)?.name || "")} PIN`}
-          <input name="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" autofocus /></label>
-        ${firstOwner ? `<label>한 번 더<input name="again" type="password" inputmode="numeric" maxlength="4" autocomplete="off" /></label>` : ""}
-        <p class="login-error">${esc(pick.error || "")}</p>
-        <div class="ochips"><button class="save" type="submit">들어가기</button><button class="text-btn" type="button" data-fr-profile-cancel>취소</button></div>
-      </form>` : ""}
-    <button class="text-btn" type="button" data-fr="logout">로그아웃</button>`;
+    <form class="setup-form" id="setup-form" autocomplete="off">
+      <p class="kicker">${esc(owner ? owner.loginId : store?.loginId || "")} · 처음 로그인</p>
+      <h1>${owner ? "새 비밀번호와 내 정보" : "새 비밀번호 정하기"}</h1>
+      <p class="hint">${owner ? "본사가 알려 준 초기 비밀번호 대신 쓸 비밀번호를 정하고, 가맹 대표 정보를 넣어요." : `${esc(store?.name || "")} 매장 계정이에요. 대표가 알려 준 초기 비밀번호 대신 쓸 비밀번호를 정해요.`}</p>
+      <label>새 비밀번호 <small>8자 이상</small><input name="pw" type="password" autocomplete="new-password" required /></label>
+      <label>새 비밀번호 확인<input name="pw2" type="password" autocomplete="new-password" required /></label>
+      ${owner ? `
+      <label>이름<input name="name" value="${esc(owner.name || "")}" required /></label>
+      <label>연락처<input name="phone" value="${esc(owner.phone || "")}" required /></label>
+      <label>이메일<input name="email" type="email" value="${esc(owner.email || "")}" required /></label>` : ""}
+      <p class="login-error" data-setup-error></p>
+      <button class="save" type="submit">저장하고 들어가기</button>
+      <button class="text-btn" type="button" data-fr="logout">로그아웃</button>
+    </form>`;
 }
 function frRender() {
   ({
@@ -592,7 +592,8 @@ function frRender() {
     "fr-sales": frRenderSales,
     "fr-supply": frRenderSupply,
     "my-all": frRenderMyAll,
-    "my-pins": frRenderMyPins,
+    "my-stores": frRenderMyStores,
+    "my-machines": frRenderMyMachines,
     "my-dash": frRenderMyDash,
     "my-order": frRenderMyOrder,
     "my-ship": frRenderMyShip,
@@ -676,14 +677,27 @@ function frDashSales() {
     </div>
     <p class="hint">지금은 이 브라우저 기록만 모은 숫자예요. 서버가 붙으면 실제 전체 숫자로 바뀌어요.</p>`;
 }
+// 최근 7일 잘 팔린 것(2026-12-09 사용자: 작게나마 사진도). 앱 상품은 가수 사진, 매장 그룹은 발주 설정의 그룹 사진.
 function frDashTop() {
   const days = Array.from({ length: 7 }, (_, i) => frDay(-i));
-  const tally = (pairs) => [...pairs.reduce((map, [name, qty]) => map.set(name, (map.get(name) || 0) + qty), new Map())].sort((a, b) => b[1] - a[1]).slice(0, 3);
-  const app = tally(days.flatMap((d) => frAppPurchases(d)).map((order) => [order.productName || order.artist || "상품", Number(order.count || 0)]));
-  const store = tally(days.flatMap((d) => frMonthSalesRows(d)).map((row) => [row.group, row.qty]));
+  const tally = (rows) => [...rows.reduce((map, row) => {
+    const hit = map.get(row.name) || { ...row, qty: 0 };
+    hit.qty += row.qty;
+    return map.set(row.name, hit);
+  }, new Map()).values()].sort((a, b) => b.qty - a.qty).slice(0, 3);
+  const appImage = (order) => {
+    const bundle = typeof activeBundles === "function" ? activeBundles().find((item) => item.id === order.productId) : null;
+    const artistId = bundle?.artistId || (typeof artistIdByName === "function" ? artistIdByName(order.artist || "") : "");
+    return artistId && typeof profileSrc === "function" ? profileSrc(artistId, "") : "";
+  };
+  const app = tally(days.flatMap((d) => frAppPurchases(d)).map((order) => ({ name: order.productName || order.artist || "상품", qty: Number(order.count || 0), image: appImage(order) })));
+  const store = tally(days.flatMap((d) => frMonthSalesRows(d)).map((row) => ({ name: row.group, qty: row.qty, image: frGroupImage(row.groupId) })));
+  const thumb = (row) => row.image
+    ? `<span class="dash-top-face" style="background-image:url('${esc(row.image)}')"></span>`
+    : `<span class="dash-top-face is-empty">${esc(String(row.name).slice(0, 2))}</span>`;
   const list = (title, rows, menu) => `<div class="dash-top">
       <h4>${title}</h4>
-      ${rows.length ? `<ol>${rows.map(([name, qty]) => `<li><span>${esc(name)}</span><b>${frNum(qty)}장</b></li>`).join("")}</ol>` : `<p class="dim">최근 7일 기록이 없어요.</p>`}
+      ${rows.length ? `<ol>${rows.map((row) => `<li>${thumb(row)}<span>${esc(row.name)}</span><b>${frNum(row.qty)}장</b></li>`).join("")}</ol>` : `<p class="dim">최근 7일 기록이 없어요.</p>`}
       <button class="text-btn" type="button" data-menu="${menu}">자세히 ›</button>
     </div>`;
   return `<div class="dash-tops">${list("앱 상품 (뽑힌 장수)", app, "popular")}${list("매장 그룹 (기기 판매 장수)", store, "fr-sales")}</div>`;
@@ -701,7 +715,7 @@ function frAppPurchases(month) {
 function frMonthSalesRows(month) {
   // 삭제한 가맹점의 지난 판매도 월 합계에는 남긴다.
   return [...fr.franchises, ...(fr.removed || [])].flatMap((store) => Object.entries(fr.sales?.[store.id] || {}).filter(([date]) => date.startsWith(month))
-    .flatMap(([date, entry]) => Object.entries(entry.lines || {}).filter(([, line]) => Number(line.qty) > 0).map(([groupId, line]) => ({ date, store: store.name, group: frGroupName(groupId), qty: Number(line.qty) }))))
+    .flatMap(([date, entry]) => Object.entries(entry.lines || {}).filter(([, line]) => Number(line.qty) > 0).map(([groupId, line]) => ({ date, store: store.name, group: frGroupName(groupId), groupId, qty: Number(line.qty) }))))
     .sort((a, b) => (a.date + a.store).localeCompare(b.date + b.store));
 }
 function frMonthSummary(month) {
@@ -744,36 +758,48 @@ function frDashMonthly() {
 
 /* ---------- 본사: 가맹점 관리 ---------- */
 
+function frHqOwnerId() { return frUi.ownerOpen || frStore(frUi.storeId)?.ownerId || ""; }
+function frOwnerBadge(owner) {
+  return owner.status === "pending" ? `<span class="obadge prep">첫 로그인 대기</span>` : owner.status === "inactive" ? `<span class="obadge warn">멈춤</span>` : `<span class="obadge done">사용 중</span>`;
+}
+function frStoreAccountText(store) {
+  return !store.loginId ? `<span class="dim">계정 없음</span>` : store.accountStatus === "inactive" ? `<span class="fr-bad">멈춤</span>` : store.accountStatus === "pending" ? "첫 로그인 대기" : "사용 중";
+}
 function frRenderStores() {
-  // 2026-12-09: 가맹점 관리는 오른쪽 칸 대신 페이지로 연다(칸이 많아서). 줄을 누르면 상세 페이지, '‹ 목록'으로 돌아간다.
-  const opened = frUi.storeOpen && frStore(frUi.storeId);
-  if (opened && fr.franchises.includes(opened)) {
+  // 2026-12-09: 가맹점 관리 = 가맹 대표 목록 → 대표 페이지(대표 정보 · 매장들) → 매장 페이지. 오른쪽 칸 대신 페이지로 연다.
+  const store = frUi.storeOpen && frStore(frUi.storeId);
+  if (store && fr.franchises.includes(store)) {
+    const owner = frOwner(store.ownerId) || {};
     document.getElementById("main").innerHTML = `
-      <div class="fr-page-head"><button class="text-btn" type="button" data-fr="store-list">‹ 목록</button></div>
-      <div class="fr-store-page">${frStoreDetail(opened)}</div>`;
+      <div class="fr-page-head"><button class="text-btn" type="button" data-fr-open-owner="${esc(store.ownerId)}">‹ ${esc(owner.name || owner.loginId || "가맹 대표")}</button></div>
+      <div class="fr-store-page">${frStoreDetail(store)}</div>`;
     return;
   }
   frUi.storeOpen = false;
-  // 같은 대표의 매장이 붙어 보이게 대표 순서로 놓는다.
-  const ownerOrder = (fr.owners || []).map((owner) => owner.id);
-  const list = [...fr.franchises].sort((x, y) => ownerOrder.indexOf(x.ownerId) - ownerOrder.indexOf(y.ownerId));
-  const rows = list.map((store) => {
-    const owner = frOwner(store.ownerId) || {};
-    const badge = owner.status === "pending" ? `<span class="obadge prep">첫 로그인 대기</span>` : owner.status === "inactive" ? `<span class="obadge warn">대표 계정 멈춤</span>` : store.status === "active" ? `<span class="obadge done">운영 중</span>` : `<span class="obadge warn">멈춤</span>`;
+  const owner = frUi.ownerOpen && frOwner(frUi.ownerOpen);
+  if (owner) {
+    document.getElementById("main").innerHTML = `
+      <div class="fr-page-head"><button class="text-btn" type="button" data-fr="store-list">‹ 목록</button></div>
+      <div class="fr-store-page">${frOwnerDetail(owner)}</div>`;
+    return;
+  }
+  frUi.ownerOpen = "";
+  const rows = (fr.owners || []).map((item) => {
+    const stores = fr.franchises.filter((st) => st.ownerId === item.id);
     return `
-    <tr class="${store.id === frUi.storeId ? "on" : ""}" data-fr-pick-store="${esc(store.id)}">
-      <td class="id">${esc(store.name)}</td>
-      <td>${esc(owner.name || "—")} <small class="dim">${esc(owner.loginId || "")}</small></td>
-      <td>${store.pinLocked ? `<span class="fr-bad">잠김</span>` : store.pin ? "정함" : `<span class="dim">없음</span>`}</td>
-      <td>${esc(store.phone || "—")}</td>
-      <td class="num">${store.devices || 0}대</td>
-      <td>${badge}</td>
-      <td>${esc(owner.lastLogin || "—")}</td>
+    <tr data-fr-open-owner="${esc(item.id)}">
+      <td class="id">${esc(item.name || "—")}</td>
+      <td>${esc(item.loginId || "")}</td>
+      <td>${frOwnerBadge(item)}</td>
+      <td>${stores.length ? stores.map((st) => esc(st.name)).join(", ") : `<span class="dim">아직 없음</span>`}</td>
+      <td class="num">${frNum(stores.reduce((n, st) => n + Number(st.devices || 0), 0))}대</td>
+      <td>${esc(item.phone || "—")}</td>
+      <td>${esc(item.lastLogin || "—")}</td>
     </tr>`;
   }).join("");
   document.getElementById("main").innerHTML = `
     <div class="form-head">
-      <p class="hint">가입 화면은 없어요. 계약하면 본사가 <b>가맹 대표</b> 계정과 첫 매장을 만들고 비밀번호 설정 링크를 보내요. 매장을 더 열면 그 대표에 매장을 추가해요.</p>
+      <p class="hint">가입 화면은 없어요. 계약하면 본사가 <b>가맹 대표 아이디</b>를 만들고 로그인 주소와 초기 비밀번호를 알려 줘요. 대표는 처음 로그인할 때 새 비밀번호와 본인 정보를 넣고, <b>매장과 매장 아이디는 대표가 직접</b> 만들어요.</p>
       <div class="actions">
         <button class="text-btn" type="button" data-fr="stores-excel">목록 엑셀</button>
         <button class="save" type="button" data-fr="add-store">새 가맹 계약</button>
@@ -781,10 +807,61 @@ function frRenderStores() {
     </div>
     <div class="table-wrap">
       <table class="order-table fr-table">
-        <thead><tr><th>매장</th><th>가맹 대표</th><th>매장 PIN</th><th>연락처</th><th>계약 기기</th><th>상태</th><th>대표 최종 접속</th></tr></thead>
-        <tbody>${rows || `<tr><td class="empty" colspan="7">가맹점이 없어요.</td></tr>`}</tbody>
+        <thead><tr><th>가맹 대표</th><th>아이디</th><th>계정</th><th>매장</th><th>계약 기기</th><th>연락처</th><th>최종 접속</th></tr></thead>
+        <tbody>${rows || `<tr><td class="empty" colspan="7">가맹 계약이 없어요.</td></tr>`}</tbody>
       </table>
     </div>`;
+}
+
+function frOwnerDetail(owner) {
+  const ownerField = (label, key, extra = "") => `<label>${label}<input data-fr-owner-field="${key}" value="${esc(owner[key] ?? "")}" ${extra} /></label>`;
+  const stores = fr.franchises.filter((store) => store.ownerId === owner.id);
+  const temp = frUi.tempShown?.[owner.id];
+  const deviceOptions = (store) => [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40].map((n) => `<option value="${n}" ${Number(store.devices || 0) === n ? "selected" : ""}>${n ? `${n}대` : "아직 없음"}</option>`).join("");
+  return `
+    <section class="fr-detail">
+      <div class="odetail-head"><h3>${esc(owner.name || owner.loginId || "새 가맹 대표")}</h3>${frOwnerBadge(owner)}</div>
+      <div class="fr-store-cols fr-owner-cols">
+      <div class="fr-part">
+        <h4>가맹 대표 계정</h4>
+        <div class="fr-form">
+          ${ownerField("아이디", "loginId", owner.status === "pending" ? "" : "readonly")}
+          ${ownerField("이름", "name", 'placeholder="첫 로그인 때 대표가 넣어요"')}
+          ${ownerField("연락처", "phone", 'placeholder="첫 로그인 때 대표가 넣어요"')}
+          ${ownerField("계약자 이메일", "email", 'type="email" placeholder="초기 비밀번호를 메일로 보낼 때"')}
+          <label>계정 상태
+            <select data-fr-owner-field="status">
+              ${owner.status === "pending" ? `<option value="pending" selected>첫 로그인 대기</option>` : `<option value="active" ${owner.status === "active" ? "selected" : ""}>사용 중</option>`}
+              <option value="inactive" ${owner.status === "inactive" ? "selected" : ""}>멈춤 (대표·매장 모두 로그인 막기)</option>
+            </select>
+          </label>
+        </div>
+        ${temp ? `<p class="fr-temp"><b>초기 비밀번호: <code>${esc(temp)}</code></b> · 로그인 주소 ${esc(frLoginLink())}<br><small>대표에게 아이디 · 주소 · 초기 비밀번호를 알려 주세요. 이 화면을 떠나면 다시 볼 수 없어요. 대표는 처음 로그인할 때 새 비밀번호와 본인 정보를 넣어요. (목업이라 실제로 저장·발송하지 않아요)</small></p>` : ""}
+        ${frUi.pwLink[owner.id] ? `<p class="fr-temp"><b>${esc(owner.email)}(으)로 보냈어요</b> · ${esc(frUi.pwLink[owner.id])}</p>` : ""}
+        <div class="ochips">
+          <button class="text-btn" type="button" data-fr="owner-pw">${owner.status === "pending" ? "초기 비밀번호 다시 만들기" : "비밀번호 초기화 (초기 비밀번호 새로 만들기)"}</button>
+          ${temp ? `<button class="text-btn" type="button" data-fr="pw-link">이메일로 주소 · 초기 비밀번호 보내기</button>` : ""}
+        </div>
+        <dl>
+          <div><dt>계약일</dt><dd>${esc(owner.createdOn || "—")}</dd></div>
+          <div><dt>최종 접속</dt><dd>${esc(owner.lastLogin || "—")}</dd></div>
+        </dl>
+      </div>
+      <div class="fr-part fr-part-wide">
+        <h4>매장 <small>${stores.length}곳 · 매장과 매장 아이디는 대표가 만들어요. 본사는 계약 기기 수를 정해요</small></h4>
+        <div class="table-wrap"><table class="order-table fr-table">
+          <thead><tr><th>매장</th><th>매장 아이디</th><th>매장 계정</th><th>계약 기기 <small>4대 단위</small></th><th>운영</th><th>매장 최종 접속</th><th></th></tr></thead>
+          <tbody>${stores.map((store) => `<tr>
+            <td class="id">${esc(store.name)}</td><td>${esc(store.loginId || "—")}</td><td>${frStoreAccountText(store)}</td>
+            <td><select data-fr-owner-store-devices="${esc(store.id)}">${deviceOptions(store)}</select></td>
+            <td>${store.status === "active" ? "운영 중" : `<span class="fr-bad">멈춤</span>`}</td>
+            <td>${esc(store.lastLogin || "—")}</td>
+            <td><button class="text-btn" type="button" data-fr-goto-store="${esc(store.id)}">매장 정보 ›</button></td></tr>`).join("") || `<tr><td class="empty" colspan="7">대표가 아직 매장을 만들지 않았어요.</td></tr>`}</tbody>
+        </table></div>
+        ${stores.length ? `<div class="ochips"><button class="text-btn" type="button" data-fr="view-as" data-store="${esc(stores[0].id)}">이 가맹 대표 화면 보기</button></div>` : ""}
+      </div>
+      </div>
+    </section>`;
 }
 
 function frStoreDetail(store) {
@@ -793,33 +870,24 @@ function frStoreDetail(store) {
   const ownerField = (label, key, extra = "") => `<label>${label}<input data-fr-owner-field="${key}" value="${esc(owner[key] ?? "")}" ${extra} /></label>`;
   const siblings = fr.franchises.filter((item) => item.ownerId === store.ownerId);
   const groupChecks = store.groups.length ? store.groups.map((id) => `<span class="check">${frFace(id, "fr-face sm")}${esc(frGroupName(id))}</span>`).join("") : `<span class="dim">아직 없어요.</span>`;
-  const linkNote = (key, who) => frUi.pwLink[key] ? `<p class="fr-temp"><b>비밀번호 설정 링크를 보냈어요</b> · ${esc(frUi.pwLink[key])}<br><small>${who}이(가) 링크에서 비밀번호를 정하면 활성이 돼요. 링크는 한 번만 쓸 수 있어요. (목업이라 실제로 보내지지는 않아요)</small></p>` : "";
   const deviceOptions = [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40].map((n) => `<option value="${n}" ${Number(store.devices || 0) === n ? "selected" : ""}>${n ? `${n}대` : "아직 없음"}</option>`).join("");
   return `
     <section class="fr-detail">
-      <div class="odetail-head"><h3>${esc(store.name || "새 매장")}</h3>${owner.status === "pending" ? `<span class="obadge prep">첫 로그인 대기</span>` : ""}</div>
+      <div class="odetail-head"><h3>${esc(store.name || "새 매장")}</h3></div>
       <div class="fr-store-cols">
       <div class="fr-part">
 
-      <h4>가맹 대표 <small>계약한 사람. 이 대표의 매장 ${siblings.length}곳을 모두 봐요</small></h4>
-      <div class="fr-form">
-        ${ownerField("대표 이름", "name")}
-        ${ownerField("대표 아이디", "loginId", owner.status === "pending" ? "" : "readonly")}
-        ${ownerField("대표 연락처", "phone")}
-        ${ownerField("계약자 이메일 (필수)", "email", `type="email" placeholder="비밀번호 설정 링크를 받아요" class="${frEmailOk(owner.email) ? "" : "fr-need"}"`)}
-        <label>대표 계정 상태
-          <select data-fr-owner-field="status">
-            <option value="active" ${owner.status === "active" ? "selected" : ""}>활성</option>
-            <option value="inactive" ${owner.status === "inactive" ? "selected" : ""}>멈춤 (로그인 막기)</option>
-            ${owner.status === "pending" ? `<option value="pending" selected>첫 로그인 대기</option>` : ""}
-          </select>
-        </label>
-        <p class="span-2 hint">이 대표의 매장: ${siblings.map((item) => item.id === store.id ? `<b>${esc(item.name)}</b>` : `<button class="text-btn" type="button" data-fr-goto-store="${esc(item.id)}">${esc(item.name)}</button>`).join(" · ")}</p>
-      </div>
-      ${linkNote(owner.id, "대표")}
+      <h4>매장 계정 <small>대표가 만들어요</small></h4>
+      <dl>
+        <div><dt>가맹 대표</dt><dd>${esc(owner.name || owner.loginId || "—")}</dd></div>
+        <div><dt>매장 아이디</dt><dd>${esc(store.loginId || "—")}</dd></div>
+        <div><dt>계정</dt><dd>${frStoreAccountText(store)}</dd></div>
+        <div><dt>매장 최종 접속</dt><dd>${esc(store.lastLogin || "—")}</dd></div>
+        <div><dt>매장 등록일</dt><dd>${esc(store.createdOn || "—")}</dd></div>
+      </dl>
+      <p class="hint">매장 비밀번호는 대표가 '매장 관리'에서 초기화해요. 대표 계정을 멈추면 매장 계정도 로그인할 수 없어요.</p>
       <div class="ochips">
-        <button class="text-btn" type="button" data-fr="pw-link" data-who="owner">계약자 이메일로 비밀번호 설정 링크 보내기</button>
-        <button class="text-btn" type="button" data-fr="add-branch">이 대표에 매장 추가</button>
+        <button class="text-btn" type="button" data-fr="view-as" data-store="${esc(store.id)}">이 가맹 대표 화면 보기</button>
       </div>
 
       </div>
@@ -849,25 +917,6 @@ function frStoreDetail(store) {
 
       </div>
       <div class="fr-part">
-      <h4>프로필 PIN <small>넷플릭스 방식 · PIN은 대표가 정해요. 본사는 몰라요</small></h4>
-      <dl>
-        <div><dt>대표 PIN</dt><dd>${owner.pinLocked ? `<span class="fr-bad">잠김</span>` : owner.pin ? "정함" : "안 정함 (처음 들어올 때 정해요)"}</dd></div>
-        <div><dt>이 매장 PIN</dt><dd>${store.pinLocked ? `<span class="fr-bad">잠김</span>` : store.pin ? "정함" : "없음 (대표만 써요)"}</dd></div>
-      </dl>
-      <div class="ochips">
-        <button class="text-btn" type="button" data-fr="pin-reset" data-target="owner" data-ask-delete>대표 PIN 초기화</button>
-        ${store.pin || store.pinLocked ? `<button class="text-btn" type="button" data-fr="pin-reset" data-target="store" data-ask-delete>이 매장 PIN 초기화</button>` : ""}
-      </div>
-      <p class="hint">대표가 PIN을 잊었거나 잠겼을 때만 초기화해요. 대표 PIN을 초기화하면 대표가 다음에 들어올 때 새로 정해요. 매장 PIN은 보통 대표가 직접 바꿔요.</p>
-
-      <h4>기록</h4>
-      <dl>
-        <div><dt>매장 등록일</dt><dd>${esc(store.createdOn || "—")}</dd></div>
-        <div><dt>대표 최종 접속</dt><dd>${esc(owner.lastLogin || "—")}</dd></div>
-      </dl>
-      <div class="ochips">
-        <button class="text-btn" type="button" data-fr="view-as" data-store="${esc(store.id)}">이 가맹 대표 화면 보기</button>
-      </div>
       <p class="hint">재고는 '매장 재고', 판매 수량은 '기기 판매'에서 봐요.</p>
       ${(() => {
         const open = frStoreOpenOrders(store.id);
@@ -1415,26 +1464,68 @@ document.addEventListener("input", (event) => {
 
 function frMyOrders() { return fr.orders.filter((order) => order.franchiseId === frRole); }
 
-function frRenderMyPins() {
+// 가맹 대표의 '매장 관리'(2026-12-09 사용자): 내 정보 + 매장 만들기 + 매장마다 아이디 · 초기 비밀번호.
+function frRenderMyStores() {
   const owner = frOwner(frSession?.id) || {};
-  const row = (target, name, holder) => `
-    <tr>
-      <td class="id">${esc(name)}</td>
-      <td>${holder.pinLocked ? `<span class="fr-bad">잠김 (5번 틀림)</span>` : holder.pin ? "정함" : `<span class="dim">안 정함</span>`}</td>
-      <td><input type="password" inputmode="numeric" maxlength="4" placeholder="숫자 4자리" data-fr-pin-input="${esc(target)}" ${target !== "owner" && !owner.pin ? "disabled" : ""} /></td>
-      <td><button class="text-btn" type="button" data-fr-pin-save="${esc(target)}" ${target !== "owner" && !owner.pin ? "disabled" : ""}>${holder.pin || holder.pinLocked ? "바꾸기" : "정하기"}</button>
-        ${target !== "owner" && (holder.pin || holder.pinLocked) ? `<button class="text-btn" type="button" data-fr-pin-clear="${esc(target)}" data-ask-delete>PIN 없애기</button>` : ""}</td>
-    </tr>`;
+  const stores = frOwnerStores();
+  const open = stores.find((store) => store.id === frUi.myStoreId);
+  const state = (store) => !store.loginId ? `<span class="dim">계정 없음</span>` : store.accountStatus === "inactive" ? `<span class="obadge warn">멈춤</span>` : store.accountStatus === "pending" ? `<span class="obadge prep">첫 로그인 대기</span>` : `<span class="obadge done">사용 중</span>`;
+  const temp = (key, who) => frUi.tempShown?.[key] ? `<p class="fr-temp"><b>초기 비밀번호: <code>${esc(frUi.tempShown[key])}</code></b> · 로그인 주소 ${esc(frLoginLink())}<br><small>${who}에게 아이디와 함께 알려 주세요. 이 화면을 떠나면 다시 볼 수 없어요. 처음 로그인할 때 새 비밀번호로 바꿔요. (목업이라 저장만 해요)</small></p>` : "";
+  const field = (label, key, extra = "") => `<label>${label}<input data-fr-my-store-field="${key}" value="${esc(open?.[key] ?? "")}" ${extra} /></label>`;
+  const draft = frUi.newStore || null;
   document.getElementById("main").innerHTML = `
-    <p class="hint">넷플릭스처럼 로그인한 뒤 프로필을 골라 들어와요. 매장 매니저는 가맹점 아이디로 로그인하고 <b>자기 매장을 골라 그 매장 PIN</b>을 넣어요. 그 매장만 보여요.<br>
-    PIN은 대표만 정하고 본사도 몰라요. 매장 PIN을 정하려면 먼저 대표 PIN을 정해야 해요(매니저가 대표 화면에 못 들어오게). 매장 PIN이 하나도 없으면 로그인하자마자 대표 화면이 열려요.</p>
-    <div class="table-wrap">
-      <table class="order-table fr-table">
-        <thead><tr><th>프로필</th><th>PIN</th><th>새 PIN</th><th></th></tr></thead>
-        <tbody>${row("owner", "대표", owner)}${frOwnerStores().map((store) => row(store.id, store.name, store)).join("")}</tbody>
-      </table>
-    </div>
-    <p class="hint">매니저가 바뀌면 그 매장 PIN을 바꿔요. 대표 PIN을 잊으면 본사에 초기화를 요청해요.</p>`;
+    <section class="policy-block">
+      <h3>내 정보 <small class="dim">가맹 대표</small></h3>
+      <div class="fr-form">
+        <label>아이디<input value="${esc(owner.loginId || "")}" readonly /></label>
+        <label>이름<input data-fr-my-owner-field="name" value="${esc(owner.name || "")}" /></label>
+        <label>연락처<input data-fr-my-owner-field="phone" value="${esc(owner.phone || "")}" /></label>
+        <label>이메일<input data-fr-my-owner-field="email" type="email" value="${esc(owner.email || "")}" /></label>
+      </div>
+    </section>
+    <section class="policy-block">
+      <div class="dash-h"><h3>내 매장 <small class="dim">${stores.length}곳</small></h3>${draft ? "" : `<button class="save" type="button" data-fr="my-store-new">+ 매장 추가</button>`}</div>
+      <p class="hint">매장마다 아이디와 초기 비밀번호를 만들어 매장에 알려 주면, 매장은 그 아이디로 로그인해서 <b>자기 매장만</b> 봐요. 발주는 매장이 직접 하거나, 대표가 위쪽에서 매장을 골라 대신 할 수 있어요. 계약 기기 수는 본사와 대표가 고칠 수 있어요.</p>
+      ${draft ? `
+      <div class="new-event-form">
+        <div class="fr-form">
+          <label>매장 이름<input data-fr-new-store="name" value="${esc(draft.name)}" placeholder="예: 하노이 2호점" /></label>
+          <label>매장 아이디<input data-fr-new-store="loginId" value="${esc(draft.loginId)}" placeholder="예: hanoi01-2" autocomplete="off" /></label>
+          <label>매장 연락처<input data-fr-new-store="phone" value="${esc(draft.phone)}" /></label>
+          <label>국가<select data-fr-new-store="country">${frCountryOptions(draft.country)}</select></label>
+        </div>
+        <p class="login-error">${esc(draft.error || "")}</p>
+        <div class="ochips"><button class="save" type="button" data-fr="my-store-add">매장 만들고 초기 비밀번호 받기</button><button class="text-btn" type="button" data-fr="my-store-cancel">취소</button></div>
+      </div>` : ""}
+      <div class="table-wrap"><table class="order-table fr-table">
+        <thead><tr><th>매장</th><th>매장 아이디</th><th>계정</th><th>계약 기기</th><th>매장 최종 접속</th></tr></thead>
+        <tbody>${stores.map((store) => `<tr class="${store.id === frUi.myStoreId ? "on" : ""}" data-fr-my-store="${esc(store.id)}"><td class="id">${esc(store.name)}</td><td>${esc(store.loginId || "—")}</td><td>${state(store)}</td><td class="num">${store.devices ? `${store.devices}대` : `<span class="dim">아직 없음</span>`}</td><td>${esc(store.lastLogin || "—")}</td></tr>`).join("") || `<tr><td class="empty" colspan="5">아직 매장이 없어요. '+ 매장 추가'로 만들어요.</td></tr>`}</tbody>
+      </table></div>
+      ${open ? `
+      <div class="fr-detail fr-my-store">
+        <div class="odetail-head"><h3>${esc(open.name)}</h3>${state(open)}</div>
+        ${temp(open.id, "매장")}
+        <div class="fr-form">
+          ${field("매장 이름", "name")}
+          ${field("매장 아이디", "loginId", open.accountStatus === "pending" || !open.loginId ? 'autocomplete="off"' : "readonly")}
+          ${field("매장 담당자 (받는 사람)", "owner")}
+          ${field("매장 연락처", "phone")}
+          <label>계약 기기 수 <small>4대 단위 · 본사와 대표가 고쳐요</small><select data-fr-my-store-field="devices">${[0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40].map((n) => `<option value="${n}" ${Number(open.devices || 0) === n ? "selected" : ""}>${n ? `${n}대` : "아직 없음"}</option>`).join("")}</select></label>
+          <label>국가<select data-fr-my-store-field="country">${frCountryOptions(open.country)}</select></label>
+          ${field("주 / 도 / 성", "province")}
+          ${field("시 / 군 / 구", "city")}
+          ${field("우편번호", "postcode")}
+          <label class="span-2">주소 (영문)<input data-fr-my-store-field="address" value="${esc(open.address || "")}" /></label>
+          <label class="span-2">상세 주소<input data-fr-my-store-field="addressDetail" value="${esc(open.addressDetail || "")}" /></label>
+        </div>
+        <div class="ochips">
+          <button class="text-btn" type="button" data-fr="my-store-pw">${open.loginId ? "초기 비밀번호 다시 만들기" : "매장 계정 만들기"}</button>
+          ${open.loginId ? `<button class="text-btn" type="button" data-fr="my-store-lock">${open.accountStatus === "inactive" ? "매장 계정 다시 쓰기" : "매장 계정 멈추기"}</button>` : ""}
+          <button class="text-btn" type="button" data-fr-switch-store="${esc(open.id)}">이 매장 화면 보기 ›</button>
+        </div>
+        <p class="hint">매장 직원이 바뀌거나 비밀번호를 잊으면 '초기 비밀번호 다시 만들기'로 새로 알려 줘요. 매장은 다음 로그인 때 새 비밀번호를 정해요.</p>
+      </div>` : ""}
+    </section>`;
 }
 
 function frRenderMyAll() {
@@ -1539,7 +1630,10 @@ function frRenderMyOrder() {
         </div>
       </div>`;
   };
+  // 가맹 대표는 매장을 골라 대신 발주한다(2026-12-09 사용자). 매장 계정은 자기 매장으로만 발주한다.
+  const asOwner = frMulti() ? `<label class="fr-order-as">발주할 매장 <select data-fr-order-as>${frAccountStores().map((item) => `<option value="${esc(item.id)}" ${item.id === store.id ? "selected" : ""}>${esc(item.name)}</option>`).join("")}</select></label>` : "";
   document.getElementById("main").innerHTML = `
+    ${asOwner}
     <p class="hint">${ft("o_hint")}</p>
     ${Number(fr.orderDay || 0) ? `<p class="hint fr-warn">${esc(ft("o_cycle", { day: FR_WD[frLang()][fr.orderDay - 1] }))}</p>` : ""}
     <div class="fr-pick-grid">${groups.map(card).join("") || `<p class="empty">${ft("o_none")}</p>`}</div>
@@ -1648,10 +1742,210 @@ function frRenderMyStock() {
     </section>`;
 }
 
+
+// 기기별 재고(2026-12-09 사용자): 매장마다 기기 번호(1번~계약 기기 수)가 있고, 기기마다 가수 · 판매가를 정한다(대표만).
+// 매일 기기마다 '입고(채운 장수)'와 '남은 장수'를 적으면 판매 = 전날 남은 + 입고 − 남은 으로 자동 계산된다.
+// 매장 계정은 남은 장수만 적는다(판매가 · 매출은 대표만 본다). 판매는 그룹별로 모아 기존 '판매 입력'(fr.sales)과 매장 재고에 그대로 반영한다.
+// fr.machineDays[매장][날짜] = { m: { 기기번호: { fill, left } }, at }
+function frMachines(store) {
+  const n = Number(store?.devices || 0);
+  if (!store) return [];
+  if (!Array.isArray(store.machines)) store.machines = [];
+  while (store.machines.length < n) store.machines.push({ no: store.machines.length + 1, groupId: "", price: 0 });
+  return store.machines.slice(0, n);
+}
+function frMachineMode(store) { return frMachines(store).some((machine) => machine.groupId); }
+function frMachinePrevLeft(storeId, no, date) {
+  const days = Object.keys(fr.machineDays?.[storeId] || {}).filter((d) => d < date).sort().reverse();
+  for (const d of days) { const v = fr.machineDays[storeId][d].m?.[no]?.left; if (v !== undefined && v !== "") return Number(v); }
+  return 0;
+}
+// 매출 관리(2026-12-09 사용자): 판매는 '입력한 시점'에 잡힌다. 무인매장이라 며칠에 한 번 적으면 그사이 판매가 그 입력 하루에 모인다.
+// 그래서 입력마다 가수 · 판매가를 그때 값으로 박아 둔다(나중에 판매가를 바꿔도 지난 매출이 바뀌지 않게). 엑셀은 입력 한 건 = 한 줄.
+function frMachinePrevDate(storeId, no, date) {
+  return Object.keys(fr.machineDays?.[storeId] || {}).filter((d) => d < date && (fr.machineDays[storeId][d].m?.[no]?.left ?? "") !== "").sort().pop() || "";
+}
+function frMachineRow(storeId, no, date) {
+  const rec = fr.machineDays?.[storeId]?.[date]?.m?.[no] || {};
+  const prev = frMachinePrevLeft(storeId, no, date);
+  const fill = Number(rec.fill || 0);
+  const has = rec.left !== undefined && rec.left !== "";
+  const left = has ? Number(rec.left) : null;
+  const machine = frStore(storeId)?.machines?.find((item) => item.no === Number(no));
+  const price = rec.price !== undefined ? Number(rec.price) : Number(machine?.price || 0);
+  const sold = has ? Math.max(0, prev + fill - left) : null;
+  return { prev, fill, left, sold, has, price, groupId: rec.groupId || machine?.groupId || "", money: (sold || 0) * price, since: frMachinePrevDate(storeId, no, date) };
+}
+function frMoney(store, value) {
+  const unit = { VN: "₫", KR: "원", JP: "¥", US: "$" }[store?.country] || "";
+  return `${Number(value || 0).toLocaleString("ko-KR")}${unit ? ` ${unit}` : ""}`;
+}
+function frMachineGroupOptions(selected) {
+  return `<option value="">비어 있음</option>${frGroups().map((id) => `<option value="${esc(id)}" ${id === selected ? "selected" : ""}>${esc(frGroupName(id))}</option>`).join("")}`;
+}
+// 하루치 저장. owner면 입고도 저장한다. 판매를 그룹별로 모아 fr.sales와 매장 재고에 반영한다.
+function frSaveMachineDay(store, date) {
+  if (date > frDay()) { toast(ft("a_future")); return; }
+  const owner = frIsOwnerProfile();
+  if (!fr.machineDays) fr.machineDays = {};
+  if (!fr.machineDays[store.id]) fr.machineDays[store.id] = {};
+  const day = fr.machineDays[store.id][date] || { m: {} };
+  const next = { m: { ...day.m } };
+  for (const machine of frMachines(store).filter((item) => item.groupId)) {
+    const leftInput = document.querySelector(`[data-fr-m-left="${machine.no}"]`);
+    const fillInput = document.querySelector(`[data-fr-m-fill="${machine.no}"]`);
+    const rec = { ...(next.m[machine.no] || {}) };
+    if (owner && fillInput) rec.fill = Number(fillInput.value || 0);
+    if (leftInput) rec.left = leftInput.value === "" ? "" : Number(leftInput.value);
+    rec.groupId = machine.groupId;
+    rec.price = Number(machine.price || 0); // 입력한 때의 판매가
+    const prev = frMachinePrevLeft(store.id, machine.no, date);
+    if (rec.left !== "" && rec.left !== undefined && rec.left > prev + Number(rec.fill || 0)) { toast(`${machine.no}번 기기: 남은 장수가 전날 남은 ${prev} + 입고 ${Number(rec.fill || 0)}보다 많아요`); return; }
+    next.m[machine.no] = rec;
+  }
+  next.at = frNow();
+  fr.machineDays[store.id][date] = next;
+  // 그룹별 판매로 모아 기존 판매 입력에 반영
+  const byGroup = {};
+  frMachines(store).forEach((machine) => {
+    if (!machine.groupId) return;
+    const row = frMachineRow(store.id, machine.no, date);
+    if (row.sold) byGroup[machine.groupId] = (byGroup[machine.groupId] || 0) + row.sold;
+  });
+  if (!fr.sales[store.id]) fr.sales[store.id] = {};
+  const before = fr.sales[store.id][date];
+  const ids = new Set([...Object.keys(byGroup), ...Object.keys(before?.lines || {})]);
+  const lines = {};
+  ids.forEach((id) => {
+    const qty = byGroup[id] || 0;
+    const diff = qty - Number(before?.lines?.[id]?.qty || 0);
+    if (diff) frMove(store.id, id, -diff, before ? "기기 판매 수정" : "기기 판매", date, store.name);
+    lines[id] = { qty };
+  });
+  fr.sales[store.id][date] = { lines, at: frNow(), byMachine: true };
+  toast(ft("a_saved", { date }));
+  frRerender();
+}
+// 매장(과 대표)의 하루 입력: 기기마다 남은 장수. 대표는 입고도 적는다. 판매가는 보이지 않는다.
+function frMachineDayTable(store, date, { owner }) {
+  const machines = frMachines(store);
+  let sum = { prev: 0, fill: 0, left: 0, sold: 0, money: 0 };
+  const rows = machines.map((machine) => {
+    if (!machine.groupId) return `<tr class="dim"><td class="id">${machine.no}번</td><td colspan="${owner ? 7 : 5}"><span class="dim">비어 있음</span></td></tr>`;
+    const row = frMachineRow(store.id, machine.no, date);
+    const money = row.money;
+    sum = { prev: sum.prev + row.prev, fill: sum.fill + row.fill, left: sum.left + (row.left || 0), sold: sum.sold + (row.sold || 0), money: sum.money + money };
+    return `<tr>
+      <td class="id">${machine.no}번</td>
+      <td><span class="fr-who-line">${frFace(machine.groupId, "fr-face sm")}${esc(frGroupName(machine.groupId))}</span></td>
+      ${owner ? `<td class="num">${frMoney(store, row.has ? row.price : machine.price)}</td>` : ""}
+      <td class="num">${frNum(row.prev)}${row.since ? `<small class="fr-since ${frDayAfter(row.since) < date ? "fr-bad" : "dim"}">${esc(row.since.slice(5).replace("-", "/"))} 입력${frDayAfter(row.since) < date ? ` · ${frDaysBetween(row.since, date)}일치` : ""}</small>` : ""}</td>
+      <td class="num">${owner ? `<input type="number" min="0" data-fr-m-fill="${machine.no}" value="${row.fill || ""}" placeholder="0" />` : frNum(row.fill)}</td>
+      <td class="num"><input type="number" min="0" data-fr-m-left="${machine.no}" value="${row.has ? row.left : ""}" placeholder="남은 장수" /></td>
+      <td class="num">${row.sold === null ? `<span class="dim">—</span>` : `<b>${frNum(row.sold)}</b>`}</td>
+      ${owner ? `<td class="num">${row.sold === null ? `<span class="dim">—</span>` : frMoney(store, money)}</td>` : ""}
+    </tr>`;
+  }).join("");
+  return `
+    <div class="table-wrap"><table class="order-table fr-table fr-machine-table">
+      <thead><tr><th>기기</th><th>가수</th>${owner ? "<th>판매가 (1장)</th>" : ""}<th>지난 입력 때 남은</th><th>오늘 입고</th><th>지금 남은</th><th>판매</th>${owner ? "<th>매출</th>" : ""}</tr></thead>
+      <tbody>${rows || `<tr><td class="empty" colspan="8">계약 기기가 없어요.</td></tr>`}</tbody>
+      <tfoot><tr><td>합계</td><td></td>${owner ? "<td></td>" : ""}<td class="num">${frNum(sum.prev)}</td><td class="num">${frNum(sum.fill)}</td><td class="num">${frNum(sum.left)}</td><td class="num"><b>${frNum(sum.sold)}</b></td>${owner ? `<td class="num"><b>${frMoney(store, sum.money)}</b></td>` : ""}</tr></tfoot>
+    </table></div>
+    <div class="ochips"><button class="save" type="button" data-fr="machine-save">${ft("a_save")}</button></div>`;
+}
+function frMachineMonth(store, month) {
+  const days = Object.keys(fr.machineDays?.[store.id] || {}).filter((d) => d.startsWith(month)).sort();
+  let total = { fill: 0, sold: 0, money: 0, left: 0 };
+  const rows = frMachines(store).filter((machine) => machine.groupId).map((machine) => {
+    let fill = 0, sold = 0, last = null, money = 0;
+    days.forEach((d) => { const row = frMachineRow(store.id, machine.no, d); fill += row.fill; sold += row.sold || 0; money += row.money; if (row.has) last = row.left; });
+    total = { fill: total.fill + fill, sold: total.sold + sold, money: total.money + money, left: total.left + (last || 0) };
+    return `<tr><td class="id">${machine.no}번</td><td>${esc(frGroupName(machine.groupId))}</td><td class="num">${frNum(fill)}</td><td class="num">${frNum(sold)}</td><td class="num">${frMoney(store, money)}</td><td class="num">${last === null ? `<span class="dim">—</span>` : frNum(last)}</td></tr>`;
+  }).join("");
+  return `
+    <div class="table-wrap"><table class="order-table fr-table">
+      <thead><tr><th>기기</th><th>가수</th><th>입고 합</th><th>판매 합</th><th>매출 합</th><th>마지막 남은</th></tr></thead>
+      <tbody>${rows || `<tr><td class="empty" colspan="6">가수를 정한 기기가 없어요.</td></tr>`}</tbody>
+      <tfoot><tr><td>합계</td><td>${days.length}일 입력</td><td class="num">${frNum(total.fill)}</td><td class="num">${frNum(total.sold)}</td><td class="num"><b>${frMoney(store, total.money)}</b></td><td class="num">${frNum(total.left)}</td></tr></tfoot>
+    </table></div>`;
+}
+// 매출 엑셀: 입력 한 건 = 한 줄. 판매 기간은 '지난 입력 다음 날 ~ 이번 입력 날'로 적는다.
+function frMachineSheetRows(stores, month) {
+  const rows = [["입력일", "입력 시각", "판매 기간", "매장", "기기", "가수", "지난 입력 때 남은", "입고", "남은", "판매", "판매가", "매출", "통화"]];
+  stores.forEach((store) => {
+    Object.keys(fr.machineDays?.[store.id] || {}).filter((d) => d.startsWith(month)).sort().forEach((date) => {
+      const day = fr.machineDays[store.id][date];
+      Object.keys(day.m || {}).sort((a, b) => a - b).forEach((no) => {
+        const row = frMachineRow(store.id, no, date);
+        if (!row.has) return;
+        const from = row.since ? frDayAfter(row.since) : "처음";
+        rows.push([date, day.at || "", from === date ? date : `${from} ~ ${date}`, store.name, `${no}번`, frGroupName(row.groupId), row.prev, row.fill, row.left, row.sold, row.price, row.money, { VN: "VND", KR: "KRW", JP: "JPY", US: "USD" }[store.country] || ""]);
+      });
+    });
+  });
+  return rows;
+}
+function frDaysBetween(a, b) { return Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000); }
+// 최근 7일 중 기기 재고를 안 적은 날(매일 적어야 그날 판매가 정확하다)
+function frMachineMissing(store, days = 7) {
+  if (!frMachineMode(store)) return [];
+  return Array.from({ length: days }, (_, i) => frDay(-i - 1)).filter((d) => !fr.machineDays?.[store.id]?.[d]);
+}
+function frDayAfter(date) {
+  const d = new Date(`${date}T00:00:00`);
+  d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+// 대표 전용 '기기 재고': 기기 설정(기기 수 · 가수 · 판매가) + 하루 입력 + 월 합계
+function frRenderMyMachines() {
+  const store = frMe();
+  if (!store || !frIsOwnerProfile()) return;
+  const date = frUi.mDate || frDay();
+  const month = frUi.mMonth || frDay().slice(0, 7);
+  const machines = frMachines(store);
+  document.getElementById("main").innerHTML = `
+    <p class="hint"><b>${esc(store.name)}</b>의 기기별 재고예요. <b>매일 마감 때 기기마다 남은 장수를 적어야</b> 그날 판매가 정확해요(기기에는 판매 기록이 남지 않아요). 판매가와 매출은 가맹 대표만 봐요. 매장 계정은 '판매 입력'에서 남은 장수만 적어요.</p>
+    ${frMachineMissing(store).length ? `<p class="ohold">최근 7일 중 안 적은 날: ${frMachineMissing(store).map((d) => `<button class="text-btn" type="button" data-fr-m-goto="${d}">${esc(d.slice(5).replace("-", "/"))}</button>`).join(" ")} · 빠진 날의 판매는 다음 입력 날에 합쳐져요</p>` : ""}
+    <section class="policy-block">
+      <div class="dash-h"><h3>기기 설정</h3>
+        <label class="fr-order-as">계약 기기 수 <select data-fr-m-devices>${[0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40].map((n) => `<option value="${n}" ${Number(store.devices || 0) === n ? "selected" : ""}>${n ? `${n}대` : "아직 없음"}</option>`).join("")}</select></label>
+      </div>
+      <div class="fr-machine-grid">${machines.map((machine) => `
+        <div class="fr-machine">
+          <b>${machine.no}번 기기</b>
+          ${machine.groupId ? frFace(machine.groupId, "fr-face") : `<span class="fr-face is-empty">—</span>`}
+          <label>가수<select data-fr-m-group="${machine.no}">${frMachineGroupOptions(machine.groupId)}</select></label>
+          <label>판매가 (1장)<input type="number" min="0" data-fr-m-price-draft="${machine.no}" value="${Number(machine.price || 0) || ""}" placeholder="0" /></label>
+          ${(machine.priceLog || []).length ? `<small class="dim">${(machine.priceLog || []).slice(-2).map((log) => `${frMoney(store, log.price)} (${esc(log.from.slice(5).replace("-", "/"))}부터)`).join(" → ")}</small>` : ""}
+        </div>`).join("") || `<p class="empty">계약 기기 수를 먼저 정해요.</p>`}</div>
+      ${machines.length ? `<div class="ochips"><button class="save" type="button" data-fr="machine-price-save">판매가 저장</button><span class="hint">저장한 날의 입력부터 새 판매가로 계산돼요. 지난 매출은 그대로예요.</span></div>` : ""}
+    </section>
+    <section class="policy-block">
+      <div class="dash-h"><h3>하루 재고</h3><label>날짜 <input type="date" data-fr-m-date value="${esc(date)}" max="${frDay()}" /></label></div>
+      ${frMachineDayTable(store, date, { owner: true })}
+      <p class="hint">판매 = 지난 입력 때 남은 + 오늘 입고 − 지금 남은. 판매와 매출은 <b>입력한 날</b>로 잡혀요(며칠 만에 적으면 그사이 판매가 그날에 모여요). 판매가는 입력한 때의 값으로 남아서, 나중에 바꿔도 지난 매출은 그대로예요. 저장하면 가수별 판매가 '판매 입력'과 매장 재고에 같이 반영돼요.</p>
+    </section>
+    <section class="policy-block">
+      <div class="dash-h"><h3>월 합계</h3><div class="ochips"><label>월 <input type="month" data-fr-m-month value="${esc(month)}" /></label>
+        <button class="text-btn" type="button" data-fr="machine-excel">이 매장 매출 엑셀</button>${frMulti() ? `<button class="text-btn" type="button" data-fr="machine-excel-all">모든 매장 매출 엑셀</button>` : ""}</div></div>
+      ${frMachineMonth(store, month)}
+    </section>`;
+}
+
 function frRenderMySales() {
   const store = frMe();
   if (!store) return;
   const date = frUi.salesDate;
+  if (frMachineMode(store)) {
+    document.getElementById("main").innerHTML = `
+      ${frMachineMissing(store).length ? `<p class="ohold">최근 7일 중 안 적은 날: ${frMachineMissing(store).map((d) => `<button class="text-btn" type="button" data-fr-m-goto="${d}">${esc(d.slice(5).replace("-", "/"))}</button>`).join(" ")}</p>` : ""}
+      <p class="hint">매일 마감 때 기기마다 <b>지금 남은 장수</b>를 적어요. 판매 장수는 전날 남은 장수와 입고 장수로 자동 계산돼요.${frIsOwnerProfile() ? " 판매가 · 월 합계는 '기기 재고'에서 봐요." : ""}</p>
+      <div class="ofilters"><label>${ft("a_date")}<input type="date" data-fr-sales-date value="${esc(date)}" max="${frDay()}" /></label>
+        <span class="hint">${fr.machineDays?.[store.id]?.[date]?.at ? esc(ft("a_entered", { at: fr.machineDays[store.id][date].at })) : ft("a_not")}</span></div>
+      ${frMachineDayTable(store, date, { owner: frIsOwnerProfile() })}`;
+    return;
+  }
   const entry = fr.sales?.[store.id]?.[date];
   const recent = [];
   for (let back = 0; back < 10; back += 1) recent.push(frDay(-back));
@@ -1796,18 +2090,23 @@ document.addEventListener("click", (event) => {
   if (tab) { frUi.orderTab = tab.dataset.frTab; render(); return; }
   const pick = (attr, apply) => { const node = target.closest(`[${attr}]`); if (!node || target.closest("input, select, button")) return false; apply(node.getAttribute(attr)); render(); return true; };
   if (pick("data-fr-pick-store", (id) => { frUi.storeId = id; frUi.storeOpen = true; window.scrollTo(0, 0); })) return;
+  const openOwner = target.closest("[data-fr-open-owner]");
+  if (openOwner && !target.closest("input, select")) { frUi.ownerOpen = openOwner.dataset.frOpenOwner; frUi.storeOpen = false; window.scrollTo(0, 0); render(); return; }
   if (pick("data-fr-pick-order", (id) => { frUi.orderId = id; })) return;
   if (pick("data-fr-pick-stock", (id) => { frUi.stockStore = id; })) return;
   if (pick("data-fr-pick-sales", (id) => { frUi.salesKey = id; })) return;
   if (pick("data-fr-pick-my", (id) => { frUi.myOrderId = id; })) return;
   if (pick("data-fr-open-my", (id) => { frUi.myOrderId = id; screen = "my-ship"; })) return;
+  if (pick("data-fr-my-store", (id) => { frUi.myStoreId = frUi.myStoreId === id ? "" : id; })) return;
   const jump = target.closest("[data-fr-switch-store], [data-fr-goto-store]");
   if (jump) {
-    if (jump.dataset.frGotoStore) { frUi.storeId = jump.dataset.frGotoStore; frUi.storeOpen = true; }
+    if (jump.dataset.frGotoStore) { frUi.storeId = jump.dataset.frGotoStore; frUi.storeOpen = true; window.scrollTo(0, 0); }
     else if (frIsOwnerProfile()) { frSession.storeId = jump.dataset.frSwitchStore; frKeepSession(); frApplySession(); screen = "my-dash"; }
     render();
     return;
   }
+  const mGoto = target.closest("[data-fr-m-goto]");
+  if (mGoto) { if (screen === "my-machines") frUi.mDate = mGoto.dataset.frMGoto; else frUi.salesDate = mGoto.dataset.frMGoto; render(); return; }
   const button = target.closest("[data-fr]");
   if (!button || button.disabled) return;
   const action = button.dataset.fr;
@@ -1816,7 +2115,7 @@ document.addEventListener("click", (event) => {
   if (roleView) {
     const store = frStore(roleView.dataset.store);
     if (!store) return;
-    frSession = { kind: "owner", id: store.ownerId, profile: "owner", storeId: store.id, byHq: true };
+    frSession = { kind: "owner", id: store.ownerId, storeId: store.id, byHq: true };
     frKeepSession();
     frApplySession();
     screen = "my-dash";
@@ -1829,51 +2128,106 @@ document.addEventListener("click", (event) => {
     frKeepSession();
     frApplySession();
     frUi.storeId = storeId;
-    frUi.storeOpen = true;
+    frUi.ownerOpen = frStore(storeId)?.ownerId || "";
+    frUi.storeOpen = false;
     screen = "fr-stores";
     render();
     return;
   }
   if (action === "logout") { frLogout(); render(); return; }
-  if (action === "store-list") { frUi.storeOpen = false; render(); return; }
-  if (action === "add-branch") {
-    const base = frStore(frUi.storeId);
-    if (!base) return;
+  if (action === "store-list") { frUi.storeOpen = false; frUi.ownerOpen = ""; render(); return; }
+  if (action === "owner-pw") {
+    const owner = frOwner(frHqOwnerId());
+    if (!owner) return;
+    const pw = frTempPw();
+    owner.tempPw = pw;
+    if (owner.status !== "inactive") owner.status = "pending";
+    frUi.tempShown = { ...(frUi.tempShown || {}), [owner.id]: pw };
+    toast("초기 비밀번호를 새로 만들었어요. 대표는 다음 로그인 때 새 비밀번호를 정해요");
+    frRerender();
+    return;
+  }
+  if (action === "machine-excel" || action === "machine-excel-all") {
+    if (!frIsOwnerProfile()) return;
+    const month = frUi.mMonth || frDay().slice(0, 7);
+    const stores = action === "machine-excel" ? [frMe()].filter(Boolean) : frAccountStores();
+    frSheet(`machine-sales-${month}.xls`, [{ name: "기기 매출", rows: frMachineSheetRows(stores, month) }]);
+    return;
+  }
+  if (action === "machine-price-save") {
+    const store = frMe();
+    if (!store || !frIsOwnerProfile()) return;
+    let changed = 0;
+    frMachines(store).forEach((machine) => {
+      const input = document.querySelector(`[data-fr-m-price-draft="${machine.no}"]`);
+      const price = Number(input?.value || 0);
+      if (!input || price === Number(machine.price || 0)) return;
+      machine.price = price;
+      machine.priceLog = [...(machine.priceLog || []), { price, from: frDay(), at: frNow() }];
+      changed += 1;
+    });
+    toast(changed ? `판매가 ${changed}개를 저장했어요. 오늘 입력부터 새 가격으로 계산돼요` : "바뀐 판매가가 없어요");
+    frRerender();
+    return;
+  }
+  if (action === "machine-save") {
+    const store = frMe();
+    if (store) frSaveMachineDay(store, screen === "my-machines" ? (frUi.mDate || frDay()) : frUi.salesDate);
+    return;
+  }
+  if (action === "my-store-new") { frUi.newStore = { name: "", loginId: "", phone: "", country: frOwnerStores()[0]?.country || "VN", error: "" }; render(); return; }
+  if (action === "my-store-cancel") { frUi.newStore = null; render(); return; }
+  if (action === "my-store-add") {
+    const draft = frUi.newStore;
+    if (!draft || !frIsOwnerProfile()) return;
+    draft.error = !draft.name.trim() ? "매장 이름을 넣어 주세요." : !/^[a-z0-9._-]{4,}$/i.test(draft.loginId.trim()) ? "매장 아이디는 영문·숫자 4자 이상으로 넣어 주세요." : frLoginTaken(draft.loginId) ? "이미 쓰는 아이디예요." : "";
+    if (draft.error) { render(); return; }
     const id = `store-${Date.now().toString(36)}`;
-    fr.franchises.push({ id, ownerId: base.ownerId, name: "새 매장", owner: "", phone: "", email: "", country: base.country || "VN", province: "", city: "", address: "", addressDetail: "", postcode: "", devices: 4, groups: [], status: "active", createdOn: frDay(), lastLogin: "" });
-    frUi.storeId = id;
-    frUi.storeOpen = true;
-    toast("같은 대표에 매장을 추가했어요. 매장 이름과 주소를 채워 주세요.");
+    const pw = frTempPw();
+    fr.franchises.push({ id, ownerId: frSession.id, name: draft.name.trim(), owner: "", phone: draft.phone.trim(), email: "", country: draft.country || "VN", province: "", city: "", address: "", addressDetail: "", postcode: "", devices: 0, groups: [], status: "active", createdOn: frDay(), loginId: draft.loginId.trim(), accountStatus: "pending", tempPw: pw, lastLogin: "" });
+    frUi.newStore = null;
+    frUi.myStoreId = id;
+    frUi.tempShown = { ...(frUi.tempShown || {}), [id]: pw };
+    if (frRole === "__none") { frSession.storeId = id; frKeepSession(); frApplySession(); }
+    toast("매장을 만들었어요. 주소를 채우고, 아이디와 초기 비밀번호를 매장에 알려 주세요");
     frRerender();
     return;
   }
-  if (action === "pin-reset") {
-    const store = frStore(frUi.storeId);
-    const holder = button.dataset.target === "owner" ? frOwner(store?.ownerId) : store;
-    if (!holder) return;
-    holder.pin = ""; holder.pinFails = 0; holder.pinLocked = false;
-    toast(button.dataset.target === "owner" ? "대표 PIN을 초기화했어요. 대표가 다음에 들어올 때 새로 정해요." : "이 매장 PIN을 지웠어요. 대표가 다시 정하면 매장 프로필이 열려요.");
+  if (action === "my-store-pw") {
+    const store = frOwnerStores().find((item) => item.id === frUi.myStoreId);
+    if (!store || !frIsOwnerProfile()) return;
+    if (!store.loginId) {
+      let n = 1;
+      const base = (frOwner(frSession.id)?.loginId || "store").toLowerCase();
+      while (frLoginTaken(`${base}-${n}`)) n += 1;
+      store.loginId = `${base}-${n}`;
+    }
+    const pw = frTempPw();
+    Object.assign(store, { accountStatus: "pending", tempPw: pw });
+    frUi.tempShown = { ...(frUi.tempShown || {}), [store.id]: pw };
+    toast("초기 비밀번호를 새로 만들었어요");
     frRerender();
     return;
   }
-  if (action === "switch-profile") {
-    if (frSession?.kind !== "owner") return;
-    frSession.profile = null;
-    frUi.pick = null;
-    frKeepSession();
-    render();
+  if (action === "my-store-lock") {
+    const store = frOwnerStores().find((item) => item.id === frUi.myStoreId);
+    if (!store) return;
+    store.accountStatus = store.accountStatus === "inactive" ? "active" : "inactive";
+    toast(store.accountStatus === "inactive" ? "이 매장 계정으로는 로그인할 수 없어요" : "매장 계정을 다시 쓸 수 있어요");
+    frRerender();
     return;
   }
   if (action === "add-store") {
-    const id = `store-${Date.now().toString(36)}`;
+    // 새 가맹 계약 = 가맹 대표 아이디 + 초기 비밀번호. 매장은 대표가 만든다.
     const ownerId = `own-${Date.now().toString(36)}`;
     let n = (fr.owners || []).length + 1;
     while (frLoginTaken(`owner${n}`)) n += 1;
-    fr.owners = [...(fr.owners || []), { id: ownerId, name: "", loginId: `owner${n}`, phone: "", email: "", status: "pending", createdOn: frDay(), lastLogin: "" }];
-    fr.franchises.push({ id, ownerId, name: "새 매장", owner: "", phone: "", email: "", country: "VN", province: "", city: "", address: "", addressDetail: "", postcode: "", devices: 4, groups: [], status: "active", createdOn: frDay(), lastLogin: "" });
-    frUi.storeId = id;
-    frUi.storeOpen = true;
-    toast("가맹 대표와 첫 매장을 만들었어요. 계약자 이메일을 넣고 비밀번호 설정 링크를 보내세요.");
+    const pw = frTempPw();
+    fr.owners = [...(fr.owners || []), { id: ownerId, name: "", loginId: `owner${n}`, phone: "", email: "", status: "pending", tempPw: pw, createdOn: frDay(), lastLogin: "" }];
+    frUi.ownerOpen = ownerId;
+    frUi.storeOpen = false;
+    frUi.tempShown = { ...(frUi.tempShown || {}), [ownerId]: pw };
+    toast("가맹 대표 아이디를 만들었어요. 아이디를 고치고 주소 · 초기 비밀번호를 대표에게 알려 주세요");
     frRerender();
     return;
   }
@@ -1935,17 +2289,16 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (action === "pw-link") {
-    const store = frStore(frUi.storeId);
-    if (!store) return;
-    const owner = frOwner(store.ownerId);
-    if (!frEmailOk(owner?.email)) { toast("계약자 이메일을 먼저 넣어 주세요. 링크는 이메일로 보내요"); return; }
-    frUi.pwLink[store.ownerId] = frNow();
-    toast(`비밀번호 설정 링크를 ${owner.email}(으)로 보냈어요`);
+    const owner = frOwner(frHqOwnerId());
+    if (!owner) return;
+    if (!frEmailOk(owner.email)) { toast("계약자 이메일을 먼저 넣어 주세요"); return; }
+    frUi.pwLink[owner.id] = frNow();
+    toast(`로그인 주소와 초기 비밀번호를 ${owner.email}(으)로 보냈어요 (목업)`);
     frRerender();
     return;
   }
   if (action === "stores-excel") {
-    frSheet("franchises.xls", [{ name: "가맹점", rows: [["매장", "가맹 대표", "대표 아이디", "매장 PIN", "매장 담당자", "연락처", "이메일", "국가", "주소", "계약 기기", "취급 그룹", "상태", "등록일", "최종 접속"], ...fr.franchises.map((s) => [s.name, frOwner(s.ownerId)?.name || "", frOwner(s.ownerId)?.loginId || "", s.pin ? "정함" : "없음", s.owner, s.phone, frOwner(s.ownerId)?.email || "", frCountryName(s.country, "ko"), frAddrLine({ ...frShipDefault(s), country: "" }, "ko"), s.devices, s.groups.map(frGroupName).join(", "), s.status, s.createdOn, frOwner(s.ownerId)?.lastLogin || ""])] }]);
+    frSheet("franchises.xls", [{ name: "가맹점", rows: [["매장", "가맹 대표", "대표 아이디", "매장 아이디", "매장 담당자", "연락처", "이메일", "국가", "주소", "계약 기기", "취급 그룹", "상태", "등록일", "최종 접속"], ...fr.franchises.map((s) => [s.name, frOwner(s.ownerId)?.name || "", frOwner(s.ownerId)?.loginId || "", s.loginId || "", s.owner, s.phone, frOwner(s.ownerId)?.email || "", frCountryName(s.country, "ko"), frAddrLine({ ...frShipDefault(s), country: "" }, "ko"), s.devices, s.groups.map(frGroupName).join(", "), s.status, s.createdOn, frOwner(s.ownerId)?.lastLogin || ""])] }]);
     return;
   }
   if (action === "orders-excel") {
@@ -2214,6 +2567,20 @@ document.addEventListener("input", (event) => {
     if (line) { line.qty = Number(target.value || 0); frSave(); }
     return;
   }
+  if (target.dataset.frNewStore !== undefined && frUi.newStore) { frUi.newStore[target.dataset.frNewStore] = target.value; return; }
+  if (target.dataset.frMyOwnerField !== undefined && frIsOwnerProfile()) {
+    const owner = frOwner(frSession.id);
+    if (owner) { owner[target.dataset.frMyOwnerField] = target.value; frSave(); }
+    return;
+  }
+  if (target.dataset.frMyStoreField !== undefined && frIsOwnerProfile()) {
+    const store = frOwnerStores().find((item) => item.id === frUi.myStoreId);
+    const key = target.dataset.frMyStoreField;
+    if (!store || key === "loginId") return;
+    store[key] = key === "devices" ? Number(target.value || 0) : target.value;
+    frSave();
+    return;
+  }
   if (target.dataset.frStoreField !== undefined) {
     const store = frStore(frUi.storeId);
     if (!store) return;
@@ -2223,7 +2590,7 @@ document.addEventListener("input", (event) => {
     frSave();
   }
   if (target.dataset.frOwnerField !== undefined) {
-    const owner = frOwner(frStore(frUi.storeId)?.ownerId);
+    const owner = frOwner(frHqOwnerId());
     const key = target.dataset.frOwnerField;
     if (!owner || key === "loginId") return;
     owner[key] = target.value;
@@ -2233,6 +2600,30 @@ document.addEventListener("input", (event) => {
 
 document.addEventListener("change", (event) => {
   const target = event.target;
+  if (frIsOwnerProfile() && (target.dataset.frMDevices !== undefined || target.dataset.frMGroup !== undefined)) {
+    const store = frMe();
+    if (!store) return;
+    if (target.dataset.frMDevices !== undefined) store.devices = Number(target.value || 0);
+    const machine = frMachines(store).find((item) => String(item.no) === target.dataset.frMGroup);
+    if (machine && target.dataset.frMGroup !== undefined) machine.groupId = target.value;
+    frRerender();
+    return;
+  }
+  if (target.dataset.frMDate !== undefined) { frUi.mDate = target.value || frDay(); render(); return; }
+  if (target.dataset.frMMonth !== undefined) { frUi.mMonth = target.value || frDay().slice(0, 7); render(); return; }
+  if (target.dataset.frOwnerStoreDevices !== undefined) {
+    const store = frStore(target.dataset.frOwnerStoreDevices);
+    if (store) { store.devices = Number(target.value || 0); frRerender(); }
+    return;
+  }
+  if (target.dataset.frOrderAs !== undefined && frIsOwnerProfile()) {
+    frSession.storeId = target.value;
+    frKeepSession();
+    frApplySession();
+    frUi.draftShip = null;
+    render();
+    return;
+  }
   if (target.id === "fr-role") {
     if (!frIsOwnerProfile()) return;
     frSession.storeId = target.value;
@@ -2242,7 +2633,19 @@ document.addEventListener("change", (event) => {
     render();
     return;
   }
-  const loginField = target.dataset.frOwnerField === "loginId" ? frOwner(frStore(frUi.storeId)?.ownerId) : null;
+  if (target.dataset.frMyStoreField === "loginId" && frIsOwnerProfile()) {
+    const store = frOwnerStores().find((item) => item.id === frUi.myStoreId);
+    const value = target.value.trim();
+    if (!store) return;
+    if (!/^[a-z0-9._-]{4,}$/i.test(value)) { toast("매장 아이디는 영문·숫자 4자 이상이에요"); render(); return; }
+    if (frLoginTaken(value, store)) { toast("이미 쓰는 아이디예요"); render(); return; }
+    store.loginId = value;
+    frRerender();
+    return;
+  }
+  if (target.dataset.frMyStoreField !== undefined || target.dataset.frMyOwnerField !== undefined) { frRerender(); return; }
+  if (target.dataset.frNewStore === "country" && frUi.newStore) { frUi.newStore.country = target.value; return; }
+  const loginField = target.dataset.frOwnerField === "loginId" ? frOwner(frHqOwnerId()) : null;
   if (loginField) {
     const value = target.value.trim();
     if (!value) { toast("아이디를 비울 수 없어요"); render(); return; }
@@ -2327,44 +2730,16 @@ document.addEventListener("submit", (event) => {
   render();
 });
 
-// 프로필 고르기 · PIN (넷플릭스 방식)
-document.addEventListener("click", (event) => {
-  const tile = event.target.closest("[data-fr-profile]");
-  if (tile && !tile.disabled) {
-    const target = tile.dataset.frProfile;
-    const holder = frPinHolder(target);
-    frUi.pick = { target, error: holder?.pinLocked ? (target === "owner" ? "잠겼어요. 본사에 대표 PIN 초기화를 요청해 주세요." : "잠겼어요. 대표에게 이 매장 PIN을 다시 정해 달라고 해 주세요.") : "" };
-    frPaintLogin();
-    document.querySelector("#pin-form input")?.focus();
-    return;
-  }
-  if (event.target.closest("[data-fr-profile-cancel]")) { frUi.pick = null; frPaintLogin(); return; }
-  const save = event.target.closest("[data-fr-pin-save]");
-  if (save && !save.disabled) {
-    const target = save.dataset.frPinSave;
-    const input = document.querySelector(`[data-fr-pin-input="${CSS.escape(target)}"]`);
-    const holder = frPinHolder(target);
-    if (!holder || !frIsOwnerProfile()) return;
-    if (!/^\d{4}$/.test(input.value)) { toast("숫자 4자리를 넣어 주세요"); return; }
-    holder.pin = input.value; holder.pinFails = 0; holder.pinLocked = false;
-    toast(target === "owner" ? "대표 PIN을 바꿨어요" : "매장 PIN을 정했어요. 매니저에게 직접 알려 주세요");
-    frRerender();
-    return;
-  }
-  const clear = event.target.closest("[data-fr-pin-clear]");
-  if (clear && frIsOwnerProfile()) {
-    const holder = frPinHolder(clear.dataset.frPinClear);
-    if (!holder) return;
-    holder.pin = ""; holder.pinFails = 0; holder.pinLocked = false;
-    toast("매장 PIN을 없앴어요. 이 매장 프로필로는 못 들어와요");
-    frRerender();
-  }
-});
+// 첫 로그인: 새 비밀번호(+ 대표 정보)
 document.addEventListener("submit", (event) => {
-  if (event.target.id !== "pin-form" || !frUi.pick) return;
+  if (event.target.id !== "setup-form") return;
   event.preventDefault();
-  const form = event.target;
-  const error = frTryPin(frUi.pick.target, form.elements.pin.value, form.elements.again?.value);
-  if (error) { frUi.pick.error = error; frPaintLogin(); document.querySelector("#pin-form input")?.focus(); return; }
+  const error = frFinishSetup(event.target);
+  event.target.querySelector("[data-setup-error]").textContent = error;
+  if (error) return;
+  document.getElementById("profile-pick").innerHTML = "";
+  screen = frRole === "__none" || frIsOwnerProfile() && !frOwnerStores().length ? "my-stores" : frMulti() ? "my-all" : "my-dash";
+  toast("새 비밀번호를 저장했어요");
   render();
 });
+

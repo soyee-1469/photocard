@@ -2139,15 +2139,10 @@ function renderDash() {
     todo(orders.filter(hasException).length, "문제 주문", "보류·지연·반송된 주문이에요", 'data-menu="orders" data-filter="exception"', true),
     ...frDashTodos(),
   ].filter((item) => item.n);
-  // 본사(앱) 재고: 판매중 상품 중 남은 장수가 기준 이하인 것. 기준은 상품별 값, 없으면 앱 화면 설정의 기본값.
-  const lowBase = Number(displaySetting().lowStock) || 5;
-  const lowProducts = activeBundles().filter((product) => product.status === "on")
-    .map((product) => ({ product, left: bundleStock(product), limit: Number(product.lowStock) || lowBase }))
-    .filter((row) => row.left <= row.limit).sort((a, b) => a.left - b.left);
-  const hqWarn = [
-    ...lowProducts.map(({ product, left }) => todo(`${left}장`, bundleTitle(product), left ? "본사 재고가 얼마 안 남았어요. 입고를 준비해요" : "본사 재고가 다 떨어졌어요", `data-open-bundle="${escapeAttr(product.id)}"`, !left)),
-    todo(stockShortCount(), "재고 0장 카드", "뽑기에서 빠져 있어요", 'data-menu="cards"'),
-  ].filter((item) => item.n && item.n !== "0");
+  // 본사(앱) 재고 경고(2026-12-09 사용자): 판매중 상품(가수별 일반·레어)의 재고가 0장일 때만.
+  // 카드는 한 장짜리가 많아 카드 하나가 0장이 되는 건 흔하므로 경고하지 않는다. 앱의 '소량 재고' 표시 기준과는 따로다.
+  const hqWarn = activeBundles().filter((product) => product.status === "on" && bundleStock(product) <= 0)
+    .map((product) => todo("0장", bundleTitle(product), "재고가 다 떨어져 뽑을 수 없어요. 입고해요", `data-open-bundle="${escapeAttr(product.id)}"`, true));
   const todoButtons = (list) => `<div class="todo-list">${list.map((item) => `
           <button type="button" class="todo${item.warn ? " warn" : ""}" ${item.attrs}><b>${esc(String(item.n))}</b><span>${esc(item.label)}<small>${esc(item.sub)}</small></span><i>›</i></button>`).join("")}</div>`;
   document.getElementById("main").innerHTML = `
@@ -2160,9 +2155,9 @@ function renderDash() {
         <div class="dash-h"><h3>② 어제·오늘 매출</h3><button class="text-btn" type="button" data-menu="sales-cal">달력으로 보기 ›</button></div>
         ${frDashSales()}
       </section>
-      <section class="dash-col">
+      <section class="dash-col dash-warn">
         <h3>③ 본사 재고 경고</h3>
-        ${hqWarn.length ? todoButtons(hqWarn) : `<p class="todo-none">본사 재고는 넉넉해요.</p>`}
+        ${hqWarn.length ? todoButtons(hqWarn) : `<p class="todo-none">재고가 0장인 상품이 없어요.</p>`}
         <p class="hint">매장 재고 부족은 가맹점이 보고 발주해요. 서버가 붙으면 가맹점에 메일·문자로 알려요.</p>
       </section>
       <section class="dash-col">
@@ -2276,7 +2271,30 @@ function renameEventPack() {
 }
 
 let newEventOpen = false; // 행사 화면의 '+ 새 행사' 입력 칸을 펼쳤는지
+// '+ 새 행사 등록'(2026-12-09 사용자): 첫 가수가 미리 골라져 있으면 엉뚱한 가수에 행사를 만들기 쉽다. 가수부터 고르게 한다.
+let newEventPick = false;
 function renderCardList() {
+  if (newEventPick && !cardArtistId) {
+    document.getElementById("main").innerHTML = `
+      <div class="form-head">
+        <div><button type="button" class="text-btn" data-card-home>← 전체 행사</button></div>
+      </div>
+      <h3>새 행사 등록</h3>
+      <p class="hint">어느 가수의 행사인지 먼저 골라요. 그다음 앨범을 고르고 행사 이름을 적어요.</p>
+      <div class="grid fields">
+        <label>가수
+          <select id="card-artist" class="need-pick">
+            <option value="" selected disabled>가수를 골라요</option>
+            ${categories.map((item) => `<option value="${item.id}">${escapeAttr(item.profileName || item.name || "이름 없음")}</option>`).join("")}
+          </select>
+        </label>
+        <label>앨범
+          <select disabled><option>가수를 먼저 골라요</option></select>
+        </label>
+      </div>`;
+    return;
+  }
+  newEventPick = false;
   ensureCardPick();
   const names = albumsOf(cardArtistId);
   const cover = albumCoverOf(cardArtistId, cardAlbum);
@@ -2315,7 +2333,7 @@ function renderCardList() {
     <p class="hint">이 행사가 들어간 상품: ${inProducts.length ? inProducts.map((product) => `<button type="button" class="text-btn" data-open-bundle="${escapeAttr(product.id)}">${escapeAttr(bundleTitle(product))}</button>`).join(" · ") : "아직 없어요. '판매 상품'에서 상품에 넣어야 손님에게 팔려요."}</p>` : "";
   document.getElementById("main").innerHTML = `
     <div class="form-head">
-      <div><button type="button" class="text-btn" data-card-home>← 전체 행사</button></div>
+      <div><button type="button" class="text-btn" data-card-artist-page="${escapeAttr(cardArtistId)}">← ${escapeAttr(artistName(cardArtistId))}</button></div>
       <div class="actions">
         <button class="save" id="save" type="button">이 브라우저에 저장</button>
       </div>
@@ -2389,111 +2407,132 @@ function artistIdByName(name) {
   return categories.find((artist) => [artist.id, artist.name, artist.profileName, artist.nameEn].some((value) => String(value || "").trim().toLowerCase() === key))?.id || "";
 }
 function cardStockSummary() {
+  // 2026-12-09 사용자: 가수별 재고를 더 자세히 + 프로필 사진(글자보다 사진으로 구분). 줄을 누르면 그 가수의 카드관리 페이지로.
   const today = frDay();
   const rows = new Map();
-  const row = (id) => { if (!rows.has(id)) rows.set(id, { id, now: 0, inToday: 0, soldToday: 0 }); return rows.get(id); };
-  activePacks().forEach((item) => { row(item.artistId).now += item.cards.reduce((n, card) => n + (Number(card.stock) > 0 ? Number(card.stock) : 0), 0); });
+  const row = (id) => { if (!rows.has(id)) rows.set(id, { id, now: 0, inToday: 0, soldToday: 0, albums: new Set(), events: 0, kinds: 0, empty: 0, loose: 0 }); return rows.get(id); };
+  activePacks().forEach((item) => {
+    const r = row(item.artistId);
+    r.now += item.cards.reduce((n, card) => n + (Number(card.stock) > 0 ? Number(card.stock) : 0), 0);
+    r.albums.add(item.album || "앨범 없음");
+    r.events += 1;
+    r.kinds += item.cards.length;
+    r.empty += item.cards.filter((card) => !(Number(card.stock) > 0)).length;
+    if (!products.some((product) => !product.deletedAt && product.packIds.includes(item.id))) r.loose += 1;
+  });
   intakeHistory().filter((entry) => String(entry.at || "").slice(0, 10) === today && entry.server)
     .forEach((entry) => Object.entries(entry.byGroup || {}).forEach(([group, qty]) => { row(artistIdByName(group) || `?${group}`).inToday += Number(qty || 0); }));
   frAppPurchases(today).forEach((order) => { row(artistIdByName(order.artist) || `?${order.artist}`).soldToday += Number(order.count || 0); });
   const list = [...rows.values()].map((r) => ({ ...r, before: r.now - r.inToday + r.soldToday }));
   if (!list.length) return "";
-  const sum = list.reduce((t, r) => ({ before: t.before + r.before, inToday: t.inToday + r.inToday, soldToday: t.soldToday + r.soldToday, now: t.now + r.now }), { before: 0, inToday: 0, soldToday: 0, now: 0 });
-  const name = (id) => (id.startsWith("?") ? `${id.slice(1)} (가수 등록 안 됨)` : artistName(id));
+  const keys = ["before", "inToday", "soldToday", "now", "events", "kinds", "empty", "loose"];
+  const sum = list.reduce((t, r) => { keys.forEach((k) => { t[k] += r[k]; }); t.albums += r.albums.size; return t; }, Object.fromEntries([...keys, "albums"].map((k) => [k, 0])));
   const num = (v, sign = "") => (v ? `${sign}${v.toLocaleString("ko-KR")}` : `<span class="dim">0</span>`);
+  const face = (id) => {
+    const artist = id.startsWith("?") ? null : artistById(id);
+    const src = artist ? profileSrc(id, artist.profileImage) : "";
+    const label = id.startsWith("?") ? id.slice(1) : artistName(id);
+    return src ? `<img class="ch-avatar cs-avatar" alt="" src="${escapeAttr(src)}" />` : `<span class="ch-avatar cs-avatar empty">${escapeAttr(String(label).slice(0, 1))}</span>`;
+  };
+  const name = (id) => (id.startsWith("?") ? `${id.slice(1)} <small class="dim">가수 등록 안 됨</small>` : escapeAttr(artistName(id)));
   return `
     <section class="cs-sum">
-      <h3>가수별 재고 <small class="dim">오늘 ${today.slice(5).replace("-", "/")}</small></h3>
+      <h3>가수별 재고 <small class="dim">오늘 ${today.slice(5).replace("-", "/")} · 가수를 누르면 그 가수의 앨범·행사·카드를 관리해요</small></h3>
       <div class="table-wrap"><table class="order-table cs-table">
-        <thead><tr><th>가수</th><th class="num">어제까지 재고</th><th class="num">오늘 입고</th><th class="num">오늘 판매</th><th class="num">지금 재고</th></tr></thead>
-        <tbody>${list.map((r) => `<tr><td><b>${escapeAttr(name(r.id))}</b></td><td class="num">${num(r.before)}</td><td class="num cs-in">${num(r.inToday, "+")}</td><td class="num cs-out">${num(r.soldToday, "−")}</td><td class="num"><b>${r.now.toLocaleString("ko-KR")}</b></td></tr>`).join("")}</tbody>
-        <tfoot><tr><td>합계</td><td class="num">${num(sum.before)}</td><td class="num cs-in">${num(sum.inToday, "+")}</td><td class="num cs-out">${num(sum.soldToday, "−")}</td><td class="num"><b>${sum.now.toLocaleString("ko-KR")}</b></td></tr></tfoot>
+        <thead><tr><th class="cs-pic"></th><th class="cs-name">가수</th><th class="num">앨범</th><th class="num">행사</th><th class="num">카드 종류</th><th class="num" title="재고가 0장인 카드 종류 수">품절 카드</th><th class="num">어제까지 재고</th><th class="num">오늘 입고</th><th class="num">오늘 판매</th><th class="num">지금 재고</th><th>확인할 것</th><th></th></tr></thead>
+        <tbody>${list.map((r) => `<tr ${r.id.startsWith("?") ? "" : `class="cs-row" data-card-artist-page="${escapeAttr(r.id)}"`}>
+          <td class="cs-pic">${face(r.id)}</td><td class="cs-name"><b>${name(r.id)}</b></td>
+          <td class="num">${num(r.albums.size)}</td><td class="num">${num(r.events)}</td><td class="num">${num(r.kinds)}</td>
+          <td class="num">${num(r.empty)}</td>
+          <td class="num">${num(r.before)}</td><td class="num cs-in">${num(r.inToday, "+")}</td><td class="num cs-out">${num(r.soldToday, "−")}</td>
+          <td class="num"><b>${r.now.toLocaleString("ko-KR")}</b></td>
+          <td>${r.loose ? `<em class="ch-warn">상품에 안 들어간 행사 ${r.loose}</em>` : `<span class="dim">—</span>`}</td>
+          <td class="cs-go">${r.id.startsWith("?") ? "" : "›"}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><td class="cs-pic"></td><td class="cs-name">합계</td><td class="num">${num(sum.albums)}</td><td class="num">${num(sum.events)}</td><td class="num">${num(sum.kinds)}</td><td class="num">${num(sum.empty)}</td><td class="num">${num(sum.before)}</td><td class="num cs-in">${num(sum.inToday, "+")}</td><td class="num cs-out">${num(sum.soldToday, "−")}</td><td class="num"><b>${sum.now.toLocaleString("ko-KR")}</b></td><td></td><td></td></tr></tfoot>
       </table></div>
-      <p class="hint">단위는 장. 판매 = 앱에서 뽑힌 장수. 입고는 재고에 실제로 반영된 것만 더해요(지금은 서버 연결 전이라 0).</p>
+      <p class="hint">재고 단위는 장. 판매 = 앱에서 뽑힌 장수. 입고는 재고에 실제로 반영된 것만 더해요(지금은 서버 연결 전이라 0).</p>
     </section>`;
 }
 
-function renderCardHome() {
-  const stockOf = (item) => item.cards.reduce((n, card) => n + (Number(card.stock) > 0 ? Number(card.stock) : 0), 0);
-  const artists = categories.filter((artist) => activePacks().some((item) => item.artistId === artist.id));
-  const blocks = artists.map((artist) => {
-    const mine = activePacks().filter((item) => item.artistId === artist.id);
-    const albums = [...new Set(mine.map((item) => item.album || "앨범 없음"))];
-    const loose = mine.filter((item) => !products.some((product) => !product.deletedAt && product.packIds.includes(item.id))).length;
-    const open = cardHomeOpen.has(artist.id);
-    const artistHay = cardHomeHay(artist.profileName, artist.name, artist.nameEn, artist.id);
-    return `
-      <section class="ch-artist ${open ? "open" : ""}" data-ch-artist="${escapeAttr(artist.id)}" data-hay="${escapeAttr(artistHay)}">
-        <button type="button" class="ch-artist-head" data-card-home-toggle="${escapeAttr(artist.id)}">
-          <span class="ch-caret">${open ? "▾" : "▸"}</span>
-          ${profileSrc(artist.id, artist.profileImage) ? `<img class="ch-avatar" alt="" src="${escapeAttr(profileSrc(artist.id, artist.profileImage))}" />` : `<span class="ch-avatar empty">${escapeAttr((artist.profileName || artist.name || "?").slice(0, 1))}</span>`}
-          <span class="ch-artist-copy"><b>${escapeAttr(artist.profileName || artist.name)}</b>
-          <small>앨범 ${albums.length} · 행사 ${mine.length} · 카드 ${mine.reduce((n, item) => n + item.cards.length, 0)}종</small></span>
-          ${loose ? `<em class="ch-warn">상품에 안 들어간 행사 ${loose}</em>` : ""}
-        </button>
-        <div class="ch-body">
-        <div class="ch-album">
-          <div class="ch-grid">
-          ${albums.flatMap((album) => mine.filter((item) => (item.album || "앨범 없음") === album)).map((item) => {
-            const album = item.album || "앨범 없음";
-            const inProducts = products.filter((product) => !product.deletedAt && product.packIds.includes(item.id));
-            const faces = item.cards.filter((card) => card.front).slice(0, 3);
-            const hay = cardHomeHay(artistHay, album, item.eventName, item.eventNameKo, item.eventNameEn, item.seller, item.badge, ...item.cards.map((card) => `${card.member} ${card.code}`));
-            const stock = stockOf(item);
-            return `
+function cardEventTile(item, artistHay) {
+  const stock = item.cards.reduce((n, card) => n + (Number(card.stock) > 0 ? Number(card.stock) : 0), 0);
+  const album = item.album || "앨범 없음";
+  const inProducts = products.filter((product) => !product.deletedAt && product.packIds.includes(item.id));
+  const faces = item.cards.filter((card) => card.front).slice(0, 3);
+  const hay = cardHomeHay(artistHay, album, item.eventName, item.eventNameKo, item.eventNameEn, item.seller, item.badge, ...item.cards.map((card) => `${card.member} ${card.code}`));
+  return `
           <button type="button" class="ch-tile" data-card-open-event="${escapeAttr(item.id)}" data-hay="${escapeAttr(hay)}">
             <span class="ch-stack">${faces.map((card, index) => `<img class="s${index}" src="${escapeAttr(card.front)}" alt="" />`).join("") || `<span class="ch-noimg">카드 없음</span>`}</span>
             <span class="ch-tags"><span class="line-badge ${item.tier !== "normal" ? "rare" : ""}">${escapeAttr(tierLabelOf(item.tier).replace(" (특전)", ""))}</span>${perkChip(item) && perkChip(item) !== item.eventName ? `<em class="be-chip inline">${escapeAttr(perkChip(item))}</em>` : ""}</span>
             <small class="ch-album-name">${escapeAttr(album)}</small>
             <b class="ch-title">${escapeAttr(item.eventName || "행사 없음")}</b>
-            <span class="ch-meta">카드 ${item.cards.length}종${stock ? "" : ` · <em class="ch-warn">재고 없음</em>`}</span>
+            <span class="ch-meta">카드 ${item.cards.length}종 · 재고 ${stock}장${stock ? "" : ` · <em class="ch-warn">재고 없음</em>`}</span>
             <span class="ch-products">${inProducts.length ? escapeAttr(inProducts.map((product) => bundleTitle(product)).join(", ")) : `<em class="ch-warn">상품에 안 들어감</em>`}</span>
           </button>`;
-          }).join("")}
-          </div>
-        </div>
-        </div>
-      </section>`;
-  }).join("");
+}
+function artistHayOf(artist) { return cardHomeHay(artist.profileName, artist.name, artist.nameEn, artist.id); }
+
+// 카드관리 첫 화면(2026-12-09 사용자): 가수별 재고 표만 둔다(접고 펼치는 가수 목록은 뺐다). 가수를 누르면 그 가수 페이지로.
+// 검색 칸에 적으면 표 아래에 맞는 행사만 모아 보여 준다.
+function renderCardHome() {
+  const artists = categories.filter((artist) => activePacks().some((item) => item.artistId === artist.id));
+  const results = artists.flatMap((artist) => activePacks().filter((item) => item.artistId === artist.id).map((item) => cardEventTile(item, artistHayOf(artist)))).join("");
   document.getElementById("main").innerHTML = `
     <div class="form-head">
       <h2>카드관리</h2>
       <div class="actions">
-        <button class="text-btn" type="button" data-card-home-all>${cardHomeOpen.size >= artists.length ? "모두 접기" : "모두 펼치기"}</button>
         <button class="save" type="button" data-card-new-event>+ 새 행사 등록</button>
       </div>
     </div>
     <input class="ch-search" id="card-home-q" value="${escapeAttr(cardHomeQuery)}" placeholder="가수, 앨범, 행사, 멤버, 관리번호(P003)로 찾기" />
-    ${cardStockSummary()}
-    <p class="hint">가수를 누르면 앨범과 행사가 펼쳐져요. 행사를 누르면 그 행사의 카드를 고쳐요.</p>
-    <div id="ch-list">${blocks || `<p class="empty">등록된 행사가 없어요.</p>`}</div>
-    <p class="empty" id="ch-none" hidden>찾는 결과가 없어요.</p>`;
+    <div id="ch-results" hidden><div class="ch-grid">${results}</div></div>
+    <p class="empty" id="ch-none" hidden>찾는 결과가 없어요.</p>
+    <div id="ch-home-body">${cardStockSummary() || `<p class="empty">등록된 행사가 없어요.</p>`}</div>`;
   applyCardHomeQuery();
+}
+
+// 가수 페이지: 그 가수의 앨범별 행사 카드. 행사를 누르면 그 행사의 카드 화면으로.
+function renderCardArtist() {
+  const artist = artistById(cardArtistId);
+  if (!artist) { cardView = "home"; renderCardHome(); return; }
+  const mine = activePacks().filter((item) => item.artistId === artist.id);
+  const albums = [...new Set(mine.map((item) => item.album || "앨범 없음"))];
+  const stock = mine.reduce((n, item) => n + item.cards.reduce((m, card) => m + (Number(card.stock) > 0 ? Number(card.stock) : 0), 0), 0);
+  const src = profileSrc(artist.id, artist.profileImage);
+  document.getElementById("main").innerHTML = `
+    <div class="form-head">
+      <div><button type="button" class="text-btn" data-card-home>← 카드관리</button></div>
+      <div class="actions"><button class="save" type="button" data-card-new-event-for="${escapeAttr(artist.id)}">+ 이 가수에 새 행사</button></div>
+    </div>
+    <div class="ca-head">
+      ${src ? `<img class="ch-avatar ca-avatar" alt="" src="${escapeAttr(src)}" />` : `<span class="ch-avatar ca-avatar empty">${escapeAttr((artist.profileName || artist.name || "?").slice(0, 1))}</span>`}
+      <div><h2>${escapeAttr(artist.profileName || artist.name)}</h2>
+      <p class="dim">앨범 ${albums.length} · 행사 ${mine.length} · 카드 ${mine.reduce((n, item) => n + item.cards.length, 0)}종 · 재고 ${stock.toLocaleString("ko-KR")}장</p></div>
+    </div>
+    ${albums.map((album) => `
+      <section class="ch-album">
+        <h4>${escapeAttr(album)}</h4>
+        <div class="ch-grid">${mine.filter((item) => (item.album || "앨범 없음") === album).map((item) => cardEventTile(item, artistHayOf(artist))).join("")}</div>
+      </section>`).join("") || `<p class="empty">등록된 행사가 없어요.</p>`}
+    <p class="hint">행사를 누르면 그 행사의 카드를 고쳐요.</p>`;
 }
 
 // 검색은 다시 그리지 않고 보이기만 바꾼다(입력 칸 포커스 유지).
 function applyCardHomeQuery() {
   const q = cardHomeHay(cardHomeQuery);
-  let any = false;
-  document.querySelectorAll(".ch-artist").forEach((section) => {
-    const artistHit = q && section.dataset.hay.includes(q);
-    let rowsHit = 0;
-    section.querySelectorAll(".ch-tile").forEach((row) => {
-      const hit = !q || artistHit || row.dataset.hay.includes(q);
-      row.hidden = !hit;
-      if (hit) rowsHit += 1;
-    });
-    section.querySelectorAll(".ch-album").forEach((album) => {
-      album.hidden = ![...album.querySelectorAll(".ch-tile")].some((row) => !row.hidden);
-    });
-    section.hidden = Boolean(q) && !rowsHit;
-    section.classList.toggle("open", Boolean(q) ? rowsHit > 0 : cardHomeOpen.has(section.dataset.chArtist));
-    const caret = section.querySelector(".ch-caret");
-    if (caret) caret.textContent = section.classList.contains("open") ? "▾" : "▸";
-    if (!section.hidden) any = true;
-  });
+  const results = document.getElementById("ch-results");
+  const body = document.getElementById("ch-home-body");
   const none = document.getElementById("ch-none");
-  if (none) none.hidden = any;
+  if (!results) return;
+  let any = false;
+  results.querySelectorAll(".ch-tile").forEach((tile) => {
+    const hit = Boolean(q) && tile.dataset.hay.includes(q);
+    tile.hidden = !hit;
+    if (hit) any = true;
+  });
+  results.hidden = !q || !any;
+  if (body) body.hidden = Boolean(q);
+  if (none) none.hidden = !q || any;
 }
 
 function renderCards() {
@@ -2503,6 +2542,10 @@ function renderCards() {
   }
   if (cardView === "list") {
     renderCardList();
+    return;
+  }
+  if (cardView === "artist") {
+    renderCardArtist();
     return;
   }
   const entry = allCards().find((item) => item.key === cardKey) || allCards().find((item) => item.item.id === currentId);
@@ -2754,7 +2797,7 @@ function paintNav() {
   const layout = document.getElementById("layout");
   // 가맹 화면(franchise.js) 중 오른쪽 상세가 있는 화면은 주문관리와 같은 배치를 쓴다.
   const orderScreen = screen === "orders" || frHasPanel(screen);
-  layout.classList.toggle("is-wide", screen === "dash" || screen === "policy" || screen === "banner" || screen === "pack" || screen === "bundles" || screen === "intake" || screen === "popular" || screen === "trash" || screen === "draw-rule" || screen === "app-display" || (screen === "cards" && (cardView === "list" || cardView === "home")) || (frOwns(screen) && !frHasPanel(screen)));
+  layout.classList.toggle("is-wide", screen === "dash" || screen === "policy" || screen === "banner" || screen === "pack" || screen === "bundles" || screen === "intake" || screen === "popular" || screen === "trash" || screen === "draw-rule" || screen === "app-display" || (screen === "cards" && (cardView === "list" || cardView === "home" || cardView === "artist")) || (frOwns(screen) && !frHasPanel(screen)));
   layout.classList.toggle("is-orders", orderScreen);
   const detail = document.getElementById("detail");
   detail.hidden = !orderScreen;
@@ -2794,13 +2837,14 @@ function renderBundles() {
   const rowOf = (entry, index, list) => `
       <tr data-open-bundle="${escapeAttr(entry.id)}" data-bundle-group="${bundleGroupOf(entry)}" data-bundle-id="${escapeAttr(entry.id)}">
         <td class="move-cell">${q ? `<span class="bundle-grip off" title="검색 중에는 순서를 바꿀 수 없어요">⠿</span>` : `<span class="bundle-grip" data-bundle-grip title="잡고 위아래로 끌어 순서를 바꿔요" aria-label="끌어서 순서 바꾸기">⠿</span>`}</td>
-        <td><b>${escapeAttr(artistName(entry.artistId))}</b></td>
+        <td class="cs-pic">${(() => { const src = profileSrc(entry.artistId, artistById(entry.artistId)?.profileImage); return src ? `<img class="ch-avatar cs-avatar" alt="" src="${escapeAttr(src)}" />` : `<span class="ch-avatar cs-avatar empty">${escapeAttr(String(artistName(entry.artistId)).slice(0, 1))}</span>`; })()}</td>
+        <td class="cs-name"><b>${escapeAttr(artistName(entry.artistId))}</b></td>
         <td><span class="line-badge ${entry.tier !== "normal" ? "rare" : ""}">${escapeAttr(tierLabelOf(entry.tier))}</span></td>
         <td class="num">${Number(entry.price || 0).toLocaleString("ko-KR")} TP</td>
         <td>${escapeAttr(SALE_OPTIONS.find((option) => option[0] === entry.status)?.[1] || entry.status)}</td>
         <td>${entry.home ? "노출" : "미노출"}</td>
         <td class="num">${bundlePacks(entry).length}개</td>
-        <td class="num">${bundleStock(entry)}장</td>
+        <td class="num${bundleStock(entry) <= 0 ? " stock-low" : ""}"${bundleStock(entry) <= 0 ? ' title="재고 0장"' : ""}>${bundleStock(entry)}장</td>
       </tr>`;
   const q = bundleQuery.trim().toLowerCase();
   const hit = (entry) => !q || [artistName(entry.artistId), entry.artistId, bundleTitle(entry)].some((text) => String(text || "").toLowerCase().includes(q));
@@ -2808,7 +2852,7 @@ function renderBundles() {
     // 순서는 묶음 전체 기준이라, 검색 중에는 걸러진 줄만 보여 주고 끌어 옮기기는 막는다.
     const list = activeBundles().filter((entry) => bundleGroupOf(entry) === key);
     if (!list.filter(hit).length) return "";
-    return `<tr class="bundle-group-row"><th colspan="8">${label} <small>${list.length}개</small></th></tr>${list.map((entry, index) => (hit(entry) ? rowOf(entry, index, list) : "")).join("")}`;
+    return `<tr class="bundle-group-row"><th colspan="9">${label} <small>${list.length}개</small></th></tr>${list.map((entry, index) => (hit(entry) ? rowOf(entry, index, list) : "")).join("")}`;
   }).join("");
   document.getElementById("main").innerHTML = `
     <div class="form-head">
@@ -2821,7 +2865,7 @@ function renderBundles() {
     <div class="bundle-tools"><input id="bundle-q" type="search" placeholder="가수 이름으로 찾기" value="${escapeAttr(bundleQuery)}" /></div>
     <div class="table-wrap">
       <table class="product-table bundle-table">
-        <thead><tr><th>순서</th><th>가수</th><th>구분</th><th class="num">가격</th><th>판매</th><th>노출</th><th class="num">행사</th><th class="num">재고</th></tr></thead>
+        <thead><tr><th>순서</th><th class="cs-pic"></th><th class="cs-name">가수</th><th>구분</th><th class="num">가격</th><th>판매</th><th>노출</th><th class="num">행사</th><th class="num">재고</th></tr></thead>
         <tbody>${rows || `<tr><td class="empty" colspan="8">상품이 없어요.</td></tr>`}</tbody>
       </table>
     </div>`;
@@ -3024,18 +3068,28 @@ function openMenu(name) {
 
 document.body.addEventListener("click", (event) => {
   // 카드관리 첫 화면
-  const homeToggle = event.target.closest("[data-card-home-toggle]");
-  if (homeToggle) {
-    const id = homeToggle.dataset.cardHomeToggle;
-    if (cardHomeOpen.has(id)) cardHomeOpen.delete(id);
-    else cardHomeOpen.add(id);
+  // 가수별 재고 줄 → 그 가수 페이지
+  const artistPage = event.target.closest("[data-card-artist-page]");
+  if (artistPage) {
+    cardView = "artist";
+    cardArtistId = artistPage.dataset.cardArtistPage;
+    newEventOpen = false;
+    newEventPick = false;
     render();
+    window.scrollTo(0, 0);
     return;
   }
-  if (event.target.closest("[data-card-home-all]")) {
-    const ids = categories.map((artist) => artist.id).filter((id) => activePacks().some((item) => item.artistId === id));
-    cardHomeOpen = cardHomeOpen.size >= ids.length ? new Set() : new Set(ids);
+  // 가수 페이지의 '+ 이 가수에 새 행사': 가수는 이미 정해져 있다.
+  const newFor = event.target.closest("[data-card-new-event-for]");
+  if (newFor) {
+    cardView = "list";
+    cardArtistId = newFor.dataset.cardNewEventFor;
+    cardAlbum = "";
+    cardEvent = "";
+    newEventOpen = true;
+    newEventPick = false;
     render();
+    document.getElementById("new-event-ko")?.focus();
     return;
   }
   const openEvent = event.target.closest("[data-card-open-event]");
@@ -3054,6 +3108,7 @@ document.body.addEventListener("click", (event) => {
   if (event.target.closest("[data-card-home]")) {
     cardView = "home";
     newEventOpen = false;
+    newEventPick = false;
     render();
     return;
   }
@@ -3066,9 +3121,12 @@ document.body.addEventListener("click", (event) => {
   if (event.target.closest("[data-card-new-event]")) {
     cardView = "list";
     newEventOpen = true;
+    newEventPick = true;
+    cardArtistId = "";
+    cardAlbum = "";
+    cardEvent = "";
     render();
-    document.getElementById("new-event-ko")?.scrollIntoView({ block: "center" });
-    document.getElementById("new-event-ko")?.focus();
+    document.getElementById("card-artist")?.focus();
     return;
   }
   // 판매 상품 → 그 행사의 카드관리로
@@ -3834,10 +3892,12 @@ document.body.addEventListener("change", (event) => {
     return;
   }
   if (target.id === "card-artist") {
+    if (!target.value) return;
     cardArtistId = target.value;
     cardAlbum = "";
     cardEvent = "";
     render();
+    if (newEventOpen) document.getElementById("new-event-ko")?.focus();
     return;
   }
   if (target.id === "card-album") {
