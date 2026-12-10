@@ -2788,7 +2788,8 @@ function paintNavGroups() {
 let navScreen = "";
 function paintNav() {
   document.querySelectorAll("[data-menu]").forEach((button) => {
-    button.classList.toggle("on", button.dataset.menu === screen);
+    // 매출 달력은 메뉴에서 뺐다(2026-12-10): 대시보드 '달력으로 보기'로 들어가고, 그동안 대시보드 메뉴가 켜져 있다.
+    button.classList.toggle("on", button.dataset.menu === (screen === "sales-cal" ? "dash" : screen));
   });
   // 다른 화면으로 옮기면 '지금 묶음을 일부러 접음' 표시는 지운다.
   if (navScreen !== screen) { navScreen = screen; [...navOpen].filter((key) => key.startsWith("-")).forEach((key) => navOpen.delete(key)); }

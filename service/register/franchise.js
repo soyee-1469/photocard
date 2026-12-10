@@ -2769,6 +2769,7 @@ function frRenderSalesCal() {
         <tbody>${app.map((order) => `<tr><td>${esc(order.productName || order.artist || "상품")}</td><td class="num">${frNum(order.count)}장</td><td class="num">${frNum(order.price)} TP</td></tr>`).join("")}</tbody></table>` : ""}`;
   }
   document.getElementById("main").innerHTML = `
+    <div class="ochips"><button class="text-btn" type="button" data-menu="dash">‹ 대시보드로</button></div>
     <div class="cal-head">${frCalNav()}
       <div class="cal-sums">
         <span class="cal-sum app"><i>앱 뽑기</i><b>${frU(frNum(m.appQty), "장")}</b><small>${frU(frNum(m.appTp), "TP")}</small></span>
