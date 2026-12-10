@@ -47,7 +47,7 @@ const FR_MY_SCREENS = ["my-all", "my-stores", "my-machines", "my-dash", "my-orde
 const FR_TITLES = {
   "sales-cal": "매출 달력",
   "fr-stores": "가맹점 관리",
-  "fr-orders": "발주 관리",
+  "fr-orders": "가맹점 발주 관리",
   "fr-stock": "매장 재고",
   "fr-sales": "기기 판매",
   "fr-supply": "발주 설정",

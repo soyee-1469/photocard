@@ -35,8 +35,8 @@
 | 메뉴 | 캡처 | 하는 일 | 쓰는 테이블 |
 |---|---|---|---|
 | 매출 달력 | `25-hq-sales-calendar` | 날짜마다 앱 뽑기(금액 · 장수), 가맹 발주 금액, 매장 기기 판매 장수 | 앱 뽑기 결제(`photocard-db-plan.md`), `franchise_orders`, `franchise_sales_daily` |
-| 발주 관리 | `20-hq-orders` | 발주 목록 + 오른쪽 상세. 단계별 버튼(아래 3장) | `franchise_orders`, `franchise_order_lines` |
-| 발주 관리 > 포카아이 결제 | (탭) | 본사가 포카아이에 낸 돈을 결제 한 건씩 적고, 묶을 발주를 체크(선택). 위에 **한 달 합계**: 가맹 발주 금액 − 포카아이 결제 − 배송비 = 이번 달 남은 돈 | `supplier_payments`, `supplier_payment_orders` |
+| 가맹점 발주 관리 | `20-hq-orders` | 발주 목록 + 오른쪽 상세. 단계별 버튼(아래 3장) | `franchise_orders`, `franchise_order_lines` |
+| 가맹점 발주 관리 > 포카아이 결제 | (탭) | 본사가 포카아이에 낸 돈을 결제 한 건씩 적고, 묶을 발주를 체크(선택). 위에 **한 달 합계**: 가맹 발주 금액 − 포카아이 결제 − 배송비 = 이번 달 남은 돈 | `supplier_payments`, `supplier_payment_orders` |
 | 가맹점 관리 | `21-hq-franchises` | 가맹 대표 계약(아이디 + 초기 비밀번호 발급), 계약 기기 수(4대 단위), 계정 멈춤, 비밀번호 초기화 | `profiles`, `franchises` |
 | 매장 재고 | `22-hq-store-stock` | 매장별 그룹 재고, 본사가 직접 고치기(사유 필수) | `franchise_stock`, `franchise_stock_moves` |
 | 기기 판매 | `23-hq-device-sales` | 매장별 · 날짜별 판매 장수, 미입력 날짜 | `franchise_sales_daily` |
