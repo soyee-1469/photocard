@@ -838,6 +838,7 @@ function frDayTotals(prefix, upTo) {
     salesQty: sales.reduce((sum, row) => sum + row.qty, 0),
     frAmount: pay.reduce((sum, order) => sum + Number(order.total || 0), 0),
     frCount: pay.length,
+    frQty: pay.reduce((sum, order) => sum + frQty(order), 0), // 가맹 발주 장수(2026-12-10 사용자)
     frPaid: pay.filter((order) => order.paidOn).reduce((sum, order) => sum + Number(order.total || 0), 0),
   };
 }
@@ -869,7 +870,7 @@ function frDashSales() {
     <div class="stats dash-sales">
       ${card("앱 뽑기 매출", "appTp", (v) => `${frU(frNum(m.appQty), "장")} · ${frU(frNum(v), "TP")}`, (d) => `<strong>${frU(frNum(d.appQty), "장")} · ${frU(frNum(d.appTp), "TP")}</strong>`)}
       ${card("매장 기기 판매", "salesQty", (v) => frU(frNum(v), "장"), (d) => `<strong>${frU(frNum(d.salesQty), "장")}</strong>`)}
-      ${card("가맹 발주 금액", "frAmount", frWonU, (d) => `<small>(${frNum(d.frCount)}건)</small> <strong>${frWonU(d.frAmount)}</strong>`, `<small class="dim">입금 확인 ${frKrw(m.frPaid)} · 미확인 ${frKrw(m.frAmount - m.frPaid)}</small>`)}
+      ${card("가맹 발주 금액", "frAmount", (v) => `${frU(frNum(m.frQty), "장")} · ${frWonU(v)}`, (d) => `<strong>${frU(frNum(d.frQty), "장")} · ${frWonU(d.frAmount)}</strong>`, `<small class="dim">입금 확인 ${frKrw(m.frPaid)} · 미확인 ${frKrw(m.frAmount - m.frPaid)}</small>`)}
     </div>
     <p class="hint">지금은 이 브라우저 기록만 모은 숫자예요. 서버가 붙으면 실제 전체 숫자로 바뀌어요.</p>`;
 }
@@ -942,7 +943,7 @@ function frDashMonthly() {
     </div>
     <div class="stats mini">
       ${stat("앱 뽑기 매출", `${frU(frNum(now.appQty), "장")} · ${frU(frNum(now.appTp), "TP")}`, "")}
-      ${stat("가맹 발주 금액", frKrw(now.frAmount), `${frNum(now.frQty)}장 · 입금 확인 ${frKrw(now.frPaid)} · 미확인 ${frKrw(now.frAmount - now.frPaid)}`)}
+      ${stat("가맹 발주 금액", `${frU(frNum(now.frQty), "장")} · ${frWonU(now.frAmount)}`, `입금 확인 ${frKrw(now.frPaid)} · 미확인 ${frKrw(now.frAmount - now.frPaid)}`)}
       ${stat("매장 기기 판매", `${frNum(now.salesQty)}장`, "매장이 입력한 수량")}
     </div>
     <div class="table-wrap"><table class="order-table fr-table fr-month-table">
@@ -2565,7 +2566,7 @@ function frRenderSalesCal() {
       attrs: `data-cal-day="${day}"`,
       on: day === pick,
       body: line("app", "앱", t.appTp ? `${frU(frNum(t.appQty), "장")} · ${frU(frShortWon(t.appTp), "원")}` : "")
-        + line("fr", "가맹", t.frAmount ? frU(frShortWon(t.frAmount), "원") : "")
+        + line("fr", "가맹", t.frAmount ? `${frU(frNum(t.frQty), "장")} · ${frU(frShortWon(t.frAmount), "원")}` : "")
         + line("dev", "기기", t.salesQty ? frU(frNum(t.salesQty), "장") : ""),
     };
   });
@@ -2578,9 +2579,9 @@ function frRenderSalesCal() {
     detail = `
       <h3>${pm}월 ${pd}일 · 합계 ${frKrw(t.appTp + t.frAmount)}</h3>
       <div class="stats mini">
-        <div class="stat"><span>앱 뽑기</span><b>${frNum(t.appQty)}장 · ${frNum(t.appTp)} TP</b><small class="dim">${app.length}건</small></div>
-        <div class="stat"><span>가맹 발주</span><b>${frKrw(t.frAmount)}</b><small class="dim">${pay.length}건 · 입금 확인 ${frKrw(t.frPaid)}</small></div>
-        <div class="stat"><span>매장 기기 판매</span><b>${frNum(t.salesQty)}장</b><small class="dim">입력 ${entered(pick)}/${stores.length}곳${entered(pick) < stores.length ? ` · 안 넣은 곳: ${esc(stores.filter((store) => !fr.sales?.[store.id]?.[pick]).map((store) => store.name).join(", "))}` : ""}</small></div>
+        <div class="stat"><span>앱 뽑기</span><b>${frU(frNum(t.appQty), "장")} · ${frU(frNum(t.appTp), "TP")}</b></div>
+        <div class="stat"><span>가맹 발주</span><b>${frU(frNum(t.frQty), "장")} · ${frWonU(t.frAmount)}</b><small class="dim">입금 확인 ${frKrw(t.frPaid)}</small></div>
+        <div class="stat"><span>매장 기기 판매</span><b>${frU(frNum(t.salesQty), "장")}</b><small class="dim">입력 ${entered(pick)}/${stores.length}곳${entered(pick) < stores.length ? ` · <button class="text-btn" type="button" data-menu="fr-sales">기기 판매에서 보기 ›</button>` : ""}</small></div>
       </div>
       ${pay.length ? `<table class="order-table fr-table"><thead><tr><th>가맹 발주</th><th>매장</th><th class="num">장수</th><th class="num">금액</th><th>입금</th></tr></thead>
         <tbody>${pay.map((order) => `<tr data-menu="fr-orders" data-fr-open-order="${esc(order.id)}"><td class="id">${esc(order.id)}</td><td>${esc(frStoreName(order.franchiseId))}</td><td class="num">${frQty(order)}장</td><td class="num">${frKrw(order.total)}</td><td>${order.paidOn ? `확인 ${esc(order.paidOn.slice(5))}` : `<span class="fr-low">미확인</span>`}</td></tr>`).join("")}</tbody></table>` : ""}
@@ -2591,7 +2592,7 @@ function frRenderSalesCal() {
     <div class="cal-head">${frCalNav()}
       <div class="cal-sums">
         <span class="cal-sum app"><i>앱 뽑기</i><b>${frU(frNum(m.appQty), "장")} · ${frWonU(m.appTp)}</b></span>
-        <span class="cal-sum fr"><i>가맹 발주</i><b>${frWonU(m.frAmount)}</b></span>
+        <span class="cal-sum fr"><i>가맹 발주</i><b>${frU(frNum(m.frQty), "장")} · ${frWonU(m.frAmount)}</b></span>
         <span class="cal-sum dev"><i>매장 기기 판매</i><b>${frU(frNum(m.salesQty), "장")}</b></span>
       </div>
     </div>
