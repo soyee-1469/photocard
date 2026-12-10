@@ -2239,3 +2239,7 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
 @media (max-width: 520px) { .setup-2 { grid-template-columns: 1fr; } .setup-card { padding: 24px 20px; } .setup-steps span:not(.on) { display: none; } }
 .setup-submit { height: 52px; width: 100%; font-size: 16px; }
 .setup-logout { justify-self: center; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.setup-steps span { display: inline-flex; align-items: center; gap: 6px; }
+.setup-steps b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid currentColor; font-size: 11px; line-height: 1; }
+.setup-steps .done b { background: #7ee2a0; border-color: #7ee2a0; color: #111; }
+.setup-steps .on b { background: #fff; border-color: #fff; color: #111; }

@@ -804,7 +804,7 @@ function frSetupHtml() {
       <label class="setup-field"><span>${label}</span><input name="${name}" ${attrs} />${help}</label>`;
   return `
     <form class="setup-card" id="setup-form" autocomplete="off">
-      <div class="setup-steps"><span class="done">1 초기 비밀번호로 로그인</span><i></i><span class="on">2 새 비밀번호${owner ? " · 내 정보" : ""}</span><i></i><span>3 시작</span></div>
+      <div class="setup-steps"><span class="done"><b>✓</b>초기 비밀번호로 로그인</span><i></i><span class="on"><b>2</b>새 비밀번호${owner ? " · 내 정보" : ""}</span><i></i><span><b>3</b>시작</span></div>
       <div class="setup-head">
         <h1>${owner ? "새 비밀번호와 내 정보" : "새 비밀번호 정하기"}</h1>
         <p>${owner ? "본사가 알려 준 초기 비밀번호는 이번 한 번만 써요. 앞으로 쓸 비밀번호를 정하고 가맹 대표 정보를 넣어 주세요." : "대표가 알려 준 초기 비밀번호는 이번 한 번만 써요. 앞으로 쓸 비밀번호를 정해 주세요."}</p>
