@@ -1878,16 +1878,38 @@ function orderActionBlock(order) {
   return `<div class="oaction done"><p>배송이 끝난 주문이에요. 기록만 봐요. 이 카드들은 다시 배송바구니에 담을 수 없어요.</p></div>`;
 }
 
+// 카드 보관 위치(2026-12-10 사용자: 보유 번호는 실물에 없어서 못 찾는다). P번호마다 "A박스-3칸"처럼 적어 둔다.
+function cardLocations() { return Data.get("locations") || {}; }
+function cardLocation(card) { return cardLocations()[cardPCode(card)] || ""; }
+// 보낼 카드: 사진 · P번호 · 보관 위치로 찾는다. 보관 위치 순서로 정렬해서 그대로 돌면서 꺼낼 수 있게.
+function pickLines(order) {
+  return orderLines(order).sort((a, b) => (cardLocation(a) || "~").localeCompare(cardLocation(b) || "~", "ko", { numeric: true }) || (cardPCode(a) || "").localeCompare(cardPCode(b) || ""));
+}
+function pickListHtml(order) {
+  return pickLines(order).map((card) => {
+    const code = cardPCode(card);
+    return `<div class="pick-line">
+      ${card.front ? `<img class="pick-face" alt="" src="${escapeAttr(card.front)}" />` : `<span class="pick-face"></span>`}
+      <span class="pick-main"><b class="mono">${escapeAttr(code || "P번호 없음")}</b><small>${escapeAttr(card.artist)} · ${escapeAttr(card.album)}${card.member ? ` · ${escapeAttr(card.member)}` : ""}</small></span>
+      <span class="pick-count">${card.count}장</span>
+      <label class="pick-loc"><small>보관 위치</small><input data-loc-code="${escapeAttr(code)}" value="${escapeAttr(cardLocation(card))}" placeholder="예: A-3" ${code ? "" : "disabled"} /></label>
+    </div>`;
+  }).join("");
+}
+function printPickList(order) {
+  const rows = pickLines(order).map((card) => `<tr><td>${escapeAttr(cardLocation(card) || "—")}</td><td><b>${escapeAttr(cardPCode(card) || "")}</b></td><td>${escapeAttr(card.artist)} ${escapeAttr(card.album)} ${escapeAttr(card.member || "")}</td><td>${card.count}장</td><td>□</td></tr>`).join("");
+  const win = window.open("", "_blank");
+  if (!win) { toast("팝업이 막혀 있어요. 브라우저에서 팝업을 허용해 주세요"); return; }
+  win.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${escapeAttr(order.id)} 꺼낼 카드</title>
+    <style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:8px;text-align:left}th{background:#eee}</style></head>
+    <body><h2>${escapeAttr(order.id)} · ${escapeAttr(order.receiver || "")} · ${cardCount(order)}장</h2>
+    <table><thead><tr><th>보관 위치</th><th>P번호</th><th>카드</th><th>수량</th><th>확인</th></tr></thead><tbody>${rows}</tbody></table>
+    <script>print()<\/script></body></html>`);
+  win.document.close();
+}
+
 function orderDetail(order) {
   if (order.kind === "purchase") return purchaseDetail(order);
-  const lines = orderLines(order);
-  const cards = lines.map((card) => `
-    <tr>
-      <td>${escapeAttr(card.ids.join(", "))}</td>
-      <td>${cardPCode(card) ? `<b class="mono">${escapeAttr(cardPCode(card))}</b> ` : ""}${escapeAttr(card.artist)} ${escapeAttr(card.album)}${cardPCode(card) ? "" : ` ${escapeAttr(card.no)}`}</td>
-      <td>${escapeAttr(card.member || "—")}</td>
-      <td>${card.count}</td>
-    </tr>`).join("");
   const overseas = Boolean(order.place) && order.place !== "대한민국";
   const held = isHeld(order);
   const stepIndex = Math.max(0, ORDER_STATUS.findIndex(([id]) => id === order.status));
@@ -1919,11 +1941,9 @@ function orderDetail(order) {
         ${row("고객 택배비", `<span class="fee-cell">${shipFeeHtml(order)}</span>`)}
         ${row("요청일", escapeAttr(order.requestedOn || ""))}
       </dl>
-      <h4>보낼 카드 <small>${cardCount(order)}장</small></h4>
-      <table>
-        <thead><tr><th>보유 번호</th><th>디자인</th><th>멤버</th><th>수량</th></tr></thead>
-        <tbody>${cards}</tbody>
-      </table>
+      <div class="pick-head"><h4>보낼 카드 <small>${cardCount(order)}장 · 보관 위치 순서</small></h4><button class="text-btn" type="button" data-pick-print>꺼낼 카드 목록 인쇄</button></div>
+      <div class="pick-list">${pickListHtml(order)}</div>
+      <p class="hint">P번호와 사진으로 찾아요. 보관 위치를 한 번 적어 두면 다음 주문부터 그 순서로 정렬돼요.</p>
       ${shipInfo}
       <h4>다음 할 일 <small>${STEP_LABEL[order.status] || ""}</small></h4>
       ${orderActionBlock(order)}
@@ -3509,6 +3529,11 @@ document.body.addEventListener("click", (event) => {
     toast("시세 설정을 저장했어요");
     return;
   }
+  if (event.target.closest("[data-pick-print]")) {
+    const order = orders.find((item) => item.id === orderId);
+    if (order) printPickList(order);
+    return;
+  }
   if (event.target.closest("[data-order-fee-set]")) {
     const order = orders.find((item) => item.id === orderId);
     const tp = Math.round(Number(document.getElementById("order-fee-tp")?.value || 0));
@@ -4256,3 +4281,15 @@ document.addEventListener("pointercancel", endBundleDrag);
 window.addEventListener("click", (event) => {
   if (event.target.closest?.(".bundle-grip")) event.stopPropagation();
 }, true);
+
+// 보관 위치 저장(2026-12-10): 칸에서 나가면 P번호별로 저장한다.
+document.addEventListener("change", (event) => {
+  const input = event.target.closest?.("[data-loc-code]");
+  if (!input || !input.dataset.locCode) return;
+  const map = { ...(Data.get("locations") || {}) };
+  const value = input.value.trim();
+  if (value) map[input.dataset.locCode] = value;
+  else delete map[input.dataset.locCode];
+  Data.put("locations", map);
+  toast(value ? `${input.dataset.locCode} 보관 위치를 ${value}(으)로 적었어요` : `${input.dataset.locCode} 보관 위치를 지웠어요`);
+});

@@ -330,6 +330,7 @@ function loadWallet() {
     if (saved) {
       state.exchanges = Array.isArray(saved.exchanges) ? saved.exchanges : [];
       state.fills = Array.isArray(saved.fills) ? saved.fills : [];
+      state.feeLog = Array.isArray(saved.feeLog) ? saved.feeLog : [];
       if (Array.isArray(saved.wallets) && saved.wallets.length) {
         const seeded = new Map(state.wallets.map((item) => [item.id, item]));
         state.wallets = saved.wallets.map((item) => ({
@@ -363,6 +364,7 @@ function persistWallet() {
   Data.put("wallet", {
     exchanges: state.exchanges,
     fills: state.fills,
+    feeLog: state.feeLog || [],
     walletId: state.walletId,
     walletConnected: state.walletConnected,
     wallets: state.wallets.map(({ id, name, full, balance, tp, sol, main, connected }) => ({ id, name, full, balance, tp, sol, main, connected })),
@@ -591,6 +593,7 @@ function persistOrders() {
     feeRefundDone: Boolean(order.feeRefundDone),
     method: order.method || "",
     shippedOn: order.shippedOn || "",
+    deliveredOn: order.deliveredOn || "",
     memo: order.memo || "",
     problem: Boolean(order.problem),
     exception: order.exception || "",
@@ -736,6 +739,41 @@ function applyFeeRefunds() {
 }
 applyFeeRefunds();
 
+// 고객이 받았어요(2026-12-10): 배송 중 → 수령 완료.
+function receiveShipment(id) {
+  const order = state.shipments.find((item) => item.id === id);
+  if (!order || order.status !== "shipped") return;
+  order.status = "delivered";
+  order.deliveredOn = isoDate();
+  order.cardIds.forEach((cardId) => { const card = state.owned.find((item) => item.id === cardId); if (card) card.status = "delivered"; });
+  persistOrders();
+  toast("수령 완료로 바꿨어요");
+  render();
+}
+// 배송 준비 전까지 고객이 취소(2026-12-10): 카드는 보관함으로, 낸 배송비는 결제한 지갑으로 바로 돌려준다.
+function cancelShipment(id) {
+  const order = state.shipments.find((item) => item.id === id);
+  if (!order || order.status !== "shipping_requested") return;
+  const fee = order.feeStatus === "paid" ? Number(order.feeTp || 0) : 0;
+  if (fee > 0) {
+    const wallet = walletById(order.feeWallet) || currentWallet();
+    if (wallet === currentWallet()) state.tp += fee;
+    else wallet.tp = Number(wallet.tp || 0) + fee;
+    state.feeLog = state.feeLog || [];
+    state.feeLog.push({ wallet: wallet.id, at: order.feePaidAt || new Date().toISOString(), label: "TP 사용 · 배송비", tp: -fee });
+    state.feeLog.push({ wallet: wallet.id, at: new Date().toISOString(), label: "배송비 환불 · 신청 취소", tp: fee });
+  }
+  order.cardIds.forEach((cardId) => { const card = state.owned.find((item) => item.id === cardId); if (card) card.status = "stored"; });
+  state.shipments = state.shipments.filter((item) => item.id !== id);
+  state.cancelArm = "";
+  persistWallet();
+  persistOrders();
+  toast(fee > 0 ? `신청을 취소했어요. 배송비 ${tpText(fee)} TP를 돌려드렸어요` : "신청을 취소했어요");
+  state.screen = "track";
+  state.shipmentId = "";
+  render();
+}
+
 function payShipFee(id) {
   const order = state.shipments.find((item) => item.id === id);
   if (!order || order.feeStatus !== "due") return;
@@ -753,6 +791,13 @@ function payShipFee(id) {
 document.addEventListener("click", (event) => {
   const pay = event.target.closest("[data-ship-pay]");
   if (pay) payShipFee(pay.dataset.shipPay);
+  const got = event.target.closest("[data-ship-received]");
+  if (got) receiveShipment(got.dataset.shipReceived);
+  const arm = event.target.closest("[data-ship-cancel-arm]");
+  if (arm) { state.cancelArm = arm.dataset.shipCancelArm; render(); }
+  if (event.target.closest("[data-ship-cancel-no]")) { state.cancelArm = ""; render(); }
+  const cancel = event.target.closest("[data-ship-cancel]");
+  if (cancel) cancelShipment(cancel.dataset.shipCancel);
 });
 
 function ensurePurchases() {
@@ -2190,7 +2235,7 @@ const SHIP_BADGE = {
 
 const STEP_LABEL = {
   shipping_requested: "요청 완료",
-  preparing: "출고 완료",
+  preparing: "배송 준비",
   shipped: "배송 중",
   delivered: "수령 완료",
 };
@@ -2323,6 +2368,11 @@ function shipmentDetail() {
           <h3>담긴 카드</h3>
           <div class="ship-lines">${rows}</div>
         </section>
+        ${order.status === "shipped" ? `<button type="button" class="primary wide ship-act" data-ship-received="${esc(order.id)}">받았어요</button>` : ""}
+        ${order.status === "shipping_requested" ? (state.cancelArm === order.id
+          ? `<div class="ship-cancel-confirm"><p>신청을 취소하면 카드는 보관함으로 돌아가고${Number(order.feeTp) > 0 && order.feeStatus === "paid" ? ` 배송비 ${tpText(order.feeTp)} TP는 바로 돌려드려요` : ""}.</p>
+              <button type="button" class="ghost" data-ship-cancel-no>그만두기</button><button type="button" class="danger" data-ship-cancel="${esc(order.id)}">신청 취소</button></div>`
+          : `<button type="button" class="ghost wide ship-act" data-ship-cancel-arm="${esc(order.id)}">배송 신청 취소</button><p class="ship-act-note">본사가 배송 준비를 시작하기 전까지 취소할 수 있어요.</p>`) : ""}
       </section>
     </div>
   `;
@@ -2405,9 +2455,10 @@ function feeNote(cart, place, abroad) {
       <div><span>배송지</span><strong>${esc(quote.place)}</strong></div>
       <div><span>포토카드</span><strong>${quote.count}장</strong></div>
       <div><span>배송방법</span><strong>${esc(quote.method)}</strong></div>
-      <div><span>배송비</span><strong>${quote.feeTp != null ? `${tpText(quote.feeTp)} TP` : "미정 · 본사가 정한 뒤 결제"}</strong></div>
+      <div><span>배송비</span><strong>${quote.feeTp != null ? `${tpText(quote.feeTp)} TP` : "—"}</strong></div>
       ${quote.feeTp != null ? `<div><span>보유 TP</span><strong class="${state.tp < quote.feeTp ? "short" : ""}">${tpText(state.tp)} TP</strong></div>` : ""}
     </div>
+    ${quote.feeTp == null && quote.place !== "—" ? `<p class="notice">지금은 이 배송지로 보낼 수 없어요. 배송비가 정해지면 신청할 수 있어요.</p>` : ""}
     ${customs}`;
 }
 
@@ -2541,6 +2592,8 @@ function addressSaveButton() {
 function shipReady() {
   const cart = state.owned.some((card) => card.status === "shipping_cart");
   if (!cart || !state.receiver.trim() || !state.phone.trim()) return false;
+  const place = state.region === "domestic" ? "대한민국" : state.country;
+  if (shippingQuote(state.owned.filter((card) => card.status === "shipping_cart").length, place).feeTp == null) return false;
   if (state.region === "domestic") return Boolean(state.postcode && state.address && state.addressDetail.trim());
   if (state.region === "abroad") {
     return Boolean(state.country && state.email.trim() && state.address.trim() && state.city.trim() && state.postcode.trim());
@@ -2577,7 +2630,9 @@ function domesticForm(cart) {
 }
 
 function abroadForm(cart) {
-  const countries = shippingPolicy().zones.map((item) => String(item.country || "").trim()).filter(Boolean);
+  // 배송비가 정해진 나라만 고를 수 있다(2026-12-10 사용자: 신청할 때 결제까지 한 번에).
+  const countries = shippingPolicy().zones.map((item) => String(item.country || "").trim()).filter(Boolean)
+    .filter((name) => shippingQuote(Math.max(1, cart.length), name).feeTp != null);
   const options = countries.length
     ? countries.map((name) => `<option ${name === state.country ? "selected" : ""}>${esc(name)}</option>`).join("")
     : "";
@@ -2691,7 +2746,7 @@ function ship() {
     <div class="scroll">${count}${cards}${form}</div>
     <button class="primary pay-bar" data-request ${shipReady() ? "" : "disabled"}>${(() => {
       const fee = shippingQuote(state.owned.filter((card) => card.status === "shipping_cart").length, state.region === "domestic" ? "대한민국" : state.country).feeTp;
-      return fee != null ? `배송비 ${tpText(fee)} TP 결제` : "배송 요청 (배송비는 나중에 결제)";
+      return fee != null ? `배송비 ${tpText(fee)} TP 결제하고 신청` : "배송 신청";
     })()}</button>
     ${state.postcodeOpen ? postcodeLayer() : ""}
   `;
@@ -5838,6 +5893,8 @@ function walletLedger(walletId = currentWallet().id) {
       rows.push({ kind: "use", at, label: "TP 사용 · 포토카드 구매", tp: -price, status: "완료" });
     });
   }
+  // 취소한 배송의 배송비 결제 · 환불 기록(배송 주문은 지워져서 여기에 남긴다)
+  (state.feeLog || []).filter((entry) => entry.wallet === walletId).forEach((entry) => rows.push({ kind: "use", at: entry.at, label: entry.label, tp: entry.tp, status: "완료" }));
   // 배송비(2026-12-10): 결제한 지갑에 'TP 사용 · 배송비', 환불되면 '+ 배송비 환불'.
   state.shipments.filter((order) => order.feeWallet === walletId && Number(order.feeTp) > 0 && ["paid", "refunded"].includes(order.feeStatus)).forEach((order) => {
     rows.push({ kind: "use", at: order.feePaidAt || `${order.requestedOn}T12:00:00`, label: "TP 사용 · 배송비", tp: -Number(order.feeTp), status: "완료" });
@@ -7627,7 +7684,8 @@ app.addEventListener("click", (event) => {
   } else if (request && !request.disabled) {
     const feePlace = state.region === "domestic" ? "대한민국" : state.country;
     const feeQuote = shippingQuote(state.owned.filter((card) => card.status === "shipping_cart").length, feePlace);
-    if (feeQuote.feeTp != null && state.tp < feeQuote.feeTp) {
+    if (feeQuote.feeTp == null) { toast("지금은 이 배송지로 보낼 수 없어요"); return; }
+    if (state.tp < feeQuote.feeTp) {
       toast(`TP가 ${tpText(feeQuote.feeTp - state.tp)} 모자라요. TP를 채운 뒤 다시 눌러 주세요`);
       return;
     }

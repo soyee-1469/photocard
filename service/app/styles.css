@@ -4586,3 +4586,10 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .fee-tag.due { background: rgba(255, 196, 0, 0.16); color: #ffd36a; }
 .fee-tag.wait { background: rgba(255, 255, 255, 0.08); color: #d4d4d8; }
 .fee-tag.back { background: rgba(91, 156, 245, 0.18); color: #9cc1ff; }
+/* 배송 상세: 받았어요 · 신청 취소(2026-12-10) */
+.ship-act { width: 100%; margin-top: 16px; }
+.ship-act-note { margin: 6px 0 0; font-size: 12px; color: var(--muted); text-align: center; }
+.ship-cancel-confirm { margin-top: 16px; padding: 14px; border-radius: 14px; background: rgba(255, 139, 139, 0.08); border: 1px solid rgba(255, 139, 139, 0.3); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ship-cancel-confirm p { grid-column: 1 / -1; margin: 0 0 4px; font-size: 13px; line-height: 1.5; }
+.ship-cancel-confirm .danger { background: #e5484d; color: #fff; border: 0; border-radius: 12px; height: 44px; font-weight: 700; }
+.ship-cancel-confirm .ghost { height: 44px; }
