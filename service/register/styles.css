@@ -2028,12 +2028,13 @@ select.need-pick { border-color: var(--accent, #cd313e); }
 /* 기기 타일(2026-12-10): 기기 모양 정사각. 남은 장수만큼 아래에서 차오른다(--lv). 핸드폰은 2열. */
 .fr-mtile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
 .fr-mtile-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 16px; }
-.fr-mtile { position: relative; display: grid; grid-template-rows: auto 1fr auto; aspect-ratio: 1 / 1; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: linear-gradient(to top, rgba(182, 242, 200, 0.16) var(--lv, 0%), transparent var(--lv, 0%)), var(--surface); overflow: hidden; }
-.fr-mtile::after { content: ""; position: absolute; left: 0; right: 0; bottom: var(--lv, 0%); height: 2px; background: rgba(182, 242, 200, 0.55); opacity: .8; }
-.fr-mtile.is-low { background: linear-gradient(to top, rgba(255, 139, 139, 0.2) var(--lv, 0%), transparent var(--lv, 0%)), var(--surface); border-color: rgba(255, 139, 139, 0.45); }
-.fr-mtile.is-low::after { background: var(--danger); }
+.fr-mtile { position: relative; display: grid; grid-template-rows: auto 1fr auto auto; aspect-ratio: 1 / 1; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); overflow: hidden; }
+.fr-mtile.is-low { border-color: rgba(255, 139, 139, 0.45); }
 .fr-mtile.is-empty { border-style: dashed; background: transparent; }
-.fr-mtile.is-empty::after { display: none; }
+/* 남은 장수 가로 막대 */
+.fr-mtile-bar { display: block; height: 6px; margin-top: 8px; border-radius: 999px; background: #2a2a2e; overflow: hidden; }
+.fr-mtile-bar i { display: block; height: 100%; border-radius: inherit; background: #7ee2a0; }
+.fr-mtile.is-low .fr-mtile-bar i { background: var(--danger); }
 .fr-mtile.on { border-color: #fff; box-shadow: 0 0 0 1px #fff; }
 .fr-mtile-btn:hover .fr-mtile:not(.on) { border-color: #55555c; }
 .fr-mtile-no { position: relative; z-index: 1; display: flex; align-items: baseline; gap: 6px; font-size: 18px; font-weight: 800; line-height: 1; min-width: 0; }
@@ -2145,3 +2146,9 @@ select.need-pick { border-color: var(--accent, #cd313e); }
 .side-nav button, .side-nav .group, .office-main h1, .office-main h2, .office-main h3 { word-break: keep-all; overflow-wrap: break-word; }
 /* 매출 숫자의 단위: 얇고 흐리게(2026-12-10) */
 .num-u { margin-left: 2px; font-size: .72em; font-weight: 400; opacity: .55; letter-spacing: 0; }
+/* 가수 동그란 사진 + 이름 칩(2026-12-10) */
+.fr-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fr-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: #1d1d21; border: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
+.fr-chip b { font-weight: 700; color: #ffb4b4; }
+.fr-chip.is-out b { color: var(--pink); }
+td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-who-line { gap: 6px; }
