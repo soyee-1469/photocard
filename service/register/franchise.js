@@ -610,6 +610,15 @@ function frPhoneSync(event) {
   if (part.matches("[data-phone-cc]") || event.type === "change") hidden.dispatchEvent(new Event("change", { bubbles: true }));
   else hidden.dispatchEvent(new Event("input", { bubbles: true }));
 }
+document.addEventListener("input", (event) => {
+  const row = event.target.closest?.("[data-fr-rcv-row]");
+  if (!row) return;
+  const qty = Number(row.dataset.orderQty || 0);
+  const send = row.querySelector("[data-fr-got]");
+  if (event.target.matches("[data-fr-arrived]")) send.value = Math.min(Math.max(0, Number(event.target.value || 0)), qty);
+  const n = Number(send.value || 0);
+  row.querySelector("[data-fr-rcv-note]").innerHTML = n < qty ? `<span class="fr-low">${qty - n}장 모자람</span>` : n > qty ? `<span class="dim">주문보다 ${n - qty}장 많음</span>` : "";
+});
 function frLinesText(order) { return order.lines.map((line) => `${frGroupName(line.artistId)} ${line.qty}`).join(" · "); }
 // 목록 칸: 그룹 수만 보인다(2026-12-04). 그룹별 수량은 마우스를 올리거나 줄을 눌러 상세에서 본다.
 function frLinesCell(order) {
@@ -1384,7 +1393,7 @@ function frOrderDetail(order, view) {
     const receipt = order.receipt?.[line.artistId];
     const shipped = ["shipped", "done"].includes(order.status) ? frShipQtyOf(order, line.artistId) : "";
     const got = order.status === "done" ? frGotOf(order, line.artistId) : "";
-    return `<tr><td>${frWho(line.artistId)}</td><td class="num">${line.qty}</td><td class="num">${frNum(line.unitPrice || frPrice(line.artistId))}</td><td class="num">${receipt ? `${Number(receipt.got || 0) - Number(receipt.defect || 0)}${receipt.keep || receipt.sub ? ` <small class="fr-swap">교환 −${receipt.keep || 0} +${receipt.sub || 0}</small>` : ""}` : "—"}</td><td class="num">${shipped === "" ? "—" : shipped}</td><td class="num ${got !== "" && got !== shipped ? "fr-low" : ""}">${got === "" ? "—" : got}</td></tr>`;
+    return `<tr><td>${frWho(line.artistId)}</td><td class="num">${line.qty}</td><td class="num">${frNum(line.unitPrice || frPrice(line.artistId))}</td><td class="num">${receipt ? `${receipt.arrived ?? (Number(receipt.got || 0) - Number(receipt.defect || 0))}${receipt.keep || receipt.sub ? ` <small class="fr-swap">교환 −${receipt.keep || 0} +${receipt.sub || 0}</small>` : ""}` : "—"}</td><td class="num">${shipped === "" ? "—" : shipped}</td><td class="num ${got !== "" && got !== shipped ? "fr-low" : ""}">${got === "" ? "—" : got}</td></tr>`;
   }).join("");
   let action = "";
   if (!hq) return frMyOrderDetail(order);
@@ -1505,14 +1514,25 @@ function frHqAction(order) {
       </div>`;
   }
   if (order.status === "supplier") {
-    const inputs = order.lines.map((line) => {
-      const receipt = order.receipt?.[line.artistId] || { got: line.qty, defect: 0 };
-      return `<div class="fr-receipt"><span>${frWho(line.artistId)} <small class="dim">주문 ${line.qty}</small></span><label>보낼 장수<input type="number" min="0" data-fr-got="${esc(line.artistId)}" value="${Math.max(0, Number(receipt.got || 0) - Number(receipt.defect || 0))}" /></label></div>`;
+    // 2026-12-10 사용자: 보낼 장수만 있으면 헷갈린다 → 가맹점 주문 · 본사가 받은 장수 · 보낼 장수를 나란히.
+    // 받은 장수를 적으면 보낼 장수는 '받은 장수(주문보다 많으면 주문까지)'로 자동으로 채워진다. 직접 고칠 수 있다.
+    const rows = order.lines.map((line) => {
+      const receipt = order.receipt?.[line.artistId];
+      const arrived = receipt?.arrived ?? line.qty;
+      const send = receipt ? Math.max(0, Number(receipt.got || 0) - Number(receipt.defect || 0)) : Math.min(arrived, line.qty);
+      return `<div class="fr-rcv-row" data-fr-rcv-row="${esc(line.artistId)}" data-order-qty="${line.qty}">
+        <div class="fr-rcv-top">${frWho(line.artistId)}<span class="fr-rcv-order">가맹점 주문 <b>${line.qty}장</b></span></div>
+        <div class="fr-rcv-inputs">
+          <label>본사가 받은 장수<input type="number" min="0" data-fr-arrived="${esc(line.artistId)}" value="${arrived}" /></label>
+          <label>가맹점에 보낼 장수<input type="number" min="0" data-fr-got="${esc(line.artistId)}" value="${send}" /></label>
+        </div>
+        <div class="fr-rcv-note" data-fr-rcv-note>${send < line.qty ? `<span class="fr-low">${line.qty - send}장 모자람</span>` : ""}</div>
+      </div>`;
     }).join("");
     return `
       <div class="oaction" data-fr-check>
-        <p>포카아이에서 받은 카드를 검수하고 그룹별로 <b>보낼 장수</b>만 적어요.</p>
-        ${inputs}
+        <p>포카아이에서 카드가 오면 그룹별로 <b>받은 장수</b>를 적어요. 보낼 장수는 자동으로 채워지고, 불량 등으로 덜 보낼 때만 고쳐요.</p>
+        <div class="fr-rcv">${rows}</div>
         <button class="save wide" type="button" data-fr="receive">카드 도착·검수 완료</button>
       </div>`;
   }
@@ -3266,9 +3286,11 @@ document.addEventListener("click", (event) => {
   } else if (action === "receive") {
     order.lines.forEach((line) => {
       const got = Number(document.querySelector(`[data-fr-got="${line.artistId}"]`)?.value || 0);
-      const defect = 0; // 불량은 따로 적지 않는다(2026-12-10 사용자): 보낼 장수만 적는다.
+      const arrived = Number(document.querySelector(`[data-fr-arrived="${line.artistId}"]`)?.value || 0);
+      const defect = 0; // 불량은 따로 적지 않는다(2026-12-10 사용자).
       // 본사 재고와 교환(특전 남김 · 대신 넣기)은 없앴다(2026-12-10 사용자: 수기로 한다).
-      order.receipt[line.artistId] = { got, defect };
+      // arrived = 본사가 포카아이에서 받은 장수, got = 가맹점에 보낼 장수.
+      order.receipt[line.artistId] = { arrived, got, defect };
     });
     order.status = "received";
     order.receivedOn = frDay();
