@@ -749,8 +749,8 @@ function frPaintRole() {
   if (kicker) {
     const ownerOf = frSession?.kind === "owner" ? frOwner(frSession.id) : null;
     kicker.innerHTML = !frIsStore() ? "포토카드 관리자"
-      : frIsOwnerProfile() ? `<span class="fr-role-chip">대표</span> ${esc(ownerOf?.loginId || ownerOf?.name || "")}${store ? `<span class="fr-kicker-sub">지금 보는 매장 · ${esc(store.name)}</span>` : ""}`
-      : `<span class="fr-role-chip is-store">매장</span> ${esc(store?.name || "")}`;
+      : frIsOwnerProfile() ? `<span class="fr-role-chip">대표 아이디</span> ${esc(ownerOf?.loginId || ownerOf?.name || "")}${store ? `<span class="fr-kicker-sub">지금 보는 매장 · ${esc(store.name)}</span>` : ""}`
+      : `<span class="fr-role-chip is-store">매장 아이디</span> ${esc(frSession?.loginId || store?.loginId || "")}<span class="fr-kicker-sub">${esc(store?.name || "")}</span>`;
   }
   const select = document.getElementById("fr-role");
   if (select) {
@@ -1966,20 +1966,23 @@ function frRenderMyDashMachines(store) {
       <div class="fr-kpi"><span>이번 달</span><b>${frShortMoney(store, month.thisMonth.money)}</b><small>${month.pct === null ? "지난달 기록 없음" : `지난달 같은 기간보다 <i class="${month.pct >= 0 ? "up" : "down"}">${month.pct >= 0 ? "▲" : "▼"} ${Math.abs(month.pct)}%</i>`}</small></div>
       <div class="fr-kpi"><span>기기 안 카드</span><b>${frNum(machines.reduce((sum, machine) => sum + (machine.groupId ? frMachineNow(store.id, machine.no) : 0), 0))}<small>장</small></b><small>기기 ${machines.filter((machine) => machine.groupId).length}대 운영 중</small></div>
     </div>
+    <section class="policy-block">
+      <div class="dash-h"><h3>기기 현황</h3><button class="text-btn" type="button" data-menu="my-machines">기기 관리 ›</button></div>
+      <div class="fr-mtile-grid">${machines.map((machine) => `<button type="button" class="fr-mtile-btn" data-fr-dash-machine="${machine.no}">${frMachineTile(store, machine)}</button>`).join("")}</div>
+    </section>
     <div class="fr-dash-2">
-      <section class="policy-block">
-        <div class="dash-h"><h3>기기 현황</h3><button class="text-btn" type="button" data-menu="my-machines">기기 관리 ›</button></div>
-        <div class="fr-mtile-grid fr-mtile-grid-sm">${machines.map((machine) => `<button type="button" class="fr-mtile-btn" data-fr-dash-machine="${machine.no}">${frMachineTile(store, machine)}</button>`).join("")}</div>
-      </section>
       <section class="policy-block">
         <div class="dash-h"><h3>매출 · 최근 14일</h3><button class="text-btn" type="button" data-menu="my-machines">기간 조회 ›</button></div>
         ${frSalesBars(store)}
       </section>
-    </div>
-    <section class="policy-block">
-      <div class="dash-h"><h3>진행 중 발주</h3><button class="text-btn" type="button" data-menu="my-ship">배송 관리 ›</button></div>
-      ${orders.length ? `<table class="fr-lines"><tbody>${orders.slice().reverse().slice(0, 4).map((order) => `<tr data-fr-open-my="${esc(order.id)}"><td class="mono">${esc(order.id)}</td><td>${frLinesFaces(order)}</td><td class="num">${frQty(order)}장</td><td>${frBadge(order.status)}</td></tr>`).join("")}</tbody></table>` : `<p class="hint">진행 중인 발주가 없어요.</p>`}
-    </section>`;
+      <section class="policy-block">
+        <div class="dash-h"><h3>진행 중 발주</h3><button class="text-btn" type="button" data-menu="my-ship">배송 관리 ›</button></div>
+        ${orders.length ? `<ul class="fr-dorders">${orders.slice().reverse().slice(0, 4).map((order) => `<li data-fr-open-my="${esc(order.id)}">
+          <span class="fr-dorders-top"><b class="mono">${esc(order.id)}</b>${frBadge(order.status)}</span>
+          <span class="fr-dorders-sub"><span class="fr-faces">${order.lines.map((line) => frFace(line.artistId, "fr-face sm")).join("")}</span>그룹 ${order.lines.length}개 · ${frQty(order)}장 · ${esc(order.requestedOn.slice(5).replace("-", "/"))} 발주</span>
+        </li>`).join("")}</ul>` : `<p class="hint">진행 중인 발주가 없어요.</p>`}
+      </section>
+    </div>`;
 }
 
 // 그룹 묶음 규칙(4개 단위)은 없앴다(2026-12-09 사용자): 기기 4대에 같은 그룹을 여러 칸 넣을 수도, 4그룹을 다 넣을 수도 있다.

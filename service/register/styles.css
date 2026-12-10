@@ -2191,3 +2191,12 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
 .fr-role-chip.is-store { background: #5b9cf5; }
 .fr-kicker-sub { display: block; margin-top: 4px; color: var(--muted); font-weight: 600; }
 .fr-all-dev { color: #fff; font-weight: 600; }
+/* 매장 대시보드 진행 중 발주: 표 대신 두 줄 목록(2026-12-10: 잘렸다) */
+.fr-dorders { list-style: none; margin: 0; padding: 0; display: grid; }
+.fr-dorders li { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.fr-dorders li:hover { background: rgba(255,255,255,.03); }
+.fr-dorders-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fr-dorders-sub { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #c8c8cc; }
+.fr-faces { display: inline-flex; }
+.fr-faces .fr-face { border: 2px solid var(--surface); margin-left: -6px; }
+.fr-faces .fr-face:first-child { margin-left: 0; }
