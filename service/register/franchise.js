@@ -781,7 +781,8 @@ function frPaintLogin() {
   if (setup && !setupBox.querySelector("#setup-form")) setupBox.innerHTML = frSetupHtml();
   const demo = document.getElementById("login-demo");
   if (demo) {
-    const owners = (fr.owners || []).filter((owner) => owner.loginId && owner.status !== "inactive");
+    // 로그인 화면에는 예시 아이디만 보인다(2026-12-10: 테스트하다 만든 owner3 같은 계정이 섞여 헷갈렸다).
+    const owners = (fr.owners || []).filter((owner) => FR_DEMO_IDS.includes(owner.loginId) && owner.status !== "inactive");
     const idBtn = (loginId, label, account) => {
       const pending = account && (account.status === "pending" || account.accountStatus === "pending");
       return `<button type="button" class="login-demo-id" data-login-demo="${esc(loginId)}" data-login-temp="${pending ? esc(account.tempPw || "") : ""}">${esc(loginId)}</button><small>${esc(label)}${pending ? ` · 초기 비번 ${esc(account.tempPw || "")}` : account?.pwHash ? " · 정한 비번" : ""}</small>`;
@@ -789,7 +790,7 @@ function frPaintLogin() {
     demo.innerHTML = `<span class="dim">목업 아이디예요. 누르면 아이디가 채워지고, 첫 로그인 대기면 초기 비밀번호까지 채워 들어가요. 본사는 비밀번호를 확인하지 않아요.</span>
       <span class="login-demo-row">${idBtn("본사", "본사")}</span>
       ${owners.map((owner) => {
-        const stores = fr.franchises.filter((store) => store.ownerId === owner.id && store.loginId);
+        const stores = fr.franchises.filter((store) => store.ownerId === owner.id && FR_DEMO_IDS.includes(store.loginId));
         return `<span class="login-demo-row">${idBtn(owner.loginId, "가맹 대표", owner)}${stores.map((store) => `<span class="login-demo-sub">└ ${idBtn(store.loginId, store.name, store)}</span>`).join("")}</span>`;
       }).join("")}`;
   }
