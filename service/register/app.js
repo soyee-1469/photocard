@@ -2152,7 +2152,7 @@ function renderDash() {
         ${todos.length ? todoButtons(todos) : `<p class="todo-none">지금 처리할 일이 없어요.</p>`}
       </section>
       <section class="dash-col">
-        <div class="dash-h"><h3>② 매출 현황 <small class="dim">오늘 · 지난달 전체 · 이번 달(${Number(frDay().slice(5, 7))}/1~${Number(frDay().slice(5, 7))}/${Number(frDay().slice(8))})</small></h3><button class="text-btn" type="button" data-menu="sales-cal">달력으로 보기 ›</button></div>
+        <div class="dash-h"><h3>② 매출 현황</h3><button class="text-btn" type="button" data-menu="sales-cal">달력으로 보기 ›</button></div>
         ${frDashSales()}
       </section>
       <section class="dash-col dash-warn">
