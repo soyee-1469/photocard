@@ -2482,9 +2482,9 @@ function frMachineTile(store, machine, { on = false, attrs = "" } = {}) {
   const tone = !machine.groupId ? "" : now <= 0 ? "out" : cap ? (level >= 60 ? "ok" : level >= 30 ? "warn" : "bad") : low ? "bad" : "ok";
   const toneText = { ok: "안정", warn: "주의", bad: "위험", out: "품절" }[tone] || "";
   return `<div class="fr-mtile${on ? " on" : ""}${low ? " is-low" : ""}${machine.groupId ? "" : " is-empty"}${tone ? ` tone-${tone}` : ""}" ${attrs} style="--lv:${level}%">
-    <span class="fr-mtile-no">${machine.no}<small>${esc(machine.name || "")}</small>${toneText ? `<i class="fr-tone">${toneText}${cap && tone !== "out" ? ` ${level}%` : ""}</i>` : ""}</span>
+    <span class="fr-mtile-no">${machine.no}<small>${esc(machine.name || "")}</small>${machine.groupId && (badge || tone === "out") ? `<em class="fr-mtile-badge${low || tone === "out" ? "" : " is-soft"}" title="${esc(frForecastText(fc))}">${tone === "out" ? "품절" : badge}</em>` : ""}</span>
     <span class="fr-mtile-who">${machine.groupId ? `${frFace(machine.groupId, "fr-mtile-face")}<b>${esc(frGroupName(machine.groupId))}</b>` : `<span class="fr-mtile-face is-empty">+</span><b class="dim">가수 정하기</b>`}</span>
-    <span class="fr-mtile-qty">${machine.groupId ? `<b>${frNum(now)}</b><small>${cap ? ` / ${frNum(cap)}장` : "장"}</small>${badge ? `<em class="${low ? "" : "is-soft"}" title="${esc(frForecastText(fc))}">${badge}</em>` : ""}` : ""}</span>
+    <span class="fr-mtile-qty">${machine.groupId ? `<b>${frNum(now)}</b><small>${cap ? ` / ${frNum(cap)}장` : "장"}</small>` : ""}</span>
     ${machine.groupId ? `<span class="fr-mtile-bar" role="img" aria-label="${cap ? `최대 ${frNum(cap)}장 중 ${frNum(now)}장` : `${frNum(now)}장`}"><i style="width:${level}%"></i></span>` : ""}
   </div>`;
 }

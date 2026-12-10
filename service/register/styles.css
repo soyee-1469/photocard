@@ -2510,3 +2510,7 @@ body { font-variant-numeric: tabular-nums; }
 .fr-medit .fl small { font-size: 12px; font-weight: 400; }
 .fr-medit .hint { margin: 16px 0 0; line-height: 1.6; }
 .fr-medit .ochips { margin-top: 20px; }
+/* 기기 타일: 품절 예상 배지는 오른쪽 위(2026-12-10 사용자: 안정/위험 칩 대신) */
+.fr-mtile-badge { margin-left: auto; padding: 3px 9px; border-radius: 999px; background: var(--c-danger); color: #18181b; font-size: 12px; font-style: normal; font-weight: 800; white-space: nowrap; }
+.fr-mtile-badge.is-soft { background: #ffc857; }
+.fr-mtile-badge small { margin-left: 3px; font-size: inherit; font-weight: 800; color: inherit; opacity: 1; }
