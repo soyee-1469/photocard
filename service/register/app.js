@@ -2228,6 +2228,12 @@ function renderDash() {
       <div class="dash-pair">
         <section class="dash-col dash-stock${hqWarn.length ? " is-danger" : ""}">
           <h3>본사 재고</h3>
+          ${(() => { const t = hqStockSplit().totals; const n = (v) => v.toLocaleString("ko-KR"); return `<div class="stock-split">
+            <div class="is-sell"><span>판매 가능</span><b>${n(t.sellable)}<small>장</small></b></div>
+            <div><span>고객 보관</span><b>${n(t.held)}<small>장</small></b></div>
+            <div><span>출고 대기</span><b>${n(t.waiting)}<small>장</small></b></div>
+            <div class="is-total"><span>본사 실물</span><b>${n(t.sellable + t.held + t.waiting)}<small>장</small></b></div>
+          </div>`; })()}
           ${hqWarn.length ? todoButtons(hqWarn) : `<p class="todo-none">${navIcon("check")} 판매 중인 상품 중 품절이 없어요.</p>`}
         </section>
         <section class="dash-col">${frDashDeposit()}</section>
@@ -2479,6 +2485,32 @@ function artistIdByName(name) {
   if (!key) return "";
   return categories.find((artist) => [artist.id, artist.name, artist.profileName, artist.nameEn].some((value) => String(value || "").trim().toLowerCase() === key))?.id || "";
 }
+// 본사 실물 재고 나누기(2026-12-10 사용자: 고객이 뽑은 카드는 본사에 있어도 팔면 안 된다 → 따로 빼 둔다).
+// 판매 가능 = 카드 재고(card.stock, 뽑으면 바로 줄어든다) · 고객 보관 = 뽑았지만 아직 배송 신청 안 한 카드
+// 출고 대기 = 배송 신청 · 배송 준비 중인 카드 · 본사 실물 = 셋의 합(발송한 카드는 본사에 없다).
+function hqStockSplit() {
+  const shipped = new Set();
+  const waiting = new Map();
+  const held = new Map();
+  const add = (map, card) => { const id = artistIdByName(card.artist) || `?${card.artist || "가수 없음"}`; map.set(id, (map.get(id) || 0) + 1); };
+  orders.filter((order) => order.kind === "ship").forEach((order) => {
+    (order.cards || []).forEach((card) => {
+      shipped.add(card.id);
+      if (["shipping_requested", "preparing"].includes(order.status)) add(waiting, card);
+    });
+  });
+  orders.filter((order) => order.kind === "purchase").forEach((order) => {
+    (order.cards || []).forEach((card) => { if (!shipped.has(card.id)) add(held, { ...card, artist: card.artist || order.artist }); });
+  });
+  const sellable = new Map();
+  activePacks().forEach((item) => {
+    const n = item.cards.reduce((sum, card) => sum + (Number(card.stock) > 0 ? Number(card.stock) : 0), 0);
+    sellable.set(item.artistId, (sellable.get(item.artistId) || 0) + n);
+  });
+  const total = (map) => [...map.values()].reduce((a, b) => a + b, 0);
+  return { sellable, held, waiting, totals: { sellable: total(sellable), held: total(held), waiting: total(waiting) } };
+}
+
 function cardStockSummary() {
   // 2026-12-09 사용자: 가수별 재고를 더 자세히 + 프로필 사진(글자보다 사진으로 구분). 줄을 누르면 그 가수의 카드 관리 페이지로.
   const today = frDay();
@@ -2496,9 +2528,14 @@ function cardStockSummary() {
   intakeHistory().filter((entry) => String(entry.at || "").slice(0, 10) === today && entry.server)
     .forEach((entry) => Object.entries(entry.byGroup || {}).forEach(([group, qty]) => { row(artistIdByName(group) || `?${group}`).inToday += Number(qty || 0); }));
   frAppPurchases(today).forEach((order) => { row(artistIdByName(order.artist) || `?${order.artist}`).soldToday += Number(order.count || 0); });
-  const list = [...rows.values()].map((r) => ({ ...r, before: r.now - r.inToday + r.soldToday }));
+  const split = hqStockSplit();
+  [...split.held.keys(), ...split.waiting.keys()].forEach((id) => row(id));
+  const list = [...rows.values()].map((r) => {
+    const held = split.held.get(r.id) || 0, waiting = split.waiting.get(r.id) || 0;
+    return { ...r, before: r.now - r.inToday + r.soldToday, held, waiting, physical: r.now + held + waiting };
+  });
   if (!list.length) return "";
-  const keys = ["before", "inToday", "soldToday", "now", "events", "kinds", "empty", "loose"];
+  const keys = ["before", "inToday", "soldToday", "now", "events", "kinds", "empty", "loose", "held", "waiting", "physical"];
   const sum = list.reduce((t, r) => { keys.forEach((k) => { t[k] += r[k]; }); t.albums += r.albums.size; return t; }, Object.fromEntries([...keys, "albums"].map((k) => [k, 0])));
   const num = (v, sign = "") => (v ? `${sign}${v.toLocaleString("ko-KR")}` : `<span class="dim">0</span>`);
   const face = (id) => {
@@ -2512,18 +2549,19 @@ function cardStockSummary() {
     <section class="cs-sum">
       <h3>가수별 재고 <small class="dim">오늘 ${today.slice(5).replace("-", "/")} · 가수를 누르면 그 가수의 앨범·행사·카드를 관리해요</small></h3>
       <div class="table-wrap"><table class="order-table cs-table">
-        <thead><tr><th class="cs-pic"></th><th class="cs-name">가수</th><th class="num">앨범</th><th class="num">행사</th><th class="num">카드 종류</th><th class="num" title="재고가 0장인 카드 종류 수">품절 카드</th><th class="num">어제까지 재고</th><th class="num">오늘 입고</th><th class="num">오늘 판매</th><th class="num">지금 재고</th><th>확인할 것</th><th></th></tr></thead>
+        <thead><tr><th class="cs-pic"></th><th class="cs-name">가수</th><th class="num">앨범</th><th class="num">행사</th><th class="num">카드 종류</th><th class="num" title="재고가 0장인 카드 종류 수">품절 카드</th><th class="num">어제까지 재고</th><th class="num">오늘 입고</th><th class="num">오늘 판매</th><th class="num cs-sell">판매 가능</th><th class="num" title="고객이 뽑았지만 아직 배송 신청 안 한 카드. 본사에 있지만 팔면 안 돼요">고객 보관</th><th class="num" title="배송 신청 · 배송 준비 중인 카드">출고 대기</th><th class="num" title="판매 가능 + 고객 보관 + 출고 대기">본사 실물</th><th>확인할 것</th><th></th></tr></thead>
         <tbody>${list.map((r) => `<tr ${r.id.startsWith("?") ? "" : `class="cs-row" data-card-artist-page="${escapeAttr(r.id)}"`}>
           <td class="cs-pic">${face(r.id)}</td><td class="cs-name"><b>${name(r.id)}</b></td>
           <td class="num">${num(r.albums.size)}</td><td class="num">${num(r.events)}</td><td class="num">${num(r.kinds)}</td>
           <td class="num">${num(r.empty)}</td>
           <td class="num">${num(r.before)}</td><td class="num cs-in">${num(r.inToday, "+")}</td><td class="num cs-out">${num(r.soldToday, "−")}</td>
-          <td class="num"><b>${r.now.toLocaleString("ko-KR")}</b></td>
+          <td class="num cs-sell"><b>${r.now.toLocaleString("ko-KR")}</b></td>
+          <td class="num">${num(r.held)}</td><td class="num">${num(r.waiting)}</td><td class="num">${num(r.physical)}</td>
           <td>${r.loose ? `<em class="ch-warn">상품에 안 들어간 행사 ${r.loose}</em>` : `<span class="dim">—</span>`}</td>
           <td class="cs-go">${r.id.startsWith("?") ? "" : "›"}</td></tr>`).join("")}</tbody>
-        <tfoot><tr><td class="cs-pic"></td><td class="cs-name">합계</td><td class="num">${num(sum.albums)}</td><td class="num">${num(sum.events)}</td><td class="num">${num(sum.kinds)}</td><td class="num">${num(sum.empty)}</td><td class="num">${num(sum.before)}</td><td class="num cs-in">${num(sum.inToday, "+")}</td><td class="num cs-out">${num(sum.soldToday, "−")}</td><td class="num"><b>${sum.now.toLocaleString("ko-KR")}</b></td><td></td><td></td></tr></tfoot>
+        <tfoot><tr><td class="cs-pic"></td><td class="cs-name">합계</td><td class="num">${num(sum.albums)}</td><td class="num">${num(sum.events)}</td><td class="num">${num(sum.kinds)}</td><td class="num">${num(sum.empty)}</td><td class="num">${num(sum.before)}</td><td class="num cs-in">${num(sum.inToday, "+")}</td><td class="num cs-out">${num(sum.soldToday, "−")}</td><td class="num cs-sell"><b>${sum.now.toLocaleString("ko-KR")}</b></td><td class="num">${num(sum.held)}</td><td class="num">${num(sum.waiting)}</td><td class="num">${num(sum.physical)}</td><td></td><td></td></tr></tfoot>
       </table></div>
-      <p class="hint">재고 단위는 장. 판매 = 앱에서 뽑힌 장수. 입고는 재고에 실제로 반영된 것만 더해요(지금은 서버 연결 전이라 0).</p>
+      <p class="hint">재고 단위는 장. 판매 = 앱에서 뽑힌 장수. <b>판매 가능</b>만 다시 팔 수 있어요. <b>고객 보관 · 출고 대기</b>는 손님 카드라 본사에 있어도 따로 빼 두세요. 본사 실물 = 세 가지 합(발송한 카드는 빠져요).</p>
     </section>`;
 }
 

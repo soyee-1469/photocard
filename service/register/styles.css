@@ -2467,3 +2467,14 @@ body { font-variant-numeric: tabular-nums; }
 .order-table thead th, .fr-table thead th { color: var(--c-text-3); font-size: 12px; font-weight: 600; }
 .order-table tbody tr:hover, .fr-table tbody tr:hover { background: var(--c-hover); }
 .order-table th.num, .fr-table th.num { text-align: right; }
+/* 본사 재고 나누기(2026-12-10) */
+.stock-split { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.stock-split > div { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); }
+.stock-split span { font-size: 12px; color: var(--c-text-2); }
+.stock-split b { font-size: 20px; font-weight: 600; }
+.stock-split b small { margin-left: 2px; font-size: 12px; font-weight: 500; color: var(--c-text-2); }
+.stock-split .is-sell { border-color: rgba(74, 222, 128, 0.4); }
+.stock-split .is-sell span { color: var(--c-success); }
+.stock-split .is-total { background: transparent; border-style: dashed; }
+.cs-table th.cs-sell, .cs-table td.cs-sell { color: var(--c-success); }
+@media (max-width: 1280px) { .stock-split { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
