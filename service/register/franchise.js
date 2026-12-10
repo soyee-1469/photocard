@@ -34,13 +34,13 @@ const FR_STATUS_LABEL = { requested: "발주 신청", waiting: "발주 대기", 
 // 가맹점 화면과 단계 탭·엑셀은 FR_STATUS_LABEL(4단계 이름)을 그대로 쓴다.
 // 본사 단계(2026-12-10 사용자: 위 단계 탭과 줄의 할 일 이름이 달라 헷갈렸다 → 같은 이름, '카드 기다리는 중' → '본사 입고 대기').
 // 본사 목록은 이 6단계로 나눠 본다. 가맹점 화면은 여전히 4단계(FR_STATUS).
-const FR_HQ_STEPS = [["requested", "발주 확인"], ["confirmed", "포카아이 주문"], ["supplier", "본사 입고 대기"], ["received", "송장 적고 보내기"], ["shipped", "배송중"], ["done", "수령 완료"]];
+const FR_HQ_STEPS = [["requested", "발주 확인"], ["confirmed", "포카아이 주문"], ["supplier", "본사 입고 대기"], ["received", "송장 입력 대기"], ["shipped", "배송중"], ["done", "수령 완료"]];
 function frHqStage(status) { return status === "canceled" ? "rejected" : status; }
-const FR_TASK_LABEL = { requested: "발주 확인", confirmed: "포카아이 주문", supplier: "본사 입고 대기", received: "송장 적고 보내기", shipped: "배송중", done: "매장 수령 완료", rejected: "반려", canceled: "취소" };
+const FR_TASK_LABEL = { requested: "발주 확인", confirmed: "포카아이 주문", supplier: "본사 입고 대기", received: "송장 입력 대기", shipped: "배송중", done: "매장 수령 완료", rejected: "반려", canceled: "취소" };
 const FR_BADGE = { requested: "new", confirmed: "prep", supplier: "prep", received: "prep", shipped: "ship", done: "done", rejected: "warn", canceled: "warn" };
 const FR_TODO = {
   requested: "포카아이에 물건이 있는지 확인한 뒤 확인 또는 반려해요. 일부만 되면 수량을 고쳐요. 금액은 수량 × 그룹별 단가로 정해져요.",
-  waiting: "포카아이 주문 → 도착·검수 → 송장 적고 보내기 순서예요. 입금은 시스템 밖에서 받고, 발주 금액과 맞는지 확인한 날만 여기에 적어요. 입금 확인이 돼야 배송중으로 바꿀 수 있어요.",
+  waiting: "포카아이 주문 → 도착·검수 → 송장 입력 대기 순서예요. 입금은 시스템 밖에서 받고, 발주 금액과 맞는지 확인한 날만 여기에 적어요. 입금 확인이 돼야 배송중으로 바꿀 수 있어요.",
   shipped: "가맹점이 받으면 가맹점 화면에서 수령 처리해요.",
   done: "끝난 발주예요. 기록만 봐요.",
   rejected: "반려했거나 배송 전에 취소한 발주예요.",
@@ -952,7 +952,7 @@ function frDashTodos() {
     item(fr.orders.filter((order) => FR_PREP.includes(order.status) && !order.paidOn).length, "입금 확인 필요", "가맹 발주 입금액을 확인해야 배송중으로 바꿀 수 있어요", 'data-menu="fr-orders" data-fr-step="all"'),
     item(count("confirmed"), "포카아이 주문", "확인한 가맹 발주를 포카아이에 전화로 주문해요", 'data-menu="fr-orders" data-fr-step="confirmed"'),
     item(fr.orders.filter((order) => order.status === "canceled" && order.paidOn && !order.refundedOn).length, "취소 발주 환불", "입금된 금액을 가맹점에 돌려줘요", 'data-menu="fr-orders" data-fr-step="rejected"', true),
-    item(count("received"), "송장 적고 보내기", "검수한 가맹 발주 카드를 포장하고 송장을 적어 보내요", 'data-menu="fr-orders" data-fr-step="received"'),
+    item(count("received"), "송장 입력 대기", "검수한 가맹 발주 카드를 포장하고 송장을 적어 보내요", 'data-menu="fr-orders" data-fr-step="received"'),
     ...diffOrders.map((order) => item(frShortAmount(order) ? frKrw(frShortAmount(order)) : `${frReceiveDiff(order)}장`, "부족분 처리 필요", `${frStoreName(order.franchiseId)} ${order.id} · 환불·추가 발송·차감 중 무엇으로 처리했는지 적어요`, `data-menu="fr-orders" data-fr-open-order="${esc(order.id)}"`, true)),
     item(missing.length, "어제 판매 수량을 안 넣은 매장", missing.map((store) => store.name).join(", "), 'data-menu="fr-sales"'),
   ];

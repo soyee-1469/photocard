@@ -206,7 +206,7 @@ franchises ─< franchise_stock / franchise_stock_moves / franchise_sales_daily
 | `requested` | | 발주 확인 | 발주 신청 | 확인(수량 고침 가능) / 반려 |
 | `waiting` | `confirmed` | 포카아이 주문 | 발주 대기 | 공급사 주문 완료(주문일 · 메모) |
 | `waiting` | `supplier` | 본사 입고 대기 | 발주 대기 | 카드 도착 · 검수 완료: 그룹별 **가맹점 주문(보기) · 본사가 받은 장수(`receipt.arrived`) · 가맹점에 보낼 장수(`receipt.got`)**. 보낼 장수는 받은 장수(주문까지)로 자동 채움 |
-| `waiting` | `received` | 송장 적고 보내기 | 발주 대기 | 송장 입력 → 배송중. **입금 확인이 있어야 함** |
+| `waiting` | `received` | 송장 입력 대기 | 발주 대기 | 송장 입력 → 배송중. **입금 확인이 있어야 함** |
 | `shipped` | | 배송중 | 배송중 | 매장이 기기별로 넣고 수령 처리 |
 | `done` | | 수령 완료 | 매장 수령 완료 | |
 
