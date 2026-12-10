@@ -2751,7 +2751,7 @@ function paintHeader() {
     "draw-rule": "뽑기 확률",
     "app-display": "앱 화면 설정",
     banner: "배너관리",
-    orders: "앱주문관리",
+    orders: "앱 주문관리",
     policy: "배송정책",
     notice: "공지관리",
     trash: "삭제한 내역",
