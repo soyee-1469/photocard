@@ -989,9 +989,9 @@ function frDashSales() {
   // 2026-12-10 사용자: 위에 크게 '오늘', 그 아래 '이번 달'(1일부터 오늘까지). 장수가 먼저, 금액은 옆에 작게.
   const card = (label, key, amtOf, extra = "") => `<div class="stat dash-sale">
       <span>${label} <small class="dim">오늘</small></span>
-      <b>${frU(frNum(t[key]), "장")}</b>${amtOf ? `<small class="dash-amt">${amtOf(t)}</small>` : ""}
-      <p class="dash-month"><span class="dim">이번 달</span><strong>${frU(frNum(m[key]), "장")}</strong>${amtOf ? `<span>${amtOf(m)}</span>` : ""}</p>
-      <p class="dash-month is-prev"><span class="dim">지난달 (${Number(lastMonth.slice(5))}월 전체)</span><strong>${frU(frNum(pm[key]), "장")}</strong>${amtOf ? `<span>${amtOf(pm)}</span>` : ""}</p>
+      <p class="dash-today"><b>${frU(frNum(t[key]), "장")}</b>${amtOf ? `<span>· ${amtOf(t)}</span>` : ""}</p>
+      <p class="dash-month"><span class="dim">이번 달</span><strong>${frU(frNum(m[key]), "장")}</strong>${amtOf ? `<span>· ${amtOf(m)}</span>` : ""}</p>
+      <p class="dash-month is-prev"><span class="dim">지난달 (${Number(lastMonth.slice(5))}월 전체)</span><strong>${frU(frNum(pm[key]), "장")}</strong>${amtOf ? `<span>· ${amtOf(pm)}</span>` : ""}</p>
       ${change(m[key], p[key])}${extra}
     </div>`;
   return `

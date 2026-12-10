@@ -2257,3 +2257,7 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
 .dash-month strong { font-size: 18px; }
 .dash-month.is-prev { margin-top: 6px; padding-top: 0; border-top: 0; color: #a8a8ae; }
 .dash-month.is-prev strong { font-size: 15px; color: #c8c8cc; }
+.dash-today { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 0; }
+.dash-today b { margin: 0; font-size: 28px; line-height: 1; }
+.dash-today span { font-size: 18px; font-weight: 700; color: #e6e6ea; }
+.dash-month { gap: 6px; }
