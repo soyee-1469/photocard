@@ -6,13 +6,13 @@
     <title>포토카드 관리자</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-    <link rel="stylesheet" href="./styles.css?v=207" />
+    <link rel="stylesheet" href="./styles.css?v=209" />
   </head>
   <body>
     <div class="login" id="login" hidden>
       <form class="login-box" id="login-form" autocomplete="off">
-        <p class="kicker">포토카드</p>
-        <h1>관리자 로그인</h1>
+        <p class="kicker">포토카드 관리자 페이지</p>
+        <h1>로그인</h1>
         <p class="hint">본사 · 가맹 대표 · 매장 모두 여기서 로그인해요. 처음이면 받은 초기 비밀번호로 들어와 새 비밀번호를 정해요.</p>
         <label>아이디<input name="loginId" autocomplete="off" required /></label>
         <label>비밀번호<input name="password" type="password" autocomplete="off" /></label>
@@ -25,6 +25,7 @@
     </div>
     <div class="office">
     <nav class="side-nav" id="admin-nav">
+      <p class="nav-brand">포토카드 관리자 페이지</p>
       <p class="kicker">포토카드 관리자</p>
       <p class="nav-legend" data-role="hq"><span data-kind="app">앱 (고객)</span><span data-kind="fr">가맹</span><span data-kind="set">설정</span></p>
       <button type="button" data-menu="dash" data-role="hq">대시보드</button>
@@ -102,6 +103,6 @@
     <script src="../shared/stock-catalog.js?v=13"></script>
     <script src="../shared/data.js?v=5"></script>
     <script src="../shared/common.js?v=12"></script>
-    <script>Data.boot(["./data.js?v=23", "./franchise.js?v=118", "./insights.js?v=16", "./intake.js?v=10", "./trash.js?v=9", "./app.js?v=132", "./guard.js?v=4", "./mobile.js?v=4", "./help.js?v=5"]);</script>
+    <script>Data.boot(["./data.js?v=23", "./franchise.js?v=121", "./insights.js?v=16", "./intake.js?v=10", "./trash.js?v=9", "./app.js?v=132", "./guard.js?v=4", "./mobile.js?v=4", "./help.js?v=5"]);</script>
   </body>
 </html>

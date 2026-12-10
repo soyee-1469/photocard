@@ -239,6 +239,7 @@ function frLoad() {
       if (frMigrateOwners(stored)) migrated = true;
       if (frDemoAccounts(stored)) migrated = true;
       if (frDemoPending(stored)) migrated = true;
+      if (frDemoIdsV3(stored)) migrated = true;
       if (frDemoOrders(stored)) migrated = true;
       // 고정한 값은 바로 저장한다. 저장하지 않으면 다음에 열 때 바뀐 가입 주소로 다시 채워진다.
       if (migrated) Data.put("franchise", stored);
@@ -249,6 +250,7 @@ function frLoad() {
   frMigrateOwners(seed);
   frDemoAccounts(seed);
   frDemoPending(seed);
+  seed.demoAccounts = 3;
   frDemoOrders(seed);
   return seed;
 }
@@ -284,7 +286,22 @@ function frDemoOrders(data) {
   return true;
 }
 // 목업 아이디는 처음 로그인부터 볼 수 있게 '첫 로그인 대기' + 초기 비밀번호 1234로 둔다(2026-12-10, 한 번만).
-const FR_DEMO_IDS = ["a가맹대표", "a가맹-매장1", "b가맹대표", "b가맹-매장1", "b가맹-매장2", "b가맹-매장3"];
+// 영문 소문자 + 숫자 규칙에 맞춘 예시 아이디(2026-12-10). a = 하노이 대표, b = 호찌민 대표.
+const FR_DEMO_IDS = ["aowner", "astore1", "bowner", "bstore1", "bstore2", "bstore3"];
+const FR_DEMO_OLD_IDS = { "a가맹대표": "aowner", "a가맹-매장1": "astore1", "b가맹대표": "bowner", "b가맹-매장1": "bstore1", "b가맹-매장2": "bstore2", "b가맹-매장3": "bstore3" };
+// 예전 한글 아이디를 새 아이디로 바꾸고 다시 첫 로그인 대기(1234)로 둔다(비밀번호는 아이디와 묶여 있어서). 한 번만.
+function frDemoIdsV3(data) {
+  if (data.demoAccounts >= 3) return false;
+  [...(data.owners || []), ...data.franchises].forEach((item) => {
+    const next = FR_DEMO_OLD_IDS[item.loginId];
+    if (!next) return;
+    item.loginId = next;
+    if ("accountStatus" in item && data.franchises.includes(item)) Object.assign(item, { accountStatus: "pending", tempPw: "1234", pwHash: "" });
+    else Object.assign(item, { status: "pending", tempPw: "1234", pwHash: "" });
+  });
+  data.demoAccounts = 3;
+  return true;
+}
 function frDemoPending(data) {
   if (data.demoAccounts >= 2) return false;
   (data.owners || []).filter((item) => FR_DEMO_IDS.includes(item.loginId)).forEach((item) => Object.assign(item, { status: "pending", tempPw: "1234", pwHash: "" }));
@@ -292,7 +309,7 @@ function frDemoPending(data) {
   data.demoAccounts = 2;
   return true;
 }
-// 목업 아이디(2026-12-10 사용자): 본사 / a가맹대표 → a가맹-매장1 / b가맹대표 → b가맹-매장1·2·3.
+// 목업 아이디(2026-12-10 사용자): admin(본사) / aowner → astore1 / bowner → bstore1·2·3.
 // a가맹 = 하노이점 대표, b가맹 = 호찌민 대표(매장 3곳). 한 번만 바꾼다(demoAccounts).
 function frDemoAccounts(data) {
   if (data.demoAccounts >= 1) return false;
@@ -301,11 +318,11 @@ function frDemoAccounts(data) {
   const hanoi = data.franchises.find((item) => item.id === "hanoi");
   const hcm = data.franchises.find((item) => item.id === "hcm");
   if (!ownerA || !ownerB || !hanoi || !hcm) { data.demoAccounts = 1; return true; }
-  Object.assign(ownerA, { loginId: "a가맹대표", status: "active" });
-  Object.assign(ownerB, { loginId: "b가맹대표", status: "active" });
-  Object.assign(hanoi, { loginId: "a가맹-매장1", accountStatus: "active", ownerId: ownerA.id });
-  Object.assign(hcm, { loginId: "b가맹-매장1", accountStatus: "active", ownerId: ownerB.id });
-  [["hcm2", "호찌민 2호점", "b가맹-매장2", "88 Nguyen Hue, District 1"], ["hcm3", "호찌민 3호점", "b가맹-매장3", "21 Vo Van Tan, District 3"]].forEach(([id, name, loginId, address]) => {
+  Object.assign(ownerA, { loginId: "aowner", status: "active" });
+  Object.assign(ownerB, { loginId: "bowner", status: "active" });
+  Object.assign(hanoi, { loginId: "astore1", accountStatus: "active", ownerId: ownerA.id });
+  Object.assign(hcm, { loginId: "bstore1", accountStatus: "active", ownerId: ownerB.id });
+  [["hcm2", "호찌민 2호점", "bstore2", "88 Nguyen Hue, District 1"], ["hcm3", "호찌민 3호점", "bstore3", "21 Vo Van Tan, District 3"]].forEach(([id, name, loginId, address]) => {
     const old = data.franchises.find((item) => item.id === id);
     if (old) { Object.assign(old, { loginId, accountStatus: "active", ownerId: ownerB.id }); return; }
     data.franchises.push({ ...hcm, id, name, loginId, address, addressDetail: "", machines: [], accountStatus: "active", createdOn: data.franchises[0] ? hcm.createdOn : "", lastLogin: "" });
@@ -393,6 +410,9 @@ function frApplySession() {
   frRole = stores.some((store) => store.id === frSession.storeId) ? frSession.storeId : stores[0].id;
 }
 function frKeepSession() { Data.device.putJson(FR_SESSION_KEY, frSession); }
+// 아이디 규칙(2026-12-10 사용자): 영문 소문자 + 숫자만. 대문자 · 한글 · 기호(- _ .) 안 됨. 4~20자.
+const FR_ID_RULE = /^[a-z0-9]{4,20}$/;
+const FR_ID_RULE_TEXT = "아이디는 영문 소문자와 숫자만, 4~20자로 써요 (대문자 · 한글 · 기호 안 됨)";
 function frLoginTaken(loginId, self) {
   const id = String(loginId || "").trim().toLowerCase();
   if (!id) return false;
@@ -563,6 +583,33 @@ function frShipQty(order) { return order.lines.reduce((sum, line) => sum + frShi
 // 가수 이름 옆에 동그란 사진(2026-12-10 사용자: 이름만 나열하면 구분이 안 된다).
 function frWho(id) { return `<span class="fr-who-line">${frFace(id, "fr-face sm")}${esc(frGroupName(id))}</span>`; }
 function frLinesFaces(order) { return `<span class="fr-chips">${order.lines.map((line) => `<span class="fr-chip" title="${esc(frGroupName(line.artistId))}">${frFace(line.artistId, "fr-face sm")}<b>${line.qty}</b></span>`).join("")}</span>`; }
+// 연락처: 국가 번호를 고르고 번호만 적는다(2026-12-10 사용자, 기본 한국 +82). 저장 값은 "+82 10-1234-5678" 한 줄.
+const FR_DIAL = [["+82", "한국"], ["+84", "베트남"], ["+1", "미국 · 캐나다"], ["+81", "일본"], ["+86", "중국"], ["+886", "대만"], ["+852", "홍콩"], ["+66", "태국"], ["+63", "필리핀"], ["+62", "인도네시아"], ["+60", "말레이시아"], ["+65", "싱가포르"]];
+function frPhoneSplit(value) {
+  const text = String(value || "").trim();
+  const hit = FR_DIAL.map(([cc]) => cc).sort((a, b) => b.length - a.length).find((cc) => text.startsWith(`${cc} `) || text === cc || (text.startsWith(cc) && !/\d/.test(text[cc.length] || "")));
+  return hit ? { cc: hit, num: text.slice(hit.length).trim() } : { cc: "+82", num: text };
+}
+function frPhone(label, attrs, value, extra = "") {
+  const { cc, num } = frPhoneSplit(value);
+  return `<label class="fr-phone-field"><span>${label}</span><span class="fr-phone">
+    <select data-phone-cc aria-label="국가 번호">${FR_DIAL.map(([code, name]) => `<option value="${code}" ${code === cc ? "selected" : ""}>${esc(name)} ${code}</option>`).join("")}</select>
+    <input data-phone-num inputmode="tel" autocomplete="tel-national" value="${esc(num)}" placeholder="${cc === "+82" ? "10-1234-5678" : "번호"}" ${extra} />
+    <input type="hidden" ${attrs} value="${esc(value || "")}" />
+  </span></label>`;
+}
+document.addEventListener("input", frPhoneSync, true);
+document.addEventListener("change", frPhoneSync, true);
+function frPhoneSync(event) {
+  const part = event.target.closest?.("[data-phone-cc], [data-phone-num]");
+  if (!part) return;
+  const box = part.closest(".fr-phone");
+  const num = box.querySelector("[data-phone-num]").value.trim();
+  const hidden = box.querySelector("input[type=hidden]");
+  hidden.value = num ? `${box.querySelector("[data-phone-cc]").value} ${num}` : "";
+  if (part.matches("[data-phone-cc]") || event.type === "change") hidden.dispatchEvent(new Event("change", { bubbles: true }));
+  else hidden.dispatchEvent(new Event("input", { bubbles: true }));
+}
 function frLinesText(order) { return order.lines.map((line) => `${frGroupName(line.artistId)} ${line.qty}`).join(" · "); }
 // 목록 칸: 그룹 수만 보인다(2026-12-04). 그룹별 수량은 마우스를 올리거나 줄을 눌러 상세에서 본다.
 function frLinesCell(order) {
@@ -748,7 +795,7 @@ function frPaintRole() {
   // 누가 보는지 먼저(2026-12-10 사용자: 1호점인데 2·3호점이 보여 헷갈림 → 대표 계정이면 '대표' 표시).
   if (kicker) {
     const ownerOf = frSession?.kind === "owner" ? frOwner(frSession.id) : null;
-    kicker.innerHTML = !frIsStore() ? "포토카드 관리자"
+    kicker.innerHTML = !frIsStore() ? `<span class="fr-id-row"><span class="fr-role-chip is-hq">본사</span><b>admin</b></span>`
       : frIsOwnerProfile() ? `<span class="fr-id-row"><span class="fr-role-chip">대표 아이디</span><b>${esc(ownerOf?.loginId || ownerOf?.name || "")}</b></span>${store ? `<span class="fr-kicker-store"><small>지금 보는 매장</small>${esc(store.name)}</span>` : ""}`
       : `<span class="fr-id-row"><span class="fr-role-chip is-store">매장 아이디</span><b>${esc(store?.loginId || "")}</b></span><span class="fr-kicker-store"><small>내 매장</small>${esc(store?.name || "")}</span>`;
   }
@@ -778,7 +825,9 @@ function frPaintLogin() {
   document.getElementById("login-form").hidden = setup;
   const setupBox = document.getElementById("profile-pick");
   setupBox.hidden = !setup;
-  if (setup && !setupBox.querySelector("#setup-form")) setupBox.innerHTML = frSetupHtml();
+  // 계정이 바뀌면 다시 그린다(다른 아이디로 다시 들어왔을 때 예전 계정 화면이 남지 않게).
+  const setupKey = setup ? `${frSession.kind}:${frSession.id || frSession.storeId}` : "";
+  if (setup && setupBox.querySelector("#setup-form")?.dataset.account !== setupKey) setupBox.innerHTML = frSetupHtml().replace('id="setup-form"', `id="setup-form" data-account="${esc(setupKey)}"`);
   const demo = document.getElementById("login-demo");
   if (demo) {
     // 로그인 화면에는 예시 아이디만 보인다(2026-12-10: 테스트하다 만든 owner3 같은 계정이 섞여 헷갈렸다).
@@ -788,7 +837,7 @@ function frPaintLogin() {
       return `<button type="button" class="login-demo-id" data-login-demo="${esc(loginId)}" data-login-temp="${pending ? esc(account.tempPw || "") : ""}">${esc(loginId)}</button><small>${esc(label)}${pending ? ` · 초기 비번 ${esc(account.tempPw || "")}` : account?.pwHash ? " · 정한 비번" : ""}</small>`;
     };
     demo.innerHTML = `<span class="dim">목업 아이디예요. 누르면 아이디가 채워지고, 첫 로그인 대기면 초기 비밀번호까지 채워 들어가요. 본사는 비밀번호를 확인하지 않아요.</span>
-      <span class="login-demo-row">${idBtn("본사", "본사")}</span>
+      <span class="login-demo-row">${idBtn("admin", "본사")}</span>
       ${owners.map((owner) => {
         const stores = fr.franchises.filter((store) => store.ownerId === owner.id && FR_DEMO_IDS.includes(store.loginId));
         return `<span class="login-demo-row">${idBtn(owner.loginId, "가맹 대표", owner)}${stores.map((store) => `<span class="login-demo-sub">└ ${idBtn(store.loginId, store.name, store)}</span>`).join("")}</span>`;
@@ -804,6 +853,7 @@ function frSetupHtml() {
       <label class="setup-field"><span>${label}</span><input name="${name}" ${attrs} />${help}</label>`;
   return `
     <form class="setup-card" id="setup-form" autocomplete="off">
+      <p class="setup-brand">포토카드 관리자 페이지</p>
       <div class="setup-steps"><span class="done"><b>✓</b>초기 비밀번호로 로그인</span><i></i><span class="on"><b>2</b>새 비밀번호${owner ? " · 내 정보" : ""}</span><i></i><span><b>3</b>시작</span></div>
       <div class="setup-head">
         <h1>${owner ? "새 비밀번호와 내 정보" : "새 비밀번호 정하기"}</h1>
@@ -830,10 +880,8 @@ function frSetupHtml() {
       <fieldset class="setup-group">
         <legend>가맹 대표 정보 <small>본사가 연락할 때 써요</small></legend>
         ${field("name", "이름", `value="${esc(owner.name || "")}" required`)}
-        <div class="setup-2">
-          ${field("phone", "연락처", `value="${esc(owner.phone || "")}" inputmode="tel" required`)}
-          ${field("email", "이메일", `type="email" value="${esc(owner.email || "")}" required`)}
-        </div>
+        ${frPhone("연락처", 'name="phone"', owner.phone, "required")}
+        ${field("email", "이메일", `type="email" value="${esc(owner.email || "")}" required`)}
       </fieldset>` : ""}
       <p class="login-error" data-setup-error></p>
       <button class="save setup-submit" type="submit">저장하고 시작하기</button>
@@ -1103,7 +1151,7 @@ function frOwnerDetail(owner) {
         <div class="fr-form">
           ${ownerField("아이디", "loginId", owner.status === "pending" ? "" : "readonly")}
           ${ownerField("이름", "name", 'placeholder="첫 로그인 때 대표가 넣어요"')}
-          ${ownerField("연락처", "phone", 'placeholder="첫 로그인 때 대표가 넣어요"')}
+          ${frPhone("연락처", 'data-fr-owner-field="phone"', owner.phone)}
           ${ownerField("계약자 이메일", "email", 'type="email" placeholder="초기 비밀번호를 메일로 보낼 때"')}
           <label>계정 상태
             <select data-fr-owner-field="status">
@@ -1172,7 +1220,7 @@ function frStoreDetail(store) {
       <div class="fr-form">
         ${field("매장 이름", "name")}
         ${field("매장 담당자 (받는 사람)", "owner")}
-        ${field("매장 연락처", "phone")}
+        ${frPhone("매장 연락처", 'data-fr-store-field="phone"', store.phone)}
         <label>계약 기기 수 <small>4대 단위</small><select data-fr-store-field="devices">${deviceOptions}</select></label>
         <p class="span-2 hint">주소 · 해외 주소는 영문으로 적어요(국제 택배 송장에 그대로 찍혀요). 발주 카드는 기본으로 이 주소로 보내고, 발주할 때 바꿀 수 있어요.</p>
         <label>국가<select data-fr-store-field="country">${frCountryOptions(store.country)}</select></label>
@@ -1792,7 +1840,7 @@ function frRenderMyStores() {
       <div class="fr-form">
         <label>아이디<input value="${esc(owner.loginId || "")}" readonly /></label>
         <label>이름<input data-fr-my-owner-field="name" value="${esc(owner.name || "")}" /></label>
-        <label>연락처<input data-fr-my-owner-field="phone" value="${esc(owner.phone || "")}" /></label>
+        ${frPhone("연락처", 'data-fr-my-owner-field="phone"', owner.phone)}
         <label>이메일<input data-fr-my-owner-field="email" type="email" value="${esc(owner.email || "")}" /></label>
       </div>
     </section>
@@ -1804,7 +1852,7 @@ function frRenderMyStores() {
         <div class="fr-form">
           <label>매장 이름<input data-fr-new-store="name" value="${esc(draft.name)}" placeholder="예: 하노이 2호점" /></label>
           <label>매장 아이디<input data-fr-new-store="loginId" value="${esc(draft.loginId)}" placeholder="예: hanoi01-2" autocomplete="off" /></label>
-          <label>매장 연락처<input data-fr-new-store="phone" value="${esc(draft.phone)}" /></label>
+          ${frPhone("매장 연락처", 'data-fr-new-store="phone"', draft.phone)}
           <label>국가<select data-fr-new-store="country">${frCountryOptions(draft.country)}</select></label>
         </div>
         <p class="login-error">${esc(draft.error || "")}</p>
@@ -1822,7 +1870,7 @@ function frRenderMyStores() {
           ${field("매장 이름", "name")}
           ${field("매장 아이디", "loginId", open.accountStatus === "pending" || !open.loginId ? 'autocomplete="off"' : "readonly")}
           ${field("매장 담당자 (받는 사람)", "owner")}
-          ${field("매장 연락처", "phone")}
+          ${frPhone("매장 연락처", 'data-fr-my-store-field="phone"', open?.phone)}
           <label>계약 기기 수 <small>4대 단위 · 본사와 대표가 고쳐요</small><select data-fr-my-store-field="devices">${[0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40].map((n) => `<option value="${n}" ${Number(open.devices || 0) === n ? "selected" : ""}>${n ? `${n}대` : "아직 없음"}</option>`).join("")}</select></label>
           <label>국가<select data-fr-my-store-field="country">${frCountryOptions(open.country)}</select></label>
           ${field("주 / 도 / 성", "province")}
@@ -2132,7 +2180,7 @@ function frRenderMyOrder() {
       <p class="hint">${ft("o_ship_hint")}</p>
       <div class="fr-form">
         <label>${ft("o_ship_receiver")}<input data-fr-ship="receiver" value="${esc(ship.receiver)}" autocomplete="name" /></label>
-        <label>${ft("o_ship_phone")}<input data-fr-ship="phone" value="${esc(ship.phone)}" placeholder="+84 90 123 4567" autocomplete="tel" /></label>
+        ${frPhone(ft("o_ship_phone"), 'data-fr-ship="phone"', ship.phone)}
         <label>${ft("o_ship_country")}<select data-fr-ship="country">${frCountryOptions(ship.country)}</select></label>
         <label>${ft("o_ship_province")}<input data-fr-ship="province" value="${esc(ship.province)}" /></label>
         <label>${ft("o_ship_city")}<input data-fr-ship="city" value="${esc(ship.city)}" /></label>
@@ -2904,7 +2952,7 @@ document.addEventListener("click", (event) => {
   if (action === "my-store-add") {
     const draft = frUi.newStore;
     if (!draft || !frIsOwnerProfile()) return;
-    draft.error = !draft.name.trim() ? "매장 이름을 넣어 주세요." : !/^[a-z0-9._-]{4,}$/i.test(draft.loginId.trim()) ? "매장 아이디는 영문·숫자 4자 이상으로 넣어 주세요." : frLoginTaken(draft.loginId) ? "이미 쓰는 아이디예요." : "";
+    draft.error = !draft.name.trim() ? "매장 이름을 넣어 주세요." : !FR_ID_RULE.test(draft.loginId.trim()) ? FR_ID_RULE_TEXT : frLoginTaken(draft.loginId) ? "이미 쓰는 아이디예요." : "";
     if (draft.error) { render(); return; }
     const id = `store-${Date.now().toString(36)}`;
     const pw = frTempPw();
@@ -2922,9 +2970,9 @@ document.addEventListener("click", (event) => {
     if (!store || !frIsOwnerProfile()) return;
     if (!store.loginId) {
       let n = 1;
-      const base = (frOwner(frSession.id)?.loginId || "store").toLowerCase();
-      while (frLoginTaken(`${base}-${n}`)) n += 1;
-      store.loginId = `${base}-${n}`;
+      const base = (frOwner(frSession.id)?.loginId || "store").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/owner$/, "") || "store";
+      while (frLoginTaken(`${base}store${n}`)) n += 1;
+      store.loginId = `${base}store${n}`;
     }
     const pw = frTempPw();
     Object.assign(store, { accountStatus: "pending", tempPw: pw });
@@ -3432,7 +3480,7 @@ document.addEventListener("change", (event) => {
     const store = frOwnerStores().find((item) => item.id === frUi.myStoreId);
     const value = target.value.trim();
     if (!store) return;
-    if (!/^[a-z0-9._-]{4,}$/i.test(value)) { toast("매장 아이디는 영문·숫자 4자 이상이에요"); render(); return; }
+    if (!FR_ID_RULE.test(value)) { toast(FR_ID_RULE_TEXT); render(); return; }
     if (frLoginTaken(value, store)) { toast("이미 쓰는 아이디예요"); render(); return; }
     store.loginId = value;
     frRerender();
@@ -3443,7 +3491,7 @@ document.addEventListener("change", (event) => {
   const loginField = target.dataset.frOwnerField === "loginId" ? frOwner(frHqOwnerId()) : null;
   if (loginField) {
     const value = target.value.trim();
-    if (!value) { toast("아이디를 비울 수 없어요"); render(); return; }
+    if (!FR_ID_RULE.test(value)) { toast(FR_ID_RULE_TEXT); render(); return; }
     if (frLoginTaken(value, loginField)) { toast("이미 쓰는 아이디예요"); render(); return; }
     loginField.loginId = value;
     frRerender();

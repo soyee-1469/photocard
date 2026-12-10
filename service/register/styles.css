@@ -2243,3 +2243,13 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
 .setup-steps b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid currentColor; font-size: 11px; line-height: 1; }
 .setup-steps .done b { background: #7ee2a0; border-color: #7ee2a0; color: #111; }
 .setup-steps .on b { background: #fff; border-color: #fff; color: #111; }
+/* 사이트 이름은 로그인 뒤에도 늘 보인다(2026-12-10) */
+.nav-brand { margin: 4px 12px 10px; font-size: 13px; font-weight: 800; color: var(--pink); letter-spacing: 0; }
+.fr-role-chip.is-hq { background: #e5484d; color: #fff; }
+/* 연락처: 국가 번호 + 번호 */
+.fr-phone-field { display: grid; gap: 8px; }
+.fr-phone { display: grid; grid-template-columns: minmax(120px, 40%) 1fr; gap: 8px; }
+.fr-phone select, .fr-phone input { min-width: 0; }
+.setup-brand { margin: 0 0 -8px; font-size: 12px; font-weight: 800; color: var(--pink); }
+.setup-card .fr-phone-field { font-size: 13px; color: #c8c8cc; }
+.setup-card .fr-phone select, .setup-card .fr-phone input { height: 48px; }
