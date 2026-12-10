@@ -63,3 +63,33 @@
     listScroll = 0;
   }, true);
 })();
+
+// 3) 표 → 카드(2026-12-10 사용자: "모바일에서 난리다"). 폰에서는 표가 옆으로 넘쳐서,
+//    칸 이름(머리글)을 각 칸에 붙여 두고 CSS로 한 줄 = 카드 한 장, 칸 = "이름 · 값" 줄로 바꾼다. 데스크톱은 그대로.
+(() => {
+  const label = (root) => {
+    root.querySelectorAll("table").forEach((table) => {
+      const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent.trim());
+      if (!heads.length) return;
+      table.classList.add("m-cards");
+      table.querySelectorAll("tbody tr").forEach((tr) => {
+        [...tr.children].forEach((td, i) => {
+          if (td.colSpan > 1) { td.dataset.mWide = ""; return; }
+          const name = heads[i] || "";
+          if (td.dataset.mLabel !== name) td.dataset.mLabel = name;
+        });
+      });
+    });
+  };
+  ["main", "detail"].forEach((id) => {
+    const root = document.getElementById(id);
+    if (!root) return;
+    let queued = false;
+    new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; label(root); });
+    }).observe(root, { childList: true, subtree: true });
+    label(root);
+  });
+})();

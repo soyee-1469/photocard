@@ -2310,3 +2310,46 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
 .fr-pokai-linked details summary { cursor: pointer; font-weight: 700; color: #fff; white-space: nowrap; }
 .fr-pokai-linked ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .fr-pokai-linked li { white-space: nowrap; }
+/* 폰: 표를 카드로(2026-12-10). 머리글 숨기고, 줄마다 카드 한 장, 칸마다 "이름 ... 값". */
+@media (max-width: 760px) {
+  table.m-cards, table.m-cards tbody, table.m-cards tr, table.m-cards td { display: block; width: auto !important; }
+  table.m-cards { min-width: 0 !important; }
+  table.m-cards thead { display: none; }
+  table.m-cards tr { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #17171a; }
+  table.m-cards td { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; padding: 4px 0 !important; border: 0 !important; text-align: right !important; white-space: normal; }
+  table.m-cards td::before { content: attr(data-m-label); flex: none; max-width: 45%; color: var(--muted); font-size: 12px; font-weight: 500; text-align: left; }
+  table.m-cards td[data-m-label=""]::before, table.m-cards td[data-m-wide]::before { content: none; }
+  table.m-cards td[data-m-label=""] { justify-content: flex-end; }
+  table.m-cards td[data-m-wide] { display: block; text-align: center !important; }
+  table.m-cards td:first-child { font-weight: 700; }
+  table.m-cards td > * { min-width: 0; }
+  table.m-cards td input:not([type="checkbox"]), table.m-cards td select { max-width: 55%; }
+  .table-wrap { overflow-x: visible !important; }
+}
+/* 카드가 너무 길어서 2열로: 칸 이름 위 · 값 아래, 첫 칸(번호 · 이름)은 한 줄 전체 */
+@media (max-width: 760px) {
+  table.m-cards tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+  table.m-cards td { display: grid; justify-content: stretch; align-content: start; gap: 2px; min-height: 0; text-align: left !important; }
+  table.m-cards td::before { max-width: none; font-size: 11px; }
+  table.m-cards td:first-child, table.m-cards td[data-m-wide], table.m-cards td:has(input:not([type="checkbox"]), select, details, table) { grid-column: 1 / -1; }
+  table.m-cards td:first-child::before { content: none; }
+  table.m-cards td:first-child { font-size: 15px; padding-bottom: 6px !important; border-bottom: 1px solid var(--line) !important; }
+  table.m-cards td[data-m-label=""] { grid-column: 1 / -1; justify-content: start; }
+  table.m-cards td input:not([type="checkbox"]), table.m-cards td select { max-width: 100%; }
+}
+@media (max-width: 760px) {
+  table.m-cards td > .obadge, table.m-cards td > button, table.m-cards td > a { justify-self: start; width: auto; }
+}
+@media (max-width: 760px) {
+  .artist-names { grid-template-columns: 1fr !important; }
+  .artist-names > * { min-width: 0; }
+  .osteps-row { overflow-x: auto; }
+  .osteps { min-width: max-content; }
+}
+/* 폰: 단계 탭은 옆으로 밀지 말고 3칸씩 두 줄 */
+@media (max-width: 760px) {
+  .osteps-row { display: grid; gap: 6px; overflow: visible; }
+  .osteps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-width: 0; gap: 6px; }
+  .osteps > :not(.ostep) { display: none; }
+  .ostep { min-height: 52px; }
+}
