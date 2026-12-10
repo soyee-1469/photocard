@@ -93,7 +93,7 @@ function renderDrawRule() {
           </select>
         </label>
       </div>
-      <p class="hint">재고 0장인 카드는 나오지 않아요. 카드 한 종만 조정하려면 카드관리에서 가중치를 바꿔요.</p>
+      <p class="hint">재고 0장인 카드는 나오지 않아요. 카드 한 종만 조정하려면 카드 관리에서 가중치를 바꿔요.</p>
     </section>
     <section class="policy-block">
       <h3>확률 미리보기 <small>저장 전 값으로 계산</small></h3>

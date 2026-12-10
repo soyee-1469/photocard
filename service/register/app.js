@@ -663,7 +663,7 @@ function blankPack() {
   };
 }
 
-// 카드는 어디서나 앞면·뒷면을 한 세트로 보여 준다(카드관리 목록과 같은 모양).
+// 카드는 어디서나 앞면·뒷면을 한 세트로 보여 준다(카드 관리 목록과 같은 모양).
 function cardPair(card, label = "") {
   const face = (src, word) => src ? `<img src="${escapeAttr(src)}" alt="${word}" />` : `<span class="pair-empty">${word} 없음</span>`;
   return `<figure class="card-pair${Number(card.stock) > 0 || card.stock === "" || card.stock == null ? "" : " out"}"><span class="pair-faces">${face(card.front, "앞면")}${face(card.back, "뒷면")}</span>${label ? `<figcaption>${escapeAttr(label)}</figcaption>` : ""}</figure>`;
@@ -2390,14 +2390,14 @@ function renderCardList() {
       </table>` : `<p class="empty">행사를 열면 카드를 등록할 수 있어요.</p>`}`;
 }
 
-// 카드관리 첫 화면(2026-12-01): 가수 → 앨범 → 행사 전체를 한눈에. 줄을 누르면 그 행사의 카드 화면으로.
+// 카드 관리 첫 화면(2026-12-01): 가수 → 앨범 → 행사 전체를 한눈에. 줄을 누르면 그 행사의 카드 화면으로.
 // 그룹이 많아져도 되게: 가수는 접힌 한 줄씩(요약), 누르면 펼쳐진다. 위 검색으로 가수·앨범·행사·멤버를 바로 찾는다.
 let cardHomeOpen = new Set();
 let cardHomeQuery = "";
 function cardHomeHay(...parts) {
   return parts.filter(Boolean).join(" ").toLowerCase().replace(/\s+/g, "");
 }
-// 카드관리 맨 위 '가수별 재고(오늘)'(2026-12-09).
+// 카드 관리 맨 위 '가수별 재고(오늘)'(2026-12-09).
 // 어제까지 재고 + 오늘 입고 − 오늘 판매 = 지금 재고. 지금 재고는 카드 재고 합계이고, 어제까지 재고는 거꾸로 계산한다.
 // 오늘 입고 = 본사 재고 입고 기록(그룹 이름), 오늘 판매 = 앱 뽑기 결제(가수 이름). 이름으로 가수를 찾는다.
 // 서버가 붙으면 재고 변동 기록(입고·판매·수정)을 날짜별로 남겨 그날 마감 재고를 바로 읽는다.
@@ -2407,7 +2407,7 @@ function artistIdByName(name) {
   return categories.find((artist) => [artist.id, artist.name, artist.profileName, artist.nameEn].some((value) => String(value || "").trim().toLowerCase() === key))?.id || "";
 }
 function cardStockSummary() {
-  // 2026-12-09 사용자: 가수별 재고를 더 자세히 + 프로필 사진(글자보다 사진으로 구분). 줄을 누르면 그 가수의 카드관리 페이지로.
+  // 2026-12-09 사용자: 가수별 재고를 더 자세히 + 프로필 사진(글자보다 사진으로 구분). 줄을 누르면 그 가수의 카드 관리 페이지로.
   const today = frDay();
   const rows = new Map();
   const row = (id) => { if (!rows.has(id)) rows.set(id, { id, now: 0, inToday: 0, soldToday: 0, albums: new Set(), events: 0, kinds: 0, empty: 0, loose: 0 }); return rows.get(id); };
@@ -2472,14 +2472,14 @@ function cardEventTile(item, artistHay) {
 }
 function artistHayOf(artist) { return cardHomeHay(artist.profileName, artist.name, artist.nameEn, artist.id); }
 
-// 카드관리 첫 화면(2026-12-09 사용자): 가수별 재고 표만 둔다(접고 펼치는 가수 목록은 뺐다). 가수를 누르면 그 가수 페이지로.
+// 카드 관리 첫 화면(2026-12-09 사용자): 가수별 재고 표만 둔다(접고 펼치는 가수 목록은 뺐다). 가수를 누르면 그 가수 페이지로.
 // 검색 칸에 적으면 표 아래에 맞는 행사만 모아 보여 준다.
 function renderCardHome() {
   const artists = categories.filter((artist) => activePacks().some((item) => item.artistId === artist.id));
   const results = artists.flatMap((artist) => activePacks().filter((item) => item.artistId === artist.id).map((item) => cardEventTile(item, artistHayOf(artist)))).join("");
   document.getElementById("main").innerHTML = `
     <div class="form-head">
-      <h2>카드관리</h2>
+      <h2>카드 관리</h2>
       <div class="actions">
         <button class="save" type="button" data-card-new-event>+ 새 행사 등록</button>
       </div>
@@ -2501,7 +2501,7 @@ function renderCardArtist() {
   const src = profileSrc(artist.id, artist.profileImage);
   document.getElementById("main").innerHTML = `
     <div class="form-head">
-      <div><button type="button" class="text-btn" data-card-home>← 카드관리</button></div>
+      <div><button type="button" class="text-btn" data-card-home>← 카드 관리</button></div>
       <div class="actions"><button class="save" type="button" data-card-new-event-for="${escapeAttr(artist.id)}">+ 이 가수에 새 행사</button></div>
     </div>
     <div class="ca-head">
@@ -2743,17 +2743,17 @@ function paintHeader() {
   const example = document.querySelector("#reg-example");
   const names = {
     dash: "대시보드",
-    intake: "본사 재고 입고 (앱용)",
+    intake: "앱 재고 관리",
     category: "가수",
-    cards: "카드관리",
+    cards: "카드 관리",
     bundles: "판매 상품",
     popular: "인기 상품",
     "draw-rule": "뽑기 확률",
     "app-display": "앱 화면 설정",
-    banner: "배너관리",
-    orders: "앱 주문관리",
-    policy: "배송정책",
-    notice: "공지관리",
+    banner: "배너 관리",
+    orders: "앱 주문 관리",
+    policy: "배송 정책",
+    notice: "공지 관리",
     trash: "삭제한 내역",
   };
   if (title) title.textContent = names[screen] || frTitle(screen) || "포토카드 관리자";
@@ -2914,7 +2914,7 @@ function bundlePackPicker(product) {
           <span><b>${escapeAttr(item.eventName || "행사 없음")}</b> <span class="line-badge ${item.tier !== "normal" ? "rare" : ""}">${escapeAttr(tierLabelOf(item.tier))}</span></span>
           <small>${item.cards.length}종 · ${item.cards.reduce((n, card) => n + (Number(card.stock) > 0 ? Number(card.stock) : 0), 0)}장</small>
         </label>`).join("")}
-      </div>`).join("") || `<p class="empty">이 가수의 행사가 없어요. 카드관리에서 먼저 등록해 주세요.</p>`;
+      </div>`).join("") || `<p class="empty">이 가수의 행사가 없어요. 카드 관리에서 먼저 등록해 주세요.</p>`;
 }
 
 function renderBundleEditor(product) {
@@ -3067,7 +3067,7 @@ function openMenu(name) {
 }
 
 document.body.addEventListener("click", (event) => {
-  // 카드관리 첫 화면
+  // 카드 관리 첫 화면
   // 가수별 재고 줄 → 그 가수 페이지
   const artistPage = event.target.closest("[data-card-artist-page]");
   if (artistPage) {
@@ -3129,7 +3129,7 @@ document.body.addEventListener("click", (event) => {
     document.getElementById("card-artist")?.focus();
     return;
   }
-  // 판매 상품 → 그 행사의 카드관리로
+  // 판매 상품 → 그 행사의 카드 관리로
   const gotoEvent = event.target.closest("[data-goto-event]");
   if (gotoEvent) {
     event.preventDefault();
@@ -3459,7 +3459,7 @@ document.body.addEventListener("click", (event) => {
   }
   if (event.target.id === "save-policy") {
     savePolicy();
-    toast("배송정책을 이 브라우저에 저장했다");
+    toast("배송 정책을 이 브라우저에 저장했다");
     return;
   }
   if (event.target.id === "save-rates") {

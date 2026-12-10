@@ -449,7 +449,7 @@ function renderIntake() {
       </div>`;
   }
   main.innerHTML = `
-    <div class="form-head"><h2>본사 재고 입고 (앱용)</h2><div class="actions"><button class="text-btn" type="button" data-intake-template>입고표 양식 받기</button></div></div>
+    <div class="form-head"><h2>앱 재고 관리</h2><div class="actions"><button class="text-btn" type="button" data-intake-template>입고표 양식 받기</button></div></div>
     <p class="hint">스캔 도구가 만든 입고 폴더를 통째로 올려요. 수량은 재고에 더해지고, 처음 보는 카드는 새 번호가 붙어요.</p>
     ${batch ? "" : `
     <label class="ik-drop" id="intake-drop">
@@ -508,7 +508,7 @@ document.addEventListener("click", async (event) => {
       at: new Date().toISOString(),
       stock: ok.filter((row) => row.kind === "추가").reduce((n, row) => n + row.qty, 0),
       fresh: ok.filter((row) => row.kind === "신규").length,
-      // 그룹별 이번 입고 장수(신규+추가). 카드관리 '가수별 재고'의 오늘 입고에 쓴다(2026-12-09).
+      // 그룹별 이번 입고 장수(신규+추가). 카드 관리 '가수별 재고'의 오늘 입고에 쓴다(2026-12-09).
       byGroup: ok.reduce((map, row) => { const group = String(row["그룹"] || "").trim() || "그룹 없음"; map[group] = (map[group] || 0) + Number(row.qty || 0); return map; }, {}),
       // 새 카드 제품명 → 매긴 번호. 서버 전까지 같은 번호를 다시 매기지 않고, 다음 입고 때 제품명으로 찾는다.
       titles: Object.fromEntries(ok.filter((row) => row.kind === "신규").map((row) => [row.title, row.code])),

@@ -2141,3 +2141,5 @@ select.need-pick { border-color: var(--accent, #cd313e); }
 .fr-pokai-list { display: grid; gap: 6px; max-height: 360px; overflow: auto; margin: 8px 0 12px; }
 .fr-pokai-item { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .fr-check { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; }
+/* 메뉴 · 제목은 단어 중간에서 줄을 바꾸지 않는다(2026-12-10: "앱 주문 관/리"처럼 끊겼다). */
+.side-nav button, .side-nav .group, .office-main h1, .office-main h2, .office-main h3 { word-break: keep-all; overflow-wrap: break-word; }
