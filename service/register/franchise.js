@@ -1573,7 +1573,6 @@ function frRenderSales() {
   const rows = frMonthDays(frUi.salesMonth).flatMap((date) => stores.map((store) => ({ date, store, entry: fr.sales?.[store.id]?.[date], key: `${store.id}:${date}` })));
   const done = rows.filter((row) => row.entry);
   const sum = done.reduce((acc, row) => ({ qty: acc.qty + frSalesTotals(row.entry).qty }), { qty: 0 });
-  const missing = rows.filter((row) => !row.entry && row.date < frDay()).length;
   if (!rows.some((row) => row.key === frUi.salesKey)) frUi.salesKey = done[0]?.key || "";
   const body = rows.map((row) => {
     const t = frSalesTotals(row.entry);
@@ -1594,8 +1593,7 @@ function frRenderSales() {
       <label>가맹점<select data-fr-sales-store><option value="">전체</option>${fr.franchises.map((store) => `<option value="${esc(store.id)}" ${store.id === frUi.salesStore ? "selected" : ""}>${esc(store.name)}</option>`).join("")}</select></label>
     </div>
     <div class="stats">
-      <div class="stat"><span>판매 수량</span><b>${frNum(sum.qty)}장</b></div>
-      <div class="stat"><span>미입력</span><b class="${missing ? "fr-bad" : ""}">${missing}일</b></div>
+      <div class="stat"><span>판매 수량</span><b>${frU(frNum(sum.qty), "장")}</b></div>
     </div>
     <div class="table-wrap">
       <table class="order-table fr-table">
