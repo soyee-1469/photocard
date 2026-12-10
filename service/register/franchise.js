@@ -1333,7 +1333,7 @@ function frRenderOrders() {
     <p class="otodo"><b>${(FR_HQ_STEPS.find(([id]) => id === frUi.orderStep) || [])[1] || (frUi.orderStep === "rejected" ? "반려·취소" : "전체")}</b> ${FR_TODO[frUi.orderStep] || ""}</p>
     <div class="table-wrap">
       <table class="order-table fr-table">
-        <thead><tr><th>발주번호</th><th>가맹점</th><th>그룹 수</th><th>장수</th><th>금액</th><th>발주일</th><th>할 일</th><th>입금</th></tr></thead>
+        <thead><tr><th>발주번호</th><th>가맹점</th><th>그룹 수</th><th>장수</th><th>금액</th><th>발주일</th><th>할 일</th><th>가맹점 입금</th></tr></thead>
         <tbody>${body || `<tr><td class="empty" colspan="8">이 단계의 발주가 없어요.</td></tr>`}</tbody>
       </table>
     </div>`;
@@ -1580,7 +1580,7 @@ function frRenderSettle(seg) {
     <p class="otodo"><b>입금 내역</b> 발주는 선결제예요. 가맹점이 따로 입금하면 본사가 확인한 날을 발주에 적어요. 본사→매장 배송비는 본사 부담이라 받지 않아요.</p>
     <div class="table-wrap">
       <table class="order-table fr-table">
-        <thead><tr><th>발주번호</th><th>가맹점</th><th>발주일</th><th>금액</th><th>입금</th><th>차액</th><th>차액 처리</th><th>상태</th></tr></thead>
+        <thead><tr><th>발주번호</th><th>가맹점</th><th>발주일</th><th>금액</th><th>가맹점 입금</th><th>차액</th><th>차액 처리</th><th>상태</th></tr></thead>
         <tbody>${rows.map((order) => `<tr data-menu="fr-orders" data-fr-open-order="${esc(order.id)}"><td class="id">${esc(order.id)}</td><td>${esc(frStoreName(order.franchiseId))}</td><td>${esc(order.requestedOn)}</td><td class="num"><b>${frKrw(order.total)}</b></td><td>${order.paidOn ? `${esc(order.paidOn)}${order.paidMemo ? ` <small class="dim">${esc(order.paidMemo)}</small>` : ""}` : `<span class="fr-low">미입금</span>`}</td><td class="num ${frShortAmount(order) ? "" : "dim"}">${frShortAmount(order) ? frKrw(frShortAmount(order)) : "—"}</td><td>${frShortAmount(order) || frReceiveDiff(order) ? (frSettled(order) ? esc(frSettleText(order)) : `<span class="fr-low">처리 필요</span>`) : `<span class="dim">—</span>`}</td><td>${frBadge(order.status)}</td></tr>`).join("") || `<tr><td class="empty" colspan="8">이 달에 확인한 발주가 없어요.</td></tr>`}</tbody>
         <tfoot><tr><td>합계</td><td></td><td></td><td class="num">입금 <b>${frKrw(paid)}</b></td><td class="${unpaid ? "fr-low" : "dim"}">미입금 ${frKrw(unpaid)}</td><td class="num">${frKrw(short)}</td><td></td></tr></tfoot>
       </table>
@@ -2786,7 +2786,7 @@ function frRenderSalesCal() {
         <div class="stat"><span>가맹 발주</span><b>${frU(frNum(t.frQty), "장")}</b><small class="dash-amt">${frWonU(t.frAmount)}</small><small class="dim">입금 확인 ${frKrw(t.frPaid)}</small></div>
         <div class="stat"><span>매장 기기 판매</span><b>${frU(frNum(t.salesQty), "장")}</b><small class="dim">입력 ${entered(pick)}/${stores.length}곳${entered(pick) < stores.length ? ` · <button class="text-btn" type="button" data-menu="fr-sales">기기 판매에서 보기 ›</button>` : ""}</small></div>
       </div>
-      ${pay.length ? `<table class="order-table fr-table"><thead><tr><th>가맹 발주</th><th>매장</th><th class="num">장수</th><th class="num">금액</th><th>입금</th></tr></thead>
+      ${pay.length ? `<table class="order-table fr-table"><thead><tr><th>가맹 발주</th><th>매장</th><th class="num">장수</th><th class="num">금액</th><th>가맹점 입금</th></tr></thead>
         <tbody>${pay.map((order) => `<tr data-menu="fr-orders" data-fr-open-order="${esc(order.id)}"><td class="id">${esc(order.id)}</td><td>${esc(frStoreName(order.franchiseId))}</td><td class="num">${frQty(order)}장</td><td class="num">${frKrw(order.total)}</td><td>${order.paidOn ? `확인 ${esc(order.paidOn.slice(5))}` : `<span class="fr-low">미확인</span>`}</td></tr>`).join("")}</tbody></table>` : ""}
       ${app.length ? `<table class="order-table fr-table"><thead><tr><th>앱 뽑기 상품</th><th class="num">장수</th><th class="num">금액</th></tr></thead>
         <tbody>${app.map((order) => `<tr><td>${esc(order.productName || order.artist || "상품")}</td><td class="num">${frNum(order.count)}장</td><td class="num">${frNum(order.price)} TP</td></tr>`).join("")}</tbody></table>` : ""}`;
