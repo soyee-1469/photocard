@@ -1019,9 +1019,18 @@ function frDashSales() {
     <div class="stats dash-sales">
       ${card("앱 뽑기", "appQty", (d) => frU(frNum(d.appTp), "TP"))}
       ${card("매장 기기 판매", "salesQty", null, `<small class="dim">매장이 입력한 판매 장수</small>`)}
-      ${card("고객 택배비", "shipFeeCount", (d) => frU(frNum(d.shipFeeTp), "TP"), `<small class="dim">앱 배송 요청 때 고객이 낸 택배비 · 뽑기 매출과 따로</small>`, "건")}
       ${card("가맹 발주", "frQty", (d) => frWonU(d.frAmount), `<small class="dim">이번 달 입금 확인 ${frKrw(m.frPaid)} · 미확인 ${frKrw(m.frAmount - m.frPaid)}</small>`)}
     </div>`;
+}
+// 고객 택배비는 작게(2026-12-10 사용자: 중요하지 않다 → 본사 재고 경고 오른쪽 작은 상자).
+function frDashShipFee() {
+  const today = frDay();
+  const t = frDayTotals(today), m = frDayTotals(today.slice(0, 7));
+  return `<div class="dash-mini">
+    <span>고객 택배비 <small class="dim">이번 달</small></span>
+    <b>${frU(frNum(m.shipFeeTp), "TP")}</b>
+    <small class="dim">${frNum(m.shipFeeCount)}건 · 오늘 ${frNum(t.shipFeeCount)}건 ${frNum(t.shipFeeTp)} TP</small>
+  </div>`;
 }
 // 최근 7일 잘 팔린 것(2026-12-09 사용자: 작게나마 사진도). 앱 상품은 가수 사진, 매장 그룹은 발주 설정의 그룹 사진.
 function frDashTop() {

@@ -2194,10 +2194,13 @@ function renderDash() {
         <div class="dash-h"><h3>② 매출 현황</h3><button class="text-btn" type="button" data-menu="sales-cal">달력으로 보기 ›</button></div>
         ${frDashSales()}
       </section>
-      <section class="dash-col dash-warn">
-        <h3>③ 본사 재고 경고</h3>
-        ${hqWarn.length ? todoButtons(hqWarn) : `<p class="todo-none">재고가 0장인 상품이 없어요.</p>`}
-      </section>
+      <div class="dash-pair">
+        <section class="dash-col dash-warn">
+          <h3>③ 본사 재고 경고</h3>
+          ${hqWarn.length ? todoButtons(hqWarn) : `<p class="todo-none">재고가 0장인 상품이 없어요.</p>`}
+        </section>
+        <section class="dash-col dash-side">${frDashShipFee()}</section>
+      </div>
       <section class="dash-col">
         <h3>④ 최근 7일 잘 팔린 것</h3>
         ${frDashTop()}

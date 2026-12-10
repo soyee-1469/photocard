@@ -2364,3 +2364,13 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
 /* 표 칸(td)은 table-cell 그대로 두고 안쪽만 가로 정렬(2026-12-10: td에 flex를 줘서 줄이 어긋났다) */
 .fee-td { text-align: center; vertical-align: middle; }
 .fee-td .fee-cell { justify-content: center; }
+/* 대시보드: 본사 재고 경고 오른쪽에 고객 택배비 작은 상자(2026-12-10) */
+.dash-sales { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+@media (max-width: 760px) { .dash-sales { grid-template-columns: 1fr !important; } }
+.dash-pair { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
+.dash-pair > .dash-col { margin: 0; }
+.dash-mini { display: grid; gap: 6px; padding: 16px; border-radius: 14px; background: var(--panel, #17171a); border: 1px solid var(--line); }
+.dash-mini > span { font-size: 13px; color: #c8c8cc; }
+.dash-mini b { font-size: 20px; }
+.dash-mini small { font-size: 12px; }
+@media (max-width: 900px) { .dash-pair { grid-template-columns: 1fr; } }
