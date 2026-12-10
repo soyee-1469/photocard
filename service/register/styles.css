@@ -1143,7 +1143,7 @@ button.save:disabled { opacity: 0.4; }
 .fr-lines { table-layout: fixed; }
 .fr-lines th, .fr-lines td { padding: 8px 6px; font-size: 13px; }
 .fr-moves th:nth-child(1), .fr-moves td:nth-child(1) { width: 92px; }
-.fr-moves th:nth-child(3), .fr-moves td:nth-child(3) { width: 84px; }
+.fr-moves th:nth-child(4), .fr-moves td:nth-child(4) { width: 84px; }
 
 .fr-receipt { display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px; gap: 8px; align-items: end; }
 .fr-receipt span { padding-bottom: 10px; }
@@ -2159,3 +2159,7 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
 .fr-recent-top b { margin-left: auto; font-size: 15px; }
 .fr-recent-top b.is-minus { color: var(--muted); }
 .fr-detail h4 .text-btn { float: right; font-size: 12px; }
+.fr-moves th, .fr-moves td { text-align: left; }
+.fr-moves th.num, .fr-moves td.num { text-align: right; }
+.fr-move-memo { display: block; margin-top: 4px; font-size: 12px; }
+.fr-moves td.num small { margin-left: 6px; }

@@ -1479,21 +1479,35 @@ function frStockList(store) {
       <tfoot><tr><td>${ft("g_total")}</td><td class="num"><b>${frStockTotal(store.id)}장</b></td><td class="dim">${esc(fr.stockUpdated?.[store.id] || "")}</td></tr></tfoot>
     </table>`;
 }
+// 재고 기록 한 줄을 말로(2026-12-10 사용자: "-5 → 0", 메모 칸의 날짜가 무슨 뜻인지 모르겠다).
+//   · 판매 기록의 메모는 '며칠 판매분'인지라 사유에 붙인다: "기기 판매 · 12/09분"
+//   · 예전에 0 밑으로 내려간 기록은 "0장 · 3장 모자람"으로 보여 준다(재고는 0 밑으로 안 내려간다).
+function frMoveParts(move) {
+  const key = FR_REASON_KEY[move.reason];
+  const base = key ? ft(key) : move.reason;
+  const memo = String(move.memo || "");
+  const day = memo.match(/^(\d{4})-(\d{2})-(\d{2})(.*)$/);
+  const reason = day ? `${base} · ${day[2]}/${day[3]}분` : base;
+  const extra = day ? day[4].replace(/^\s*·\s*/, "") : memo;
+  const after = Number(move.after);
+  const short = after < 0 ? Math.min(-after, Math.abs(Number(move.delta))) : 0;
+  const change = `${move.delta > 0 ? "+" : move.delta < 0 ? "−" : ""}${Math.abs(move.delta)}장`;
+  const left = `${Math.max(0, after)}장${short ? ` <small class="fr-low">${short}장 모자람</small>` : ""}`;
+  return { reason, extra, change, left, minus: move.delta < 0 };
+}
 // 옆 패널용 짧은 목록(2026-12-10 사용자: 옆 패널 표가 오른쪽이 잘린다 → 최근 몇 줄만, 전체는 넓은 화면으로).
 function frMovesRecent(storeId, limit = 5) {
   const list = fr.moves.filter((move) => move.storeId === storeId).slice(0, limit);
   if (!list.length) return `<p class="hint">${ft("m_none")}</p>`;
-  const reason = (text) => (FR_REASON_KEY[text] ? ft(FR_REASON_KEY[text]) : text);
-  return `<ul class="fr-recent">${list.map((move) => `<li>
-    <span class="fr-recent-top">${frWho(move.groupId)}<b class="${move.delta < 0 ? "is-minus" : ""}">${move.delta > 0 ? "+" : ""}${move.delta}</b><small class="dim">→ ${Math.max(0, move.after)}장</small></span>
-    <small class="dim">${esc(move.at.slice(5))} · ${esc(reason(move.reason))}</small>
-  </li>`).join("")}</ul>`;
+  return `<ul class="fr-recent">${list.map((move) => { const p = frMoveParts(move); return `<li>
+    <span class="fr-recent-top">${frWho(move.groupId)}<b class="${p.minus ? "is-minus" : ""}">${p.change}</b></span>
+    <small class="dim">${esc(move.at.slice(5))} · ${esc(p.reason)} · 남은 ${p.left}</small>
+  </li>`; }).join("")}</ul>`;
 }
 function frMovesTable(storeId, limit = 30) {
   const list = fr.moves.filter((move) => move.storeId === storeId).slice(0, limit);
   if (!list.length) return `<p class="hint">${ft("m_none")}</p>`;
-  const reason = (text) => (FR_REASON_KEY[text] ? ft(FR_REASON_KEY[text]) : text);
-  return `<table class="fr-lines fr-moves"><thead><tr><th>${ft("m_at")}</th><th>${ft("m_group")}</th><th>${ft("m_change")}</th><th>${ft("m_reason")}</th><th>메모</th></tr></thead><tbody>${list.map((move) => `<tr><td>${esc(move.at.slice(5))}</td><td>${frWho(move.groupId)}</td><td class="num ${move.delta < 0 ? "dim" : ""}">${move.delta > 0 ? "+" : ""}${move.delta} → ${Math.max(0, move.after)}</td><td>${esc(reason(move.reason))}</td><td class="dim">${esc(move.memo || "")}</td></tr>`).join("")}</tbody></table>`;
+  return `<table class="fr-lines fr-moves"><thead><tr><th>${ft("m_at")}</th><th>${ft("m_group")}</th><th>${ft("m_reason")}</th><th class="num">${ft("m_change")}</th><th class="num">남은 재고</th></tr></thead><tbody>${list.map((move) => { const p = frMoveParts(move); return `<tr><td>${esc(move.at.slice(5))}</td><td>${frWho(move.groupId)}</td><td>${esc(p.reason)}${p.extra ? `<small class="dim fr-move-memo">${esc(p.extra)}</small>` : ""}</td><td class="num ${p.minus ? "dim" : ""}">${p.change}</td><td class="num">${p.left}</td></tr>`; }).join("")}</tbody></table>`;
 }
 
 function frRenderStock() {
