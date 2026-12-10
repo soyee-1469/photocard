@@ -749,8 +749,8 @@ function frPaintRole() {
   if (kicker) {
     const ownerOf = frSession?.kind === "owner" ? frOwner(frSession.id) : null;
     kicker.innerHTML = !frIsStore() ? "포토카드 관리자"
-      : frIsOwnerProfile() ? `<span class="fr-role-chip">대표 아이디</span> ${esc(ownerOf?.loginId || ownerOf?.name || "")}${store ? `<span class="fr-kicker-sub">지금 보는 매장 · ${esc(store.name)}</span>` : ""}`
-      : `<span class="fr-role-chip is-store">매장 아이디</span> ${esc(frSession?.loginId || store?.loginId || "")}<span class="fr-kicker-sub">${esc(store?.name || "")}</span>`;
+      : frIsOwnerProfile() ? `<span class="fr-id-row"><span class="fr-role-chip">대표 아이디</span><b>${esc(ownerOf?.loginId || ownerOf?.name || "")}</b></span>${store ? `<span class="fr-kicker-store"><small>지금 보는 매장</small>${esc(store.name)}</span>` : ""}`
+      : `<span class="fr-id-row"><span class="fr-role-chip is-store">매장 아이디</span><b>${esc(store?.loginId || "")}</b></span><span class="fr-kicker-store"><small>내 매장</small>${esc(store?.name || "")}</span>`;
   }
   const select = document.getElementById("fr-role");
   if (select) {

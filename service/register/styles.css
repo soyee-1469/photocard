@@ -2200,3 +2200,12 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
 .fr-faces { display: inline-flex; }
 .fr-faces .fr-face { border: 2px solid var(--surface); margin-left: -6px; }
 .fr-faces .fr-face:first-child { margin-left: 0; }
+/* 누구로 · 어느 매장을 보는지 눈에 띄게(2026-12-10) */
+.side-nav .kicker { display: grid; gap: 10px; margin: 4px 8px 16px; padding: 12px; border-radius: 12px; background: #1b1b1f; border: 1px solid var(--line); letter-spacing: 0; color: var(--text); }
+.fr-id-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fr-id-row b { font-size: 14px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-role-chip { font-size: 11px; padding: 2px 8px; flex: none; }
+.fr-kicker-store { display: grid; gap: 2px; font-size: 17px; font-weight: 800; color: #fff; }
+.fr-kicker-store small { font-size: 11px; font-weight: 600; color: var(--muted); }
+.fr-store-pick b { font-size: 13px; color: #fff; }
+.fr-store-pick select { border: 1.5px solid #f5a742; font-weight: 800; font-size: 15px; color: #fff; background-color: #221a10; }
