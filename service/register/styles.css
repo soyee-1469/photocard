@@ -2499,3 +2499,7 @@ body { font-variant-numeric: tabular-nums; }
 .fr-kpi > span { font-size: 13px; color: var(--c-text-2); }
 .fr-kpi > b { font-size: 26px; font-weight: 600; }
 .fr-kpi > small { font-size: 12px; color: var(--c-text-3); }
+/* 안내 문구 · 입력칸 뒤 버튼은 띄운다(2026-12-10: 발주 취소 버튼이 문구에 붙어 있었다) */
+.oaction > p + button, .oaction > p + .save, .oaction > label + button, .oaction > .hint + button, .oaction > p + p + button { margin-top: 16px; }
+.oaction.fr-fold > summary { margin-bottom: 4px; }
+.oaction.fr-fold > p { margin: 8px 0 0; line-height: 1.6; }
