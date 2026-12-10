@@ -1393,7 +1393,11 @@ function frOrderDetail(order, view) {
     const receipt = order.receipt?.[line.artistId];
     const shipped = ["shipped", "done"].includes(order.status) ? frShipQtyOf(order, line.artistId) : "";
     const got = order.status === "done" ? frGotOf(order, line.artistId) : "";
-    return `<tr><td>${frWho(line.artistId)}</td><td class="num">${line.qty}</td><td class="num">${frNum(line.unitPrice || frPrice(line.artistId))}</td><td class="num">${receipt ? `${receipt.arrived ?? (Number(receipt.got || 0) - Number(receipt.defect || 0))}${receipt.keep || receipt.sub ? ` <small class="fr-swap">교환 −${receipt.keep || 0} +${receipt.sub || 0}</small>` : ""}` : "—"}</td><td class="num">${shipped === "" ? "—" : shipped}</td><td class="num ${got !== "" && got !== shipped ? "fr-low" : ""}">${got === "" ? "—" : got}</td></tr>`;
+    // 좁은 옆 패널(노트북)에서도 안 겹치게 그룹마다 두 줄(2026-12-10): 위 = 가수 · 단가, 아래 = 주문 · 본사 도착 · 보냄 · 매장 받음.
+    const arrived = receipt ? (receipt.arrived ?? (Number(receipt.got || 0) - Number(receipt.defect || 0))) : "";
+    const num = (label, value, warn = false) => `<span><small>${label}</small><b class="${warn ? "fr-low" : ""}">${value === "" ? "—" : value}</b></span>`;
+    return `<div class="fr-gline"><div class="fr-gline-top">${frWho(line.artistId)}<small class="dim">1장 ${frNum(line.unitPrice || frPrice(line.artistId))}원</small></div>
+      <div class="fr-gline-nums">${num("주문", line.qty)}${num("본사 도착", arrived, arrived !== "" && arrived < line.qty)}${num("보냄", shipped)}${num("매장 받음", got, got !== "" && got !== shipped)}</div></div>`;
   }).join("");
   let action = "";
   if (!hq) return frMyOrderDetail(order);
@@ -1436,10 +1440,7 @@ function frOrderDetail(order, view) {
         ${row("수령일", esc(order.doneOn || ""))}
       </dl>
       <h4>그룹별 수량 <small>${frQty(order)}장</small></h4>
-      <table class="fr-lines">
-        <thead><tr><th>그룹</th><th>주문</th><th>단가</th><th>본사 도착</th><th>보냄</th><th>매장 받음</th></tr></thead>
-        <tbody>${lineRows}</tbody>
-      </table>
+      <div class="fr-glines">${lineRows}</div>
       ${frSettleBox(order)}
       ${!hq ? `<p class="hint">카드 디자인과 등급은 본사가 정해서 보내요.</p>` : ""}
       <h4>다음 할 일 <small>${FR_TASK_LABEL[order.status] || ""}</small></h4>
