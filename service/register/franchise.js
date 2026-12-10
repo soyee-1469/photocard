@@ -34,10 +34,10 @@ const FR_STATUS_LABEL = { requested: "발주 신청", waiting: "발주 대기", 
 // 가맹점 화면과 단계 탭·엑셀은 FR_STATUS_LABEL(4단계 이름)을 그대로 쓴다.
 // 본사 단계(2026-12-10 사용자: 위 단계 탭과 줄의 할 일 이름이 달라 헷갈렸다 → 같은 이름, '카드 기다리는 중' → '본사 입고 대기').
 // 본사 목록은 이 6단계로 나눠 본다. 가맹점 화면은 여전히 4단계(FR_STATUS).
-const FR_HQ_STEPS = [["requested", "발주 확인"], ["confirmed", "포카 주문"], ["supplier", "본사 입고 대기"], ["received", "송장 입력 대기"], ["shipped", "배송중"], ["done", "수령 완료"]];
+const FR_HQ_STEPS = [["requested", "발주 확인"], ["confirmed", "포카 주문 대기"], ["supplier", "본사 입고 대기"], ["received", "송장 입력 대기"], ["shipped", "배송중"], ["done", "수령 완료"]];
 function frHqStage(status) { return status === "canceled" ? "rejected" : status; }
-const FR_TASK_LABEL = { requested: "발주 확인", confirmed: "포카 주문", supplier: "본사 입고 대기", received: "송장 입력 대기", shipped: "배송중", done: "매장 수령 완료", rejected: "반려", canceled: "취소" };
-const FR_BADGE = { requested: "new", confirmed: "prep", supplier: "prep", received: "prep", shipped: "ship", done: "done", rejected: "warn", canceled: "warn" };
+const FR_TASK_LABEL = { requested: "발주 확인", confirmed: "포카 주문 대기", supplier: "본사 입고 대기", received: "송장 입력 대기", shipped: "배송중", done: "매장 수령 완료", rejected: "반려", canceled: "취소" };
+const FR_BADGE = { requested: "new", confirmed: "pokai", supplier: "inbound", received: "invoice", shipped: "ship", done: "done", rejected: "warn", canceled: "warn" };
 const FR_TODO = {
   requested: "포카에 물건이 있는지 확인한 뒤 확인 또는 반려해요. 일부만 되면 수량을 고쳐요. 금액은 수량 × 그룹별 단가로 정해져요.",
   waiting: "포카 주문 → 도착·검수 → 송장 입력 대기 순서예요. 입금은 시스템 밖에서 받고, 발주 금액과 맞는지 확인한 날만 여기에 적어요. 입금 확인이 돼야 배송중으로 바꿀 수 있어요.",
@@ -712,7 +712,8 @@ function frPokaiHint() {
   const draft = frPokaiDraft();
   const checked = fr.orders.filter((order) => draft.ids.includes(order.id)).reduce((total, order) => total + Number(order.total || 0), 0);
   const amount = Number(draft.amount || 0);
-  return `이 결제로 주문한 발주를 체크해요(선택). 체크 ${draft.ids.length}건 · 발주 금액 합 <b>${frKrw(checked)}</b>${amount && draft.ids.length ? ` · 결제 ${frKrw(amount)} → 이익 ${frKrw(checked - amount)} (배송비 빼기 전)` : ""}`;
+  if (!draft.ids.length) return "고르면 발주마다 얼마 남았는지 발주 상세에 나와요.";
+  return `고른 발주 ${draft.ids.length}건 · 받을 돈 <b>${frKrw(checked)}</b>${amount ? ` − 카드값 ${frKrw(amount)} = <b>${frKrw(checked - amount)}</b> (택배비 빼기 전)` : ""}`;
 }
 function frRenderPokai(seg) {
   const month = frUi.pokaiMonth || frDay().slice(0, 7);
@@ -730,19 +731,19 @@ function frRenderPokai(seg) {
   document.getElementById("main").innerHTML = `
     <div class="form-head ohead">${seg}</div>
     <div class="ofilters"><label>결제 월<input type="month" data-fr-pokai-month value="${esc(month)}" /></label></div>
-    <p class="otodo"><b>포카 결제</b> 본사가 포카에 낸 돈을 결제 한 번에 한 줄로 적어요. 위 숫자는 한 달 단위 합계예요. 어느 발주 몫인지 체크해 두면(선택) 발주 상세에 발주별 이익도 나와요.</p>
-    <div class="stats mini">
-      <div class="stat"><span>가맹 발주 금액</span><b>${frKrw(sales)}</b><small class="dim">${monthOrders.length}건 · 발주일 기준, 확인한 발주</small></div>
-      <div class="stat"><span>포카 결제</span><b>${frKrw(payTotal)}</b><small class="dim">${pays.length}건 · 결제일 기준</small></div>
-      <div class="stat"><span>배송비</span><b>${frKrw(ship)}</b><small class="dim">출고일 기준 · 본사 부담</small></div>
-      <div class="stat"><span>이번 달 남은 돈</span><b class="${sales - payTotal - ship < 0 ? "fr-bad" : ""}">${frKrw(sales - payTotal - ship)}</b><small class="dim">발주 금액 − 포카 − 배송비</small></div>
+    <p class="otodo"><b>포카 결제</b> 본사가 포카에 카드값을 낼 때마다 한 줄씩 적어요. 그러면 이번 달에 가맹점에서 받은 돈에서 얼마가 남았는지 아래에 나와요.</p>
+    <div class="stats mini fr-pokai-stats">
+      <div class="stat"><span>가맹 발주 금액</span><b>${frKrw(sales)}</b><small class="dim">가맹점에서 받을 돈 · ${monthOrders.length}건</small></div>
+      <div class="stat"><span>− 포카 결제</span><b>${frKrw(payTotal)}</b><small class="dim">포카에 낸 카드값 · ${pays.length}건</small></div>
+      <div class="stat"><span>− 배송비</span><b>${frKrw(ship)}</b><small class="dim">가맹점에 보낼 때 본사가 낸 택배비</small></div>
+      <div class="stat"><span>= 이번 달 남은 돈</span><b class="${sales - payTotal - ship < 0 ? "fr-bad" : ""}">${frKrw(sales - payTotal - ship)}</b><small class="dim">받을 돈 − 카드값 − 택배비</small></div>
     </div>
     <div class="table-wrap">
       <table class="order-table fr-table">
-        <thead><tr><th>결제번호</th><th>결제일</th><th class="num">금액</th><th>묶은 발주</th><th>메모</th><th></th></tr></thead>
+        <thead><tr><th>결제번호</th><th>결제일</th><th class="num">금액</th><th>어느 발주 카드값인지</th><th>메모</th><th></th></tr></thead>
         <tbody>${pays.map((pay) => `<tr><td class="id">${esc(pay.id)}</td><td>${esc(pay.on)}</td><td class="num"><b>${frKrw(pay.amount)}</b></td>
-          <td>${pay.orderIds.length ? "" : `<span class="dim">안 묶음</span>`}${pay.orderIds.map((id) => { const order = fr.orders.find((item) => item.id === id); return `<button type="button" class="text-btn" data-fr-open-order="${esc(id)}">${esc(id)}</button>${order ? ` <small class="dim">${esc(frStoreName(order.franchiseId))} · 몫 ${frKrw(frPayShare(pay, order))}</small>` : ""}`; }).join("<br>")}</td>
-          <td>${esc(pay.memo || "")}</td><td>${frUi.pokaiDelArm === pay.id ? `<button class="text-btn fr-bad" type="button" data-fr="pokai-del" data-id="${esc(pay.id)}">정말 삭제</button> <button class="text-btn" type="button" data-fr="pokai-del-cancel">그만두기</button>` : `<button class="text-btn" type="button" data-fr="pokai-del-arm" data-id="${esc(pay.id)}">삭제</button>`}</td></tr>`).join("") || `<tr><td class="empty" colspan="6">이 달에 적은 포카 결제가 없어요.</td></tr>`}</tbody>
+          <td class="fr-pokai-linked">${pay.orderIds.length ? "" : `<span class="dim">—</span>`}${pay.orderIds.map((id) => { const order = fr.orders.find((item) => item.id === id); return `<a href="#" data-fr-open-order="${esc(id)}">${esc(id)}</a>${order ? `<small>${esc(frStoreName(order.franchiseId))} · ${frKrw(frPayShare(pay, order))}</small>` : ""}`; }).join("")}</td>
+          <td>${pay.memo ? esc(pay.memo) : `<span class="dim">—</span>`}</td><td>${frUi.pokaiDelArm === pay.id ? `<button class="text-btn fr-bad" type="button" data-fr="pokai-del" data-id="${esc(pay.id)}">정말 삭제</button> <button class="text-btn" type="button" data-fr="pokai-del-cancel">그만두기</button>` : `<button class="text-btn" type="button" data-fr="pokai-del-arm" data-id="${esc(pay.id)}">삭제</button>`}</td></tr>`).join("") || `<tr><td class="empty" colspan="6">이 달에 적은 포카 결제가 없어요.</td></tr>`}</tbody>
       </table>
     </div>`;
   document.getElementById("detail").innerHTML = `
@@ -751,16 +752,17 @@ function frRenderPokai(seg) {
       <div class="fr-form">
         <label>결제일<input type="date" data-fr-pokai="on" value="${esc(draft.on)}" max="${frDay()}" /></label>
         <label>결제 금액 (원)<input type="number" min="0" data-fr-pokai="amount" value="${esc(draft.amount)}" placeholder="포카에 낸 돈" /></label>
-        <label>메모<input data-fr-pokai="memo" value="${esc(draft.memo)}" placeholder="입금 방법, 담당자" /></label>
+        <label class="span-2">메모<input data-fr-pokai="memo" value="${esc(draft.memo)}" placeholder="입금 방법, 담당자" /></label>
       </div>
+      <h4 class="fr-pokai-sub">어느 발주 카드값인지 <small>골라도 되고 안 골라도 돼요</small></h4>
       <p class="hint" data-fr-pokai-hint>${frPokaiHint()}</p>
       <div class="fr-pokai-list">${candidates.map((order) => {
         const has = frPaysOfOrder(order).length;
         return `<label class="fr-pokai-item"><input type="checkbox" data-fr-pokai-id="${esc(order.id)}" ${draft.ids.includes(order.id) ? "checked" : ""} />
-          <span><b>${esc(order.id)}</b> ${esc(frStoreName(order.franchiseId))} · ${frQty(order)}장 · ${frKrw(order.total)}</span>
-          <span>${frBadge(order.status)}${has ? ` <small class="dim">결제 적음</small>` : ""}</span></label>`;
+          <span class="fr-pokai-item-main"><b>${esc(order.id)}</b><small>${esc(frStoreName(order.franchiseId))} · ${frQty(order)}장 · ${frKrw(order.total)}</small></span>
+          <span class="fr-pokai-item-side">${frBadge(order.status)}${has ? `<small class="dim">이미 결제 적음</small>` : ""}</span></label>`;
       }).join("") || `<p class="empty">묶을 발주가 없어요.</p>`}</div>
-      <label class="fr-check"><input type="checkbox" data-fr-pokai="advance" ${draft.advance ? "checked" : ""} /> 체크한 '포카에 주문하기' 발주를 주문 완료로 같이 넘기기 (주문일 = 결제일)</label>
+      <label class="fr-check fr-pokai-advance"><input type="checkbox" data-fr-pokai="advance" ${draft.advance ? "checked" : ""} /><span><span>고른 발주 중 '포카 주문 대기'인 건 <b>주문 완료</b>로 같이 넘기기</span><small>주문일은 결제일로 적혀요</small></span></label>
       <button class="save wide" type="button" data-fr="pokai-save">결제 저장</button>
     </div>`;
 }
@@ -950,7 +952,7 @@ function frDashTodos() {
   return [
     item(count("requested"), "발주 확인", "새 가맹 발주예요. 포카에 물건이 있는지 확인해요", 'data-menu="fr-orders" data-fr-step="requested"'),
     item(fr.orders.filter((order) => FR_PREP.includes(order.status) && !order.paidOn).length, "입금 확인 필요", "가맹 발주 입금액을 확인해야 배송중으로 바꿀 수 있어요", 'data-menu="fr-orders" data-fr-step="all"'),
-    item(count("confirmed"), "포카 주문", "확인한 가맹 발주를 포카에 전화로 주문해요", 'data-menu="fr-orders" data-fr-step="confirmed"'),
+    item(count("confirmed"), "포카 주문 대기", "확인한 가맹 발주를 포카에 전화로 주문해요", 'data-menu="fr-orders" data-fr-step="confirmed"'),
     item(fr.orders.filter((order) => order.status === "canceled" && order.paidOn && !order.refundedOn).length, "취소 발주 환불", "입금된 금액을 가맹점에 돌려줘요", 'data-menu="fr-orders" data-fr-step="rejected"', true),
     item(count("received"), "송장 입력 대기", "검수한 가맹 발주 카드를 포장하고 송장을 적어 보내요", 'data-menu="fr-orders" data-fr-step="received"'),
     ...diffOrders.map((order) => item(frShortAmount(order) ? frKrw(frShortAmount(order)) : `${frReceiveDiff(order)}장`, "부족분 처리 필요", `${frStoreName(order.franchiseId)} ${order.id} · 환불·추가 발송·차감 중 무엇으로 처리했는지 적어요`, `data-menu="fr-orders" data-fr-open-order="${esc(order.id)}"`, true)),
