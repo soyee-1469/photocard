@@ -2185,3 +2185,5 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
 /* 기기는 4대 단위라 한 줄에 4개 꽉 차게(2026-12-10 사용자). 좁은 화면은 2개 */
 .fr-mtile-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 760px) { .fr-mtile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* '품절 예상'도 D-n과 같은 크기 · 진하게(2026-12-10: 잘 안 보였다) */
+.fr-mtile-qty em small, .fr-mtile-grid .fr-mtile-qty em small { margin-left: 3px; font-size: inherit; font-weight: 800; opacity: 1; color: inherit; }
