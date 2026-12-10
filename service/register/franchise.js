@@ -2627,7 +2627,7 @@ function frRenderSalesCal() {
     const pay = frPayRows(pick);
     const [, pm, pd] = pick.split("-").map(Number);
     detail = `
-      <h3>${pm}월 ${pd}일 · 합계 ${frKrw(t.appTp + t.frAmount)}</h3>
+      <h3>${pm}월 ${pd}일</h3>
       <div class="stats mini">
         <div class="stat"><span>앱 뽑기</span><b>${frU(frNum(t.appQty), "장")} · ${frU(frNum(t.appTp), "TP")}</b></div>
         <div class="stat"><span>가맹 발주</span><b>${frU(frNum(t.frQty), "장")} · ${frWonU(t.frAmount)}</b><small class="dim">입금 확인 ${frKrw(t.frPaid)}</small></div>
