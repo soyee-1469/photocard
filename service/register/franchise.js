@@ -2091,10 +2091,10 @@ function frRenderMyDashMachines(store) {
   const missing = frMachineMissing(store);
   const todos = [
     !todayDone && { tone: "warn", title: "오늘 마감", text: "기기마다 남은 장수를 적어요", btn: "마감 입력", attrs: `data-menu="my-sales" data-fr-sales-day="${frDay()}"` },
-    missing.length && { tone: "bad", title: `마감 빠진 날 ${missing.length}일`, text: missing.slice(0, 3).map((d) => d.slice(5).replace("-", "/")).join(", ") + (missing.length > 3 ? " …" : ""), btn: "입력하기", attrs: `data-menu="my-sales" data-fr-sales-day="${missing[0]}"` },
-    soon.length && { tone: "bad", title: `곧 비는 기기 ${soon.length}대`, text: soon.map(({ machine, now }) => `${machine.no}번 ${now}장`).join(" · "), btn: "발주하기", attrs: `data-menu="my-order"` },
+    missing.length && { tone: "bad", title: `입력 누락일 ${missing.length}일`, text: missing.slice(0, 3).map((d) => d.slice(5).replace("-", "/")).join(", ") + (missing.length > 3 ? " …" : ""), btn: "입력하기", attrs: `data-menu="my-sales" data-fr-sales-day="${missing[0]}"` },
+    soon.length && { tone: "bad", title: `재고 부족 기기 ${soon.length}대`, text: soon.map(({ machine, now }) => `${machine.no}번 ${now}장`).join(" · "), btn: "발주하기", attrs: `data-menu="my-order"` },
     shipping.length && { tone: "info", title: `수령 대기 ${shipping.length}건`, text: "도착하면 기기별로 넣고 수령 처리", btn: "배송 관리", attrs: `data-menu="my-ship"` },
-    toPay.length && { tone: "info", title: `입금할 발주 ${toPay.length}건`, text: frKrw(toPay.reduce((sum, order) => sum + Number(order.total || frLinesTotal(order)), 0)), btn: "확인", attrs: `data-menu="my-ship"` },
+    toPay.length && { tone: "info", title: `입금 확인 필요 발주 ${toPay.length}건`, text: frKrw(toPay.reduce((sum, order) => sum + Number(order.total || frLinesTotal(order)), 0)), btn: "확인", attrs: `data-menu="my-ship"` },
   ].filter(Boolean);
   const today = frStoreDaySales(store, frDay());
   const week = frStoreRangeSales(store, frDay(-6), frDay());
@@ -2109,9 +2109,9 @@ function frRenderMyDashMachines(store) {
     </section>
     <div class="fr-kpis">
       <div class="fr-kpi"><span>오늘 매출</span><b>${todayDone ? frShortMoney(store, today.money) : `<small>마감 전</small>`}</b><small>${todayDone ? `${frNum(today.qty)}장 판매` : "마감하면 계산돼요"}</small></div>
-      <div class="fr-kpi"><span>최근 7일</span><b>${frShortMoney(store, week.money)}</b><small>${frNum(week.qty)}장 판매</small></div>
-      <div class="fr-kpi"><span>이번 달</span><b>${frShortMoney(store, month.thisMonth.money)}</b><small>${month.pct === null ? "지난달 기록 없음" : `지난달 같은 기간보다 <i class="${month.pct >= 0 ? "up" : "down"}">${month.pct >= 0 ? "▲" : "▼"} ${Math.abs(month.pct)}%</i>`}</small></div>
-      <div class="fr-kpi"><span>기기 안 카드</span><b>${frNum(machines.reduce((sum, machine) => sum + (machine.groupId ? frMachineNow(store.id, machine.no) : 0), 0))}<small>장</small></b><small>기기 ${machines.filter((machine) => machine.groupId).length}대 운영 중</small></div>
+      <div class="fr-kpi"><span>최근 7일 매출</span><b>${frShortMoney(store, week.money)}</b><small>${frNum(week.qty)}장 판매</small></div>
+      <div class="fr-kpi"><span>이번 달 매출</span><b>${frShortMoney(store, month.thisMonth.money)}</b><small>${month.pct === null ? "지난달 기록 없음" : `지난달 같은 기간보다 <i class="${month.pct >= 0 ? "up" : "down"}">${month.pct >= 0 ? "▲" : "▼"} ${Math.abs(month.pct)}%</i>`}</small></div>
+      <div class="fr-kpi"><span>현재 기기 내 카드</span><b>${frNum(machines.reduce((sum, machine) => sum + (machine.groupId ? frMachineNow(store.id, machine.no) : 0), 0))}<small>장</small></b><small>기기 ${machines.filter((machine) => machine.groupId).length}대 운영 중</small></div>
     </div>
     <section class="policy-block">
       <div class="dash-h"><h3>기기 현황</h3><button class="text-btn" type="button" data-menu="my-machines">기기 관리 ›</button></div>
@@ -2119,14 +2119,15 @@ function frRenderMyDashMachines(store) {
     </section>
     <div class="fr-dash-2">
       <section class="policy-block">
-        <div class="dash-h"><h3>매출 · 최근 14일</h3><button class="text-btn" type="button" data-menu="my-machines">기간 조회 ›</button></div>
+        <div class="dash-h"><h3>최근 14일 매출</h3><button class="text-btn" type="button" data-menu="my-machines">기간 조회 ›</button></div>
         ${frSalesBars(store)}
       </section>
       <section class="policy-block">
         <div class="dash-h"><h3>진행 중 발주</h3><button class="text-btn" type="button" data-menu="my-ship">배송 관리 ›</button></div>
         ${orders.length ? `<ul class="fr-dorders">${orders.slice().reverse().slice(0, 4).map((order) => `<li data-fr-open-my="${esc(order.id)}">
           <span class="fr-dorders-top"><b class="mono">${esc(order.id)}</b>${frBadge(order.status)}</span>
-          <span class="fr-dorders-sub"><span class="fr-faces">${order.lines.map((line) => frFace(line.artistId, "fr-face sm")).join("")}</span>그룹 ${order.lines.length}개 · ${frQty(order)}장 · ${esc(order.requestedOn.slice(5).replace("-", "/"))} 발주</span>
+          <span class="fr-dorders-sub"><span class="fr-faces">${order.lines.map((line) => frFace(line.artistId, "fr-face sm")).join("")}</span><span class="fr-dorders-names">${esc(order.lines.slice(0, 2).map((line) => frGroupName(line.artistId)).join(", "))}${order.lines.length > 2 ? ` 외 ${order.lines.length - 2}` : ""}</span></span>
+          <span class="fr-dorders-meta">${frQty(order)}장 · ${esc(order.requestedOn.slice(5).replace("-", "/"))} 발주<i>상세 ›</i></span>
         </li>`).join("")}</ul>` : `<p class="hint">진행 중인 발주가 없어요.</p>`}
       </section>
     </div>`;
@@ -2474,10 +2475,14 @@ function frMachineTile(store, machine, { on = false, attrs = "" } = {}) {
   const fc = machine.groupId ? frMachineForecast(store.id, machine) : null;
   const soonDays = fc?.daysLeft !== null && fc?.daysLeft !== undefined && fc.daysLeft <= 7 ? fc.daysLeft : null;
   const low = frMachineLow(machine, now) || (soonDays !== null && soonDays <= 5);
-  const badge = now <= 0 ? "품절" : soonDays !== null ? (soonDays === 0 ? "D-day <small>품절 예상</small>" : `D-${soonDays} <small>품절 예상</small>`) : low ? "부족" : "";
+  const badge = now <= 0 ? "" : soonDays !== null ? (soonDays === 0 ? "D-day <small>품절 예상</small>" : `D-${soonDays} <small>품절 예상</small>`) : low && !cap ? "부족" : "";
   const level = machine.groupId ? (cap ? Math.min(100, Math.round((now / cap) * 100)) : now > 0 ? 50 : 0) : 0;
-  return `<div class="fr-mtile${on ? " on" : ""}${low ? " is-low" : ""}${machine.groupId ? "" : " is-empty"}" ${attrs} style="--lv:${level}%">
-    <span class="fr-mtile-no">${machine.no}<small>${esc(machine.name || "")}</small></span>
+  // 상태(2026-12-10): 최대 장수 대비 안정 60%↑ · 주의 30~59% · 위험 1~29% · 품절 0. 최대 장수가 없으면 '부족' 기준만.
+  // 색만으로 구분하지 않게 글자 배지를 같이 단다.
+  const tone = !machine.groupId ? "" : now <= 0 ? "out" : cap ? (level >= 60 ? "ok" : level >= 30 ? "warn" : "bad") : low ? "bad" : "ok";
+  const toneText = { ok: "안정", warn: "주의", bad: "위험", out: "품절" }[tone] || "";
+  return `<div class="fr-mtile${on ? " on" : ""}${low ? " is-low" : ""}${machine.groupId ? "" : " is-empty"}${tone ? ` tone-${tone}` : ""}" ${attrs} style="--lv:${level}%">
+    <span class="fr-mtile-no">${machine.no}<small>${esc(machine.name || "")}</small>${toneText ? `<i class="fr-tone">${toneText}${cap && tone !== "out" ? ` ${level}%` : ""}</i>` : ""}</span>
     <span class="fr-mtile-who">${machine.groupId ? `${frFace(machine.groupId, "fr-mtile-face")}<b>${esc(frGroupName(machine.groupId))}</b>` : `<span class="fr-mtile-face is-empty">+</span><b class="dim">가수 정하기</b>`}</span>
     <span class="fr-mtile-qty">${machine.groupId ? `<b>${frNum(now)}</b><small>${cap ? ` / ${frNum(cap)}장` : "장"}</small>${badge ? `<em class="${low ? "" : "is-soft"}" title="${esc(frForecastText(fc))}">${badge}</em>` : ""}` : ""}</span>
     ${machine.groupId ? `<span class="fr-mtile-bar" role="img" aria-label="${cap ? `최대 ${frNum(cap)}장 중 ${frNum(now)}장` : `${frNum(now)}장`}"><i style="width:${level}%"></i></span>` : ""}

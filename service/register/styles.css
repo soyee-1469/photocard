@@ -2478,3 +2478,24 @@ body { font-variant-numeric: tabular-nums; }
 .stock-split .is-total { background: transparent; border-style: dashed; }
 .cs-table th.cs-sell, .cs-table td.cs-sell { color: var(--c-success); }
 @media (max-width: 1280px) { .stock-split { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 매장 대시보드 기기 상태(2026-12-10): 안정 · 주의 · 위험 · 품절. 글자 배지 + 막대 색 */
+.fr-mtile-no { display: flex; align-items: baseline; gap: 6px; }
+.fr-tone { margin-left: auto; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; font-style: normal; white-space: nowrap; }
+.tone-ok .fr-tone { background: rgba(74, 222, 128, 0.14); color: var(--c-success); }
+.tone-warn .fr-tone { background: rgba(251, 191, 36, 0.16); color: var(--c-warning); }
+.tone-bad .fr-tone { background: rgba(248, 113, 113, 0.16); color: var(--c-danger); }
+.tone-out .fr-tone { background: var(--c-danger); color: #18181b; }
+.tone-ok .fr-mtile-bar i { background: var(--c-success) !important; }
+.tone-warn .fr-mtile-bar i { background: var(--c-warning) !important; }
+.tone-bad .fr-mtile-bar i, .tone-out .fr-mtile-bar i { background: var(--c-danger) !important; }
+.fr-mtile.tone-out { border-color: rgba(248, 113, 113, 0.5); }
+/* 진행 중 발주: 그룹 이름 · 수량 · 발주일 · 상세 */
+.fr-dorders-names { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-dorders-meta { display: flex; align-items: center; gap: 6px; color: var(--c-text-2); font-size: 12px; }
+.fr-dorders-meta i { margin-left: auto; font-style: normal; color: var(--c-text-2); font-weight: 600; }
+.fr-dorders li { cursor: pointer; }
+.fr-dorders li:hover .fr-dorders-meta i { color: var(--text); }
+/* KPI 위계: 제목 작게 · 숫자 크게 · 설명 흐리게 */
+.fr-kpi > span { font-size: 13px; color: var(--c-text-2); }
+.fr-kpi > b { font-size: 26px; font-weight: 600; }
+.fr-kpi > small { font-size: 12px; color: var(--c-text-3); }
