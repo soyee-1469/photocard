@@ -2503,3 +2503,10 @@ body { font-variant-numeric: tabular-nums; }
 .oaction > p + button, .oaction > p + .save, .oaction > label + button, .oaction > .hint + button, .oaction > p + p + button { margin-top: 16px; }
 .oaction.fr-fold > summary { margin-bottom: 4px; }
 .oaction.fr-fold > p { margin: 8px 0 0; line-height: 1.6; }
+/* 기기 설정 폼(2026-12-10): 보조 설명은 이름 옆 한 줄 → 좌우 칸 높이가 같다. 줄 사이 · 버튼 위 간격 */
+.fr-medit .fr-form { align-items: start; row-gap: 20px; column-gap: 16px; margin-top: 12px; }
+.fr-medit .fr-form label { display: grid; gap: 8px; }
+.fr-medit .fl { display: flex; align-items: baseline; gap: 6px; min-height: 20px; }
+.fr-medit .fl small { font-size: 12px; font-weight: 400; }
+.fr-medit .hint { margin: 16px 0 0; line-height: 1.6; }
+.fr-medit .ochips { margin-top: 20px; }

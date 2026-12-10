@@ -2661,10 +2661,10 @@ function frRenderMyMachines() {
     <section class="fr-medit">
       <div class="dash-h"><h3>${esc(frMachineLabel(pick))} 설정</h3><span class="dim">${lastClose ? `마지막 마감 ${esc(lastClose.slice(5).replace("-", "/"))}` : "아직 마감 입력 없음"}</span></div>
       <div class="fr-form">
-        <label>기기 이름 <small class="dim">(예: 입구, 계산대 옆)</small><input data-fr-m-name="${pick.no}" value="${esc(pick.name || "")}" maxlength="12" placeholder="이름 없음" /></label>
-        <label>가수<select data-fr-m-group="${pick.no}">${frMachineGroupOptions(pick.groupId)}</select></label>
-        <label>최대 장수 <small class="dim">(가득 채웠을 때)</small><input type="number" min="0" data-fr-m-cap="${pick.no}" value="${Number(pick.cap || 0) || ""}" placeholder="0" /></label>
-        <label>판매가 (1장)<input type="number" min="0" data-fr-m-price-draft="${pick.no}" value="${Number(pick.price || 0) || ""}" placeholder="0" /></label>
+        <label><span class="fl">기기 이름 <small class="dim">예: 입구, 계산대 옆</small></span><input data-fr-m-name="${pick.no}" value="${esc(pick.name || "")}" maxlength="12" placeholder="이름 없음" /></label>
+        <label><span class="fl">가수</span><select data-fr-m-group="${pick.no}">${frMachineGroupOptions(pick.groupId)}</select></label>
+        <label><span class="fl">최대 장수 <small class="dim">가득 채웠을 때</small></span><input type="number" min="0" data-fr-m-cap="${pick.no}" value="${Number(pick.cap || 0) || ""}" placeholder="0" /></label>
+        <label><span class="fl">판매가 <small class="dim">1장</small></span><input type="number" min="0" data-fr-m-price-draft="${pick.no}" value="${Number(pick.price || 0) || ""}" placeholder="0" /></label>
       </div>
       ${pick.groupId && pickNow > 0 ? `<p class="hint">가수를 바꾸면 지금 남은 ${esc(frGroupName(pick.groupId))} ${pickNow}장은 0으로 정리돼요. 바꾸기 전에 오늘 마감(남은 장수)을 먼저 적어 주세요.</p>` : ""}
       ${(pick.priceLog || []).length ? `<p class="hint">판매가 이력: ${(pick.priceLog || []).slice(-3).map((log) => `${frMoney(store, log.price)} (${esc(log.from.slice(5).replace("-", "/"))}부터)`).join(" → ")}</p>` : ""}
