@@ -2615,7 +2615,7 @@ function frRenderSalesCal() {
     return {
       attrs: `data-cal-day="${day}"`,
       on: day === pick,
-      body: line("app", "앱", t.appTp ? `${frU(frNum(t.appQty), "장")} · ${frU(frShortWon(t.appTp), "원")}` : "")
+      body: line("app", "앱", t.appTp ? `${frU(frNum(t.appQty), "장")} · ${frU(frShortWon(t.appTp), "TP")}` : "")
         + line("fr", "가맹", t.frAmount ? `${frU(frNum(t.frQty), "장")} · ${frU(frShortWon(t.frAmount), "원")}` : "")
         + line("dev", "기기", t.salesQty ? frU(frNum(t.salesQty), "장") : ""),
     };
@@ -2641,7 +2641,7 @@ function frRenderSalesCal() {
   document.getElementById("main").innerHTML = `
     <div class="cal-head">${frCalNav()}
       <div class="cal-sums">
-        <span class="cal-sum app"><i>앱 뽑기</i><b>${frU(frNum(m.appQty), "장")} · ${frWonU(m.appTp)}</b></span>
+        <span class="cal-sum app"><i>앱 뽑기</i><b>${frU(frNum(m.appQty), "장")} · ${frU(frNum(m.appTp), "TP")}</b></span>
         <span class="cal-sum fr"><i>가맹 발주</i><b>${frU(frNum(m.frQty), "장")} · ${frWonU(m.frAmount)}</b></span>
         <span class="cal-sum dev"><i>매장 기기 판매</i><b>${frU(frNum(m.salesQty), "장")}</b></span>
       </div>
