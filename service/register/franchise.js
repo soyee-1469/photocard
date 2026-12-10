@@ -798,22 +798,64 @@ function frPaintLogin() {
 function frSetupHtml() {
   const owner = frSession.kind === "owner" ? frOwner(frSession.id) || {} : null;
   const store = frSession.kind === "store" ? frStore(frSession.storeId) : null;
+  const loginId = owner ? owner.loginId : store?.loginId || "";
+  // 첫 로그인 화면(2026-12-10 사용자: 글자만 나열돼 있었다) → 카드 · 계정 상자 · 단계 · 칸 아래 실시간 체크.
+  const field = (name, label, attrs = "", help = "") => `
+      <label class="setup-field"><span>${label}</span><input name="${name}" ${attrs} />${help}</label>`;
   return `
-    <form class="setup-form" id="setup-form" autocomplete="off">
-      <p class="kicker">${esc(owner ? owner.loginId : store?.loginId || "")} · 처음 로그인</p>
-      <h1>${owner ? "새 비밀번호와 내 정보" : "새 비밀번호 정하기"}</h1>
-      <p class="hint">${owner ? "본사가 알려 준 초기 비밀번호 대신 쓸 비밀번호를 정하고, 가맹 대표 정보를 넣어요." : `${esc(store?.name || "")} 매장 계정이에요. 대표가 알려 준 초기 비밀번호 대신 쓸 비밀번호를 정해요.`}</p>
-      <label>새 비밀번호 <small>8자 이상</small><input name="pw" type="password" autocomplete="new-password" required /></label>
-      <label>새 비밀번호 확인<input name="pw2" type="password" autocomplete="new-password" required /></label>
+    <form class="setup-card" id="setup-form" autocomplete="off">
+      <div class="setup-steps"><span class="done">1 초기 비밀번호로 로그인</span><i></i><span class="on">2 새 비밀번호${owner ? " · 내 정보" : ""}</span><i></i><span>3 시작</span></div>
+      <div class="setup-head">
+        <h1>${owner ? "새 비밀번호와 내 정보" : "새 비밀번호 정하기"}</h1>
+        <p>${owner ? "본사가 알려 준 초기 비밀번호는 이번 한 번만 써요. 앞으로 쓸 비밀번호를 정하고 가맹 대표 정보를 넣어 주세요." : "대표가 알려 준 초기 비밀번호는 이번 한 번만 써요. 앞으로 쓸 비밀번호를 정해 주세요."}</p>
+      </div>
+      <div class="setup-account">
+        <span class="fr-role-chip${owner ? "" : " is-store"}">${owner ? "대표 아이디" : "매장 아이디"}</span>
+        <b>${esc(loginId)}</b>
+        ${store ? `<small>${esc(store.name)}</small>` : ""}
+      </div>
+      <fieldset class="setup-group">
+        <legend>비밀번호</legend>
+        <label class="setup-field"><span>새 비밀번호</span>
+          <span class="setup-pw"><input name="pw" type="password" autocomplete="new-password" required /><button type="button" class="setup-eye" data-setup-eye aria-label="비밀번호 보기">보기</button></span>
+        </label>
+        <label class="setup-field"><span>새 비밀번호 확인</span><input name="pw2" type="password" autocomplete="new-password" required /></label>
+        <ul class="setup-rules">
+          <li data-rule="len">8자 이상</li>
+          <li data-rule="same">두 칸이 같아요</li>
+          <li data-rule="temp">초기 비밀번호와 달라요</li>
+        </ul>
+      </fieldset>
       ${owner ? `
-      <label>이름<input name="name" value="${esc(owner.name || "")}" required /></label>
-      <label>연락처<input name="phone" value="${esc(owner.phone || "")}" required /></label>
-      <label>이메일<input name="email" type="email" value="${esc(owner.email || "")}" required /></label>` : ""}
+      <fieldset class="setup-group">
+        <legend>가맹 대표 정보 <small>본사가 연락할 때 써요</small></legend>
+        ${field("name", "이름", `value="${esc(owner.name || "")}" required`)}
+        <div class="setup-2">
+          ${field("phone", "연락처", `value="${esc(owner.phone || "")}" inputmode="tel" required`)}
+          ${field("email", "이메일", `type="email" value="${esc(owner.email || "")}" required`)}
+        </div>
+      </fieldset>` : ""}
       <p class="login-error" data-setup-error></p>
-      <button class="save" type="submit">저장하고 들어가기</button>
-      <button class="text-btn" type="button" data-fr="logout">로그아웃</button>
+      <button class="save setup-submit" type="submit">저장하고 시작하기</button>
+      <button class="setup-logout" type="button" data-fr="logout">다른 아이디로 로그인</button>
     </form>`;
 }
+// 비밀번호 규칙을 입력하는 동안 바로 표시한다.
+function frSetupRules(form) {
+  const pw = form.elements.pw?.value || "";
+  const pw2 = form.elements.pw2?.value || "";
+  const account = frSession?.kind === "owner" ? frOwner(frSession.id) : frStore(frSession?.storeId);
+  const ok = { len: pw.length >= 8, same: Boolean(pw) && pw === pw2, temp: Boolean(pw) && pw !== (account?.tempPw || "") };
+  form.querySelectorAll("[data-rule]").forEach((li) => li.classList.toggle("ok", ok[li.dataset.rule]));
+}
+document.addEventListener("input", (event) => { const form = event.target.closest?.("#setup-form"); if (form) frSetupRules(form); });
+document.addEventListener("click", (event) => {
+  const eye = event.target.closest?.("[data-setup-eye]");
+  if (!eye) return;
+  const input = eye.parentElement.querySelector("input");
+  input.type = input.type === "password" ? "text" : "password";
+  eye.textContent = input.type === "password" ? "보기" : "숨기기";
+});
 function frRender() {
   ({
     "sales-cal": frRenderSalesCal,
