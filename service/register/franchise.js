@@ -734,7 +734,7 @@ function frRenderPokai(seg) {
     <p class="otodo"><b>포카 결제</b> 본사가 포카에 카드값을 낼 때마다 한 줄씩 적어요. 그러면 이번 달에 가맹점에서 받은 돈에서 얼마가 남았는지 아래에 나와요.</p>
     <div class="stats mini fr-pokai-stats">
       <div class="stat"><span>가맹 발주 금액</span><b>${frKrw(sales)}</b><small class="dim">가맹점에서 받을 돈 · ${monthOrders.length}건</small></div>
-      <div class="stat"><span>− 포카 결제</span><b>${frKrw(payTotal)}</b><small class="dim">포카에 낸 카드값 · ${pays.length}건</small></div>
+      <div class="stat"><span>− 포카 결제</span><b>${frKrw(payTotal)}</b><small class="dim">포카 결제건 · ${pays.length}건</small></div>
       <div class="stat"><span>− 배송비</span><b>${frKrw(ship)}</b><small class="dim">가맹점에 보낼 때 본사가 낸 택배비</small></div>
       <div class="stat"><span>= 이번 달 남은 돈</span><b class="${sales - payTotal - ship < 0 ? "fr-bad" : ""}">${frKrw(sales - payTotal - ship)}</b><small class="dim">받을 돈 − 카드값 − 택배비</small></div>
     </div>
