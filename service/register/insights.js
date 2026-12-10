@@ -54,6 +54,7 @@ function renderDrawRule() {
   if (!drawRuleDraft) drawRuleDraft = Data.drawRule();
   const d = drawRuleDraft;
   const changed = JSON.stringify(d) !== JSON.stringify(Data.drawRule());
+  // 미리보기 상품이 자기 규칙을 쓰면 그 규칙으로 보여 준다(기본 규칙과 다름을 알림)
   const list = products.filter((item) => !item.deletedAt).sort((a, b) => bundleTitle(a).localeCompare(bundleTitle(b), "ko"));
   if (!list.some((item) => item.id === drawRuleProduct)) drawRuleProduct = list[0]?.id || "";
   const product = list.find((item) => item.id === drawRuleProduct);
@@ -69,7 +70,7 @@ function renderDrawRule() {
   const out = pool.length - chances.length;
   document.getElementById("main").innerHTML = `
     <div class="form-head">
-      <p class="hint">뽑기에서 카드가 나올 확률을 정해요. 저장하면 앱의 모든 상품 뽑기에 바로 적용돼요.</p>
+      <div><button type="button" class="text-btn" data-menu="bundles">← 판매 상품</button><p class="hint">뽑기 <b>기본 규칙</b>이에요. 따로 정하지 않은 판매 상품은 모두 이 규칙을 따라요. 상품마다 바꾸려면 판매 상품 › 상품 › 뽑기 확률에서 정해요.</p></div>
       <div class="actions">
         <button class="text-btn" type="button" data-draw-reset>기본값으로</button>
         <button class="save" type="button" data-draw-save ${changed ? "" : "disabled"}>저장하기</button>
@@ -102,7 +103,7 @@ function renderDrawRule() {
       </div>
       <p class="hint">지금 뽑을 수 있는 카드 <b>${chances.length}</b>종${out > 0 ? ` · 재고 0장이라 빠진 카드 ${out}종` : ""}${byGrade.filter((row) => row.kinds).map((row) => ` · ${esc(gradeName(row.id))} ${row.kinds}종 합계 <b>${pct(row.chance)}</b>`).join("")}</p>
       <div class="table-wrap">
-        <table class="order-table">
+        <table class="order-table draw-table">
           <thead><tr><th>관리번호</th><th>행사</th><th>멤버</th><th>등급</th><th>남은 장수</th><th>카드 가중치</th><th>확률</th></tr></thead>
           <tbody>${chances.map(({ card, chance }) => `<tr><td class="id">${esc(card.code || card.no || "")}</td><td>${esc(card.eventName)}</td><td>${esc(card.member || "미확인")}</td><td>${esc(gradeName(card.rarity || "NORMAL"))}</td><td class="num">${card.stock === "" || card.stock == null ? "미입력" : `${esc(String(card.stock))}장`}</td><td class="num">${esc(String(Number(card.weight) > 0 ? Number(card.weight) : 1))}</td><td class="num"><b>${pct(chance)}</b></td></tr>`).join("") || `<tr><td class="empty" colspan="7">뽑을 수 있는 카드가 없어요.</td></tr>`}</tbody>
         </table>
@@ -124,9 +125,9 @@ document.addEventListener("change", (event) => {
 document.addEventListener("click", (event) => {
   if (event.target.closest("[data-draw-reset]")) { drawRuleDraft = Data.drawRuleDefault(); render(); return; }
   if (event.target.closest("[data-draw-save]")) {
-    Data.put("drawRule", drawRuleDraft);
+    Data.saveDrawDefault(drawRuleDraft);
     drawRuleDraft = null;
-    toast("뽑기 확률을 저장했어요");
+    toast("뽑기 기본 규칙을 저장했어요");
     render();
   }
 });
@@ -526,4 +527,54 @@ document.addEventListener("change", async (event) => {
     product.shelfCovers = product.shelfCovers.slice(0, 5);
     render();
   }
+});
+
+
+// ── 판매 상품 안의 뽑기 확률(2026-12-10 사용자: 메뉴로 따로 빼지 말고 상품마다) ──
+// 상품 편집 화면 오른쪽 칸. '기본 규칙 따름' 또는 '이 상품만 따로' + 이 상품 카드별 확률표.
+let productDrawDraft = null; // { id, own, rule }
+function productDrawSheet(product) {
+  if (!productDrawDraft || productDrawDraft.id !== product.id) productDrawDraft = { id: product.id, own: Data.drawRuleOwn(product.id), rule: Data.drawRule(product.id) };
+  const draft = productDrawDraft;
+  const rule = draft.own ? draft.rule : Data.drawRule();
+  const changed = draft.own !== Data.drawRuleOwn(product.id) || (draft.own && JSON.stringify(draft.rule) !== JSON.stringify(Data.drawRule(product.id)));
+  const pool = drawRulePool(product);
+  const chances = Data.drawChances(pool, rule).sort((a, b) => b.chance - a.chance);
+  const pct = (value) => `${(value * 100).toFixed(value && value < 0.001 ? 3 : 1)}%`;
+  const gradeName = (id) => (RARITY_LABEL[id] || id).split(" ")[0];
+  const grades = Object.keys(RARITY_LABEL).filter((id) => pool.some((card) => (card.rarity || "NORMAL") === id));
+  const byGrade = grades.map((id) => ({ id, kinds: chances.filter((entry) => (entry.card.rarity || "NORMAL") === id).length, chance: chances.filter((entry) => (entry.card.rarity || "NORMAL") === id).reduce((sum, entry) => sum + entry.chance, 0) }));
+  return `<h3>뽑기 확률</h3>
+    <div class="pdraw-mode oseg" role="group" aria-label="확률 규칙">
+      <button type="button" class="${draft.own ? "" : "on"}" data-pdraw-own="0">기본 규칙 따름</button>
+      <button type="button" class="${draft.own ? "on" : ""}" data-pdraw-own="1">이 상품만 따로</button>
+    </div>
+    <p class="hint">${draft.own ? "이 상품에만 쓰는 규칙이에요." : `모든 상품이 같이 쓰는 기본 규칙이에요. <button type="button" class="text-btn" data-menu="draw-rule">기본 규칙 바꾸기 ›</button>`}</p>
+    ${grades.length <= 1 ? `<p class="hint">이 상품은 등급이 하나(${esc(gradeName(grades[0] || "NORMAL"))})라 등급 가중치는 없어요.</p>` : ""}
+    ${`<div class="pdraw-fields">
+      ${(grades.length > 1 ? grades : []).map((id) => `<label>${esc(gradeName(id))} 가중치<input type="number" min="0" max="${Data.drawWeightMax}" step="0.1" data-pdraw-rarity="${id}" value="${esc(String(rule.rarity[id] ?? 1))}" ${draft.own ? "" : "disabled"} /></label>`).join("")}
+      <label>남은 장수 반영<select data-pdraw-bystock ${draft.own ? "" : "disabled"}><option value="0" ${rule.byStock ? "" : "selected"}>종류별 같은 확률</option><option value="1" ${rule.byStock ? "selected" : ""}>많이 남은 카드가 잘 나옴</option></select></label>
+    </div>`}
+    <p class="hint">뽑을 수 있는 카드 <b>${chances.length}</b>종${byGrade.length > 1 ? byGrade.filter((row) => row.kinds).map((row) => ` · ${esc(gradeName(row.id))} 합계 <b>${pct(row.chance)}</b>`).join("") : ""}${pool.length - chances.length > 0 ? ` · 재고 0장 ${pool.length - chances.length}종 빠짐` : ""}</p>
+    <div class="table-wrap"><table class="order-table draw-table">
+      <thead><tr><th>관리번호</th><th>멤버</th><th>등급</th><th>남은</th><th>확률</th></tr></thead>
+      <tbody>${chances.map(({ card, chance }) => `<tr><td class="id">${esc(card.code || card.no || "")}</td><td>${esc(card.member || "미확인")}</td><td>${esc(gradeName(card.rarity || "NORMAL"))}</td><td class="num">${card.stock === "" || card.stock == null ? "—" : `${esc(String(card.stock))}장`}</td><td class="num"><b>${pct(chance)}</b></td></tr>`).join("") || `<tr><td class="empty" colspan="5">뽑을 수 있는 카드가 없어요.</td></tr>`}</tbody>
+    </table></div>
+    <div class="ochips"><button class="save" type="button" data-pdraw-save ${changed ? "" : "disabled"}>확률 저장</button></div>`;
+}
+document.addEventListener("click", (event) => {
+  const own = event.target.closest("[data-pdraw-own]");
+  if (own && productDrawDraft) { productDrawDraft.own = own.dataset.pdrawOwn === "1"; if (productDrawDraft.own && !Data.drawRuleOwn(productDrawDraft.id)) productDrawDraft.rule = Data.drawRule(); render(); return; }
+  if (event.target.closest("[data-pdraw-save]") && productDrawDraft) {
+    Data.saveDrawProduct(productDrawDraft.id, productDrawDraft.own ? productDrawDraft.rule : null);
+    toast(productDrawDraft.own ? "이 상품의 뽑기 확률을 저장했어요" : "이 상품은 기본 규칙을 따라요");
+    productDrawDraft = null;
+    render();
+  }
+});
+document.addEventListener("change", (event) => {
+  const t = event.target;
+  if (!productDrawDraft?.own) return;
+  if (t.dataset.pdrawRarity !== undefined) { const v = Number(t.value); productDrawDraft.rule.rarity[t.dataset.pdrawRarity] = Number.isFinite(v) && v >= 0 ? Math.min(v, Data.drawWeightMax) : 1; render(); }
+  else if (t.dataset.pdrawBystock !== undefined) { productDrawDraft.rule.byStock = t.value === "1"; render(); }
 });

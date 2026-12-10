@@ -31,6 +31,7 @@ let shipPanel = false;
 let bulkCarrier = "";
 let bulkCarrierName = ""; // 일괄 발송에서 택배사가 '기타'일 때 직접 적는 이름
 let bulkTracks = {};
+let bulkCosts = {}; // 발송처리 패널: 주문별 실제 택배비(2026-12-10)
 let uploadPreview = null;
 let uploadIncludeOutside = false; // 송장 업로드: 현재 목록 밖 주문도 함께 처리할지
 let noticeId = "";
@@ -1313,7 +1314,7 @@ function shipFeeLabel(order) {
 // 금액과 상태를 나눠서: 금액은 굵게, 상태는 색 배지(2026-12-10 사용자: 글자만 이어 붙여 나열 같았다).
 function shipFeeHtml(order) {
   const tp = `<b class="fee-tp">${Number(order.feeTp || 0).toLocaleString("ko-KR")}<small> TP</small></b>`;
-  const badge = (cls, text) => `<span class="obadge ${cls}">${text}</span>`;
+  const badge = (cls, text) => UI.chip(text, cls);
   if (order.feeStatus === "paid") return `${tp} ${badge("done", "결제됨")}`;
   if (order.feeStatus === "due") return `${tp} ${badge("prep", "고객 결제 대기")}`;
   if (order.feeStatus === "quote") return badge("new", "금액 정해야 함");
@@ -1445,12 +1446,12 @@ function orderBadge(order) {
 
 // 상태 배지(색 포함). 예외가 걸린 주문은 상태 뒤에 예외 배지를 하나 더 붙인다.
 function orderBadgeHtml(order) {
-  if (order.kind === "purchase") return `<span class="obadge done">결제 완료</span>`;
-  const main = `<span class="obadge ${ORDER_BADGE_CLASS[order.status] || ""}">${escapeAttr(orderStatusLabel(order.status))}</span>`;
+  if (order.kind === "purchase") return UI.chip("결제 완료", "done");
+  const main = UI.chip(orderStatusLabel(order.status), ORDER_BADGE_CLASS[order.status] || "");
   const extras = [];
-  if (order.exception === "delay") extras.push(`<span class="obadge warn">배송지연</span>`);
-  if (order.exception === "return") extras.push(`<span class="obadge warn">반송</span>`);
-  if (order.problem) extras.push(`<span class="obadge hold">보류</span>`);
+  if (order.exception === "delay") extras.push(UI.chip("배송지연", "warn"));
+  if (order.exception === "return") extras.push(UI.chip("반송", "warn"));
+  if (order.problem) extras.push(UI.chip("보류", "hold"));
   return main + extras.join("");
 }
 
@@ -1471,6 +1472,9 @@ function captureBulkDraft() {
   document.querySelectorAll("[data-bulk-track]").forEach((input) => {
     bulkTracks[input.dataset.bulkTrack] = input.value;
   });
+  document.querySelectorAll("[data-bulk-cost]").forEach((input) => {
+    bulkCosts[input.dataset.bulkCost] = input.value;
+  });
 }
 
 function xmlCell(value) {
@@ -1488,7 +1492,7 @@ function cardEventName(card) {
 
 function excelWorkbook(list) {
   const ordersSheet = [
-    ["주문번호", "날짜", "회원ID", "받는사람", "전화번호", "이메일", "국가", "우편번호", "주소", "상세주소", "카드수", "배송비", "상태", "택배사", "송장번호"],
+    ["주문번호", "날짜", "회원ID", "받는사람", "전화번호", "이메일", "국가", "우편번호", "주소", "상세주소", "카드수", "배송비", "상태", "택배사", "송장번호", "실제 택배비"],
     ...list.map((order) => [
       order.id,
       order.kind === "purchase" ? (order.purchasedOn || "") : (order.requestedOn || ""),
@@ -1505,6 +1509,7 @@ function excelWorkbook(list) {
       orderBadge(order),
       order.carrier === "기타" ? (order.carrierName || "기타") : (order.carrier || ""),
       order.tracking || "",
+      order.handDelivered ? "0 (직접 전달)" : (order.shipCost ?? ""),
     ]),
   ];
   const cardSheet = [["주문번호", "userCardId", "아티스트", "앨범", "행사", "카드번호(P)", "멤버", "수량", "획득일"]];
@@ -1550,10 +1555,10 @@ function downloadOrdersExcel(list) {
 }
 
 function trackingCsv(list) {
-  const lines = ["주문번호,택배사,송장번호"];
+  const lines = ["주문번호,택배사,송장번호,택배비"];
   list.forEach((order) => {
     const carrier = order.carrier === "기타" ? (order.carrierName || "") : (order.carrier || "");
-    lines.push([order.id, carrier, order.tracking || ""].map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","));
+    lines.push([order.id, carrier, order.tracking || "", order.shipCost ?? ""].map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","));
   });
   return `\uFEFF${lines.join("\n")}`;
 }
@@ -1592,6 +1597,7 @@ function parseTrackingText(text) {
     id: row[idCol] || "",
     carrier: row[column("택배")] || "",
     tracking: row[column("송장")] || "",
+    cost: column("택배비") >= 0 ? row[column("택배비")] || "" : "",
   }));
 }
 
@@ -1625,6 +1631,7 @@ function applyTrackingRows(rows) {
     order.carrier = row.carrier;
     order.carrierName = "";
     order.tracking = row.tracking;
+    if (String(row.cost ?? "").trim() !== "") order.shipCost = Math.max(0, Math.floor(Number(String(row.cost).replace(/[^\d]/g, "")) || 0));
     order.status = "shipped";
     order.shippedOn = new Date().toISOString().slice(0, 10);
   });
@@ -1773,7 +1780,7 @@ function bulkShipPanel(list) {
   return `
     <section class="sale-detail opanel">
       <div class="opanel-head"><h3>발송처리 ${list.length}건</h3><button class="text-btn" id="close-ship-panel" type="button">닫기</button></div>
-      <p class="hint">지금 목록에서 체크한 배송 준비 주문이에요. 배송회사 하나를 고르고 주문마다 송장번호를 적어요.</p>
+      <p class="hint">지금 목록에서 체크한 배송 준비 주문이에요. 배송회사 하나를 고르고 주문마다 송장번호와 실제로 낸 택배비를 적어요. 택배비는 나중에 적어도 돼요.</p>
       <label>배송회사
         <select id="bulk-carrier">
           <option value="">선택</option>
@@ -1788,6 +1795,7 @@ function bulkShipPanel(list) {
           <label class="otrack">
             <span><b>${escapeAttr(order.id)}</b><small>${escapeAttr(order.receiver || "—")} · ${escapeAttr(order.place || "—")} · ${cardCount(order)}장</small></span>
             <input data-bulk-track="${escapeAttr(order.id)}" value="${escapeAttr(bulkTracks[order.id] ?? order.tracking ?? "")}" placeholder="송장번호" />
+            <input class="otrack-cost" data-bulk-cost="${escapeAttr(order.id)}" type="number" min="0" value="${escapeAttr(bulkCosts[order.id] ?? order.shipCost ?? "")}" placeholder="택배비 (원)" />
           </label>`).join("") || `<p class="hint">배송 준비 상태로 체크된 주문이 없어요.</p>`}
       </div>
       <button class="save wide" id="apply-ship" type="button" ${list.length ? "" : "disabled"}>${list.length}건 발송처리</button>
@@ -1825,85 +1833,83 @@ function orderActionBlock(order) {
   if (order.status === "shipping_requested") {
     // 배송비가 미정인 나라: 본사가 금액(TP)을 정하면 고객 앱에 '배송비 결제하기'가 나온다. 결제 전에는 배송 준비를 막는다.
     if (order.feeStatus === "quote") {
-      return `<div class="oaction">
+      return `${UI.box(`
         <p>이 나라는 배송비가 정해져 있지 않아요. 무게와 배송 방법을 보고 <b>고객 택배비(TP)</b>를 정해 주세요. 정하면 고객 앱에 결제 버튼이 나와요.</p>
         <label>고객 택배비 (TP)<input id="order-fee-tp" type="number" min="1" placeholder="예: 18000" /></label>
         <button class="save wide" type="button" data-order-fee-set>택배비 정하기</button>
-      </div>`;
+      `)}`;
     }
     if (order.feeStatus === "due") {
-      return `<div class="oaction">
+      return `${UI.box(`
         <p>고객이 택배비 <b>${Number(order.feeTp || 0).toLocaleString("ko-KR")} TP</b>를 결제하면 배송 준비를 시작할 수 있어요.</p>
         <button class="save wide" type="button" disabled>고객 결제 기다리는 중</button>
         <button class="text-btn" type="button" data-order-fee-reset>금액 다시 정하기</button>
-      </div>`;
+      `)}`;
     }
-    return `<div class="oaction${held ? " is-held" : ""}">
+    return `${UI.box(`
       <p>주문 내용을 확인했으면 배송 준비를 시작해요. 이 카드들은 다른 배송에 다시 담을 수 없게 돼요.</p>
       ${holdNote}
       <button class="save wide" type="button" data-order-status="preparing" ${dis || (shipFeeReady(order) ? "" : "disabled")}>배송 준비 시작</button>
-    </div>`;
+    `, `${held ? " is-held" : ""}`)}`;
   }
   if (order.status === "preparing") {
-    return `<div class="oaction${held ? " is-held" : ""}">
+    return `${UI.box(`
       <p>위의 카드 ${cardCount(order)}장을 확인해 포장하고, 택배사에 넘기면 송장을 적고 발송처리해요. 고객 화면은 바로 배송중으로 바뀌어요.</p>
       ${holdNote}
-      <div class="oship-fields">
-        <label>배송회사
-          <select id="carrier-input" ${dis}>
-            <option value="">선택</option>
-            ${carriers.map((name) => `<option ${order.carrier === name ? "selected" : ""}>${name}</option>`).join("")}
-          </select>
-        </label>
-        <label class="carrier-name${order.carrier === "기타" ? "" : " is-hidden"}">배송회사명
-          <input id="carrier-name" value="${escapeAttr(order.carrierName || "")}" placeholder="기타일 때 직접 입력" ${dis} />
-        </label>
-        <label>송장번호
-          <input id="tracking-input" value="${escapeAttr(order.tracking || "")}" placeholder="택배사가 준 번호" ${dis} />
-        </label>
-      </div>
+      ${UI.fields([
+        { label: "배송회사", html: `<select id="carrier-input" ${dis}><option value="">선택</option>${carriers.map((name) => `<option ${order.carrier === name ? "selected" : ""}>${name}</option>`).join("")}</select>` },
+        { label: "송장번호", html: `<input id="tracking-input" value="${escapeAttr(order.tracking || "")}" placeholder="택배사가 준 번호" ${dis} />` },
+        { label: "배송회사명", cls: `carrier-name${order.carrier === "기타" ? "" : " is-hidden"}`, wide: true, html: `<input id="carrier-name" value="${escapeAttr(order.carrierName || "")}" placeholder="기타일 때 직접 입력" ${dis} />` },
+        { label: "실제 택배비 (원)", hint: "우리가 낸 돈 · 나중에 적어도 돼요", wide: true, html: `<input id="shipcost-input" type="number" min="0" value="${escapeAttr(order.shipCost ?? "")}" placeholder="예: 4000" ${dis} />` },
+      ], 2)}
+      <label class="check ohand"><input id="hand-input" type="checkbox" ${dis} /> 직접 전달 <small class="dim">택배 없이 현지 방문 때 들고 감 · 택배비 0원</small></label>
       <button class="save wide" type="button" data-order-status="shipped" ${dis}>발송처리</button>
-    </div>`;
+    `, `${held ? " is-held" : ""}`)}`;
   }
   if (order.status === "shipped") {
-    return `<div class="oaction">
+    return `${UI.box(`
       <p>고객이 받았으면 배송완료로 바꿔요. 지연이나 반송이 생기면 여기서 표시해요.</p>
       <div class="ochips">
         <button class="text-btn${order.exception === "delay" ? " on" : ""}" type="button" data-order-exception="${order.exception === "delay" ? "" : "delay"}">배송지연</button>
         <button class="text-btn${order.exception === "return" ? " on" : ""}" type="button" data-order-exception="${order.exception === "return" ? "" : "return"}">반송</button>
       </div>
       <button class="save wide" type="button" data-order-status="delivered">배송완료</button>
-    </div>`;
+    `)}`;
   }
-  return `<div class="oaction done"><p>배송이 끝난 주문이에요. 기록만 봐요. 이 카드들은 다시 배송바구니에 담을 수 없어요.</p></div>`;
+  return `${UI.box(`<p>배송이 끝난 주문이에요. 기록만 봐요. 이 카드들은 다시 배송바구니에 담을 수 없어요.</p>`, ` done`)}`;
 }
 
 // 카드 보관 위치(2026-12-10 사용자: 보유 번호는 실물에 없어서 못 찾는다). P번호마다 "A박스-3칸"처럼 적어 둔다.
+// 카드 사진 경로(2026-12-10): 주문에 담긴 카드는 파일 이름만 갖고 있어(P086_..._1앞.jpg) 사진이 깨졌다 → 카드 사진 폴더를 붙인다.
+function cardImgSrc(src) {
+  const value = String(src || "");
+  if (!value || /^(data:|blob:|https?:|\/|\.)/.test(value)) return value;
+  return `/assets/photocards/${value}`;
+}
 function cardLocations() { return Data.get("locations") || {}; }
 function cardLocation(card) { return cardLocations()[cardPCode(card)] || ""; }
-// 보낼 카드: 사진 · P번호 · 보관 위치로 찾는다. 보관 위치 순서로 정렬해서 그대로 돌면서 꺼낼 수 있게.
+// 보낼 카드: 사진 · P번호로 찾는다. P번호 순서(2026-12-10 사용자: 보관 위치는 필요 없음 → 화면에서 뺐다. 저장 함수는 남겨 둠).
 function pickLines(order) {
-  return orderLines(order).sort((a, b) => (cardLocation(a) || "~").localeCompare(cardLocation(b) || "~", "ko", { numeric: true }) || (cardPCode(a) || "").localeCompare(cardPCode(b) || ""));
+  return orderLines(order).sort((a, b) => (cardPCode(a) || "~").localeCompare(cardPCode(b) || "~", "ko", { numeric: true }));
 }
 function pickListHtml(order) {
   return pickLines(order).map((card) => {
     const code = cardPCode(card);
     return `<div class="pick-line">
-      ${card.front ? `<img class="pick-face" alt="" src="${escapeAttr(card.front)}" />` : `<span class="pick-face"></span>`}
+      ${card.front ? `<img class="pick-face" alt="" src="${escapeAttr(cardImgSrc(card.front))}" />` : `<span class="pick-face"></span>`}
       <span class="pick-main"><b class="mono">${escapeAttr(code || "P번호 없음")}</b><small>${escapeAttr(card.artist)} · ${escapeAttr(card.album)}${card.member ? ` · ${escapeAttr(card.member)}` : ""}</small></span>
       <span class="pick-count">${card.count}장</span>
-      <label class="pick-loc"><small>보관 위치</small><input data-loc-code="${escapeAttr(code)}" value="${escapeAttr(cardLocation(card))}" placeholder="예: A-3" ${code ? "" : "disabled"} /></label>
     </div>`;
   }).join("");
 }
 function printPickList(order) {
-  const rows = pickLines(order).map((card) => `<tr><td>${escapeAttr(cardLocation(card) || "—")}</td><td><b>${escapeAttr(cardPCode(card) || "")}</b></td><td>${escapeAttr(card.artist)} ${escapeAttr(card.album)} ${escapeAttr(card.member || "")}</td><td>${card.count}장</td><td>□</td></tr>`).join("");
+  const rows = pickLines(order).map((card) => `<tr><td><b>${escapeAttr(cardPCode(card) || "")}</b></td><td>${escapeAttr(card.artist)} ${escapeAttr(card.album)} ${escapeAttr(card.member || "")}</td><td>${card.count}장</td><td>□</td></tr>`).join("");
   const win = window.open("", "_blank");
   if (!win) { toast("팝업이 막혀 있어요. 브라우저에서 팝업을 허용해 주세요"); return; }
   win.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${escapeAttr(order.id)} 꺼낼 카드</title>
     <style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:8px;text-align:left}th{background:#eee}</style></head>
     <body><h2>${escapeAttr(order.id)} · ${escapeAttr(order.receiver || "")} · ${cardCount(order)}장</h2>
-    <table><thead><tr><th>보관 위치</th><th>P번호</th><th>카드</th><th>수량</th><th>확인</th></tr></thead><tbody>${rows}</tbody></table>
+    <table><thead><tr><th>P번호</th><th>카드</th><th>수량</th><th>확인</th></tr></thead><tbody>${rows}</tbody></table>
     <script>print()<\/script></body></html>`);
   win.document.close();
 }
@@ -1941,9 +1947,8 @@ function orderDetail(order) {
         ${row("고객 택배비", `<span class="fee-cell">${shipFeeHtml(order)}</span>`)}
         ${row("요청일", escapeAttr(order.requestedOn || ""))}
       </dl>
-      <div class="pick-head"><h4>보낼 카드 <small>${cardCount(order)}장 · 보관 위치 순서</small></h4><button class="text-btn" type="button" data-pick-print>꺼낼 카드 목록 인쇄</button></div>
+      <div class="pick-head"><h4>보낼 카드 <small>${cardCount(order)}장 · P번호 순서</small></h4><button class="text-btn" type="button" data-pick-print>인쇄</button></div>
       <div class="pick-list">${pickListHtml(order)}</div>
-      <p class="hint">P번호와 사진으로 찾아요. 보관 위치를 한 번 적어 두면 다음 주문부터 그 순서로 정렬돼요.</p>
       ${shipInfo}
       <h4>다음 할 일 <small>${STEP_LABEL[order.status] || ""}</small></h4>
       ${orderActionBlock(order)}
@@ -2191,13 +2196,15 @@ document.addEventListener("toggle", (event) => {
 }, true);
 function renderDash() {
   const ordersOf = (status) => orders.filter((order) => order.status === status).length;
-  const todo = (n, label, sub, attrs, warn) => ({ n, label, sub, attrs, warn });
+  const todo = (n, label, sub, attrs, warn, always = false) => ({ n, label, sub, attrs, warn, always });
+  // 매일 확인할 항목은 0건이어도 늘 보여 준다(2026-12-10 사용자). 앱 배송은 새 요청 + 준비 중을 한 칸으로.
+  const newShip = ordersOf("shipping_requested"), prepShip = ordersOf("preparing");
   const todos = [
-    todo(ordersOf("shipping_requested"), "새 배송 요청", "확인하고 배송 준비를 시작해요", 'data-menu="orders" data-filter="shipping_requested"'),
-    todo(ordersOf("preparing"), "배송 준비 중", "송장을 넣고 발송 처리해요", 'data-menu="orders" data-filter="preparing"'),
+    todo(newShip + prepShip, "앱 배송 대기", newShip + prepShip ? `새 요청 ${newShip} · 준비 중 ${prepShip} · 확인하고 송장을 넣어 발송해요` : "", `data-menu="orders" data-filter="${newShip ? "shipping_requested" : "preparing"}"`, false, true),
     todo(orders.filter(hasException).length, "문제 주문", "보류·지연·반송된 주문이에요", 'data-menu="orders" data-filter="exception"', true),
     ...frDashTodos(),
-  ].filter((item) => item.n);
+  ].filter((item) => item.n || item.always);
+  const busy = todos.filter((item) => item.n).length;
   // 본사(앱) 재고 경고(2026-12-09 사용자): 판매중 상품(가수별 일반·레어)의 재고가 0장일 때만.
   // 카드는 한 장짜리가 많아 카드 하나가 0장이 되는 건 흔하므로 경고하지 않는다. 앱의 '소량 재고' 표시 기준과는 따로다.
   const hqWarn = activeBundles().filter((product) => product.status === "on" && bundleStock(product) <= 0)
@@ -2205,20 +2212,12 @@ function renderDash() {
   const todoButtons = (list) => `<div class="todo-list">${list.map((item) => `
           <button type="button" class="todo${item.warn ? " warn" : ""}" ${item.attrs}><b>${esc(String(item.n))}</b><span>${esc(item.label)}<small>${esc(item.sub)}</small></span><i>›</i></button>`).join("")}</div>`;
   // 처리 대기 업무 카드(2026-12-10 리디자인): 업무명 · 건수 · 설명 · 이동. 숫자만 있으면 '건'을 붙인다. 위험한 것만 빨강.
-  const taskCards = (list) => `<div class="task-grid">${list.map((item) => {
-    const n = String(item.n);
-    const unit = /^\d+$/.test(n) ? "건" : "";
-    return `<button type="button" class="task${item.warn ? " is-danger" : ""}" ${item.attrs}>
-      <span class="task-label">${item.warn ? navIcon("alert") : navIcon("clock")}${esc(item.label)}</span>
-      <b class="task-n">${esc(n)}<small>${unit}</small></b>
-      <span class="task-sub">${esc(item.sub)}</span>
-      <span class="task-go">처리하러 가기 ›</span>
-    </button>`;
-  }).join("")}</div>`;
+  // 처리 대기 업무 카드는 UI.task(ui.js) 한 곳에서 만든다(2026-12-10 컴포넌트화). 숫자만 있으면 '건'을 붙이고 위험한 것만 빨강.
+  const taskCards = (list) => UI.tasks(list.map((item) => ({ label: item.label, n: item.n, sub: item.sub, attrs: item.attrs, warn: item.warn })));
   document.getElementById("main").innerHTML = `
     <div class="dash-grid">
       <section class="dash-col dash-todo">
-        <div class="dash-h"><h3>처리 대기 업무 <span class="count-pill">${todos.length}</span></h3><small class="dim">${esc(frDay())} 기준</small></div>
+        <div class="dash-h"><h3>처리 대기 업무 <span class="count-pill">${busy}</span></h3><small class="dim">${esc(frDay())} 기준</small></div>
         ${todos.length ? taskCards(todos) : `<p class="todo-none">${navIcon("check")} 지금 처리할 업무가 없어요.</p>`}
       </section>
       <section class="dash-col">
@@ -2229,10 +2228,10 @@ function renderDash() {
         <section class="dash-col dash-stock${hqWarn.length ? " is-danger" : ""}">
           <h3>본사 재고</h3>
           ${(() => { const t = hqStockSplit().totals; const n = (v) => v.toLocaleString("ko-KR"); return `<div class="stock-split">
-            <div class="is-sell"><span>판매 가능</span><b>${n(t.sellable)}<small>장</small></b></div>
-            <div><span>고객 보관</span><b>${n(t.held)}<small>장</small></b></div>
-            <div><span>출고 대기</span><b>${n(t.waiting)}<small>장</small></b></div>
-            <div class="is-total"><span>본사 실물</span><b>${n(t.sellable + t.held + t.waiting)}<small>장</small></b></div>
+            <div class="is-sell"><span>판매 가능${stockHelp("sellable")}</span><b>${n(t.sellable)}<small>장</small></b></div>
+            <div><span>고객 보관${stockHelp("held")}</span><b>${n(t.held)}<small>장</small></b></div>
+            <div><span>출고 대기${stockHelp("waiting")}</span><b>${n(t.waiting)}<small>장</small></b></div>
+            <div class="is-total"><span>본사 실물${stockHelp("total")}</span><b>${n(t.sellable + t.held + t.waiting)}<small>장</small></b></div>
           </div>`; })()}
           ${hqWarn.length ? todoButtons(hqWarn) : `<p class="todo-none">${navIcon("check")} 판매 중인 상품 중 품절이 없어요.</p>`}
         </section>
@@ -2240,7 +2239,7 @@ function renderDash() {
         <section class="dash-col dash-side">${frDashShipFee()}</section>
       </div>
       <section class="dash-col">
-        <h3>인기 상품 · 아티스트 <small class="dim">최근 7일 판매 장수</small></h3>
+        <h3>판매 순위 <small class="dim">최근 7일 · 장수 기준</small></h3>
         ${frDashTop()}
       </section>
       <details class="dash-col dash-months" data-dash-months ${dashMonthsOpen ? "open" : ""}>
@@ -2263,7 +2262,7 @@ function renderCardSidebar() {
     ${rows.length
       ? rows.map((entry) => `
       <button class="pack-btn card-side ${entry.key === cardKey ? "on" : ""}" type="button" data-card-key="${entry.key}">
-        ${entry.card.front ? `<img class="mini-face" alt="" src="${escapeAttr(entry.card.front)}" />` : `<span class="mini-face"></span>`}
+        ${entry.card.front ? `<img class="mini-face" alt="" src="${escapeAttr(cardImgSrc(entry.card.front))}" />` : `<span class="mini-face"></span>`}
         <strong>${escapeAttr(entry.card.code || entry.card.no)}</strong>
         <span class="badge">${escapeAttr(entry.card.member || "멤버 없음")} · ${escapeAttr(String(entry.card.stock === "" ? "재고 없음" : entry.card.stock))}</span>
       </button>`).join("")
@@ -2488,6 +2487,14 @@ function artistIdByName(name) {
 // 본사 실물 재고 나누기(2026-12-10 사용자: 고객이 뽑은 카드는 본사에 있어도 팔면 안 된다 → 따로 빼 둔다).
 // 판매 가능 = 카드 재고(card.stock, 뽑으면 바로 줄어든다) · 고객 보관 = 뽑았지만 아직 배송 신청 안 한 카드
 // 출고 대기 = 배송 신청 · 배송 준비 중인 카드 · 본사 실물 = 셋의 합(발송한 카드는 본사에 없다).
+// 본사 재고 항목 설명(2026-12-10 사용자: 항목 옆 '!'를 누르면 무슨 뜻인지)
+const STOCK_HELP = {
+  sellable: "앱에서 지금 뽑을 수 있는 카드예요. 카드 관리에 적힌 재고 합계라, 손님이 뽑으면 바로 줄어요.",
+  held: "손님이 뽑았지만 아직 배송 신청을 안 한 카드예요. 본사 창고에 있어도 손님 것이라 다시 팔면 안 돼요.",
+  waiting: "손님이 배송 신청을 했고 아직 보내지 않은 카드예요(신규 요청 · 배송 준비). 발송처리하면 빠져요.",
+  total: "지금 본사 창고에 실제로 있어야 하는 장수예요. 판매 가능 + 고객 보관 + 출고 대기. 창고에서 센 숫자와 맞는지 볼 때 써요.",
+};
+function stockHelp(key) { return `<span class="help-dot is-bang" role="button" tabindex="0" aria-label="설명 보기" data-help-text="${escapeAttr(STOCK_HELP[key])}">!</span>`; }
 function hqStockSplit() {
   const shipped = new Set();
   const waiting = new Map();
@@ -2549,7 +2556,7 @@ function cardStockSummary() {
     <section class="cs-sum">
       <h3>가수별 재고 <small class="dim">오늘 ${today.slice(5).replace("-", "/")} · 가수를 누르면 그 가수의 앨범·행사·카드를 관리해요</small></h3>
       <div class="table-wrap"><table class="order-table cs-table">
-        <thead><tr><th class="cs-pic"></th><th class="cs-name">가수</th><th class="num">앨범</th><th class="num">행사</th><th class="num">카드 종류</th><th class="num" title="재고가 0장인 카드 종류 수">품절 카드</th><th class="num">어제까지 재고</th><th class="num">오늘 입고</th><th class="num">오늘 판매</th><th class="num cs-sell">판매 가능</th><th class="num" title="고객이 뽑았지만 아직 배송 신청 안 한 카드. 본사에 있지만 팔면 안 돼요">고객 보관</th><th class="num" title="배송 신청 · 배송 준비 중인 카드">출고 대기</th><th class="num" title="판매 가능 + 고객 보관 + 출고 대기">본사 실물</th><th>확인할 것</th><th></th></tr></thead>
+        <thead><tr><th class="cs-pic"></th><th class="cs-name">가수</th><th class="num">앨범</th><th class="num">행사</th><th class="num">카드 종류</th><th class="num" title="재고가 0장인 카드 종류 수">품절 카드</th><th class="num">어제까지 재고</th><th class="num">오늘 입고</th><th class="num">오늘 판매</th><th class="num cs-sell">판매 가능${stockHelp("sellable")}</th><th class="num">고객 보관${stockHelp("held")}</th><th class="num">출고 대기${stockHelp("waiting")}</th><th class="num">본사 실물${stockHelp("total")}</th><th>확인할 것</th><th></th></tr></thead>
         <tbody>${list.map((r) => `<tr ${r.id.startsWith("?") ? "" : `class="cs-row" data-card-artist-page="${escapeAttr(r.id)}"`}>
           <td class="cs-pic">${face(r.id)}</td><td class="cs-name"><b>${name(r.id)}</b></td>
           <td class="num">${num(r.albums.size)}</td><td class="num">${num(r.events)}</td><td class="num">${num(r.kinds)}</td>
@@ -2573,7 +2580,7 @@ function cardEventTile(item, artistHay) {
   const hay = cardHomeHay(artistHay, album, item.eventName, item.eventNameKo, item.eventNameEn, item.seller, item.badge, ...item.cards.map((card) => `${card.member} ${card.code}`));
   return `
           <button type="button" class="ch-tile" data-card-open-event="${escapeAttr(item.id)}" data-hay="${escapeAttr(hay)}">
-            <span class="ch-stack">${faces.map((card, index) => `<img class="s${index}" src="${escapeAttr(card.front)}" alt="" />`).join("") || `<span class="ch-noimg">카드 없음</span>`}</span>
+            <span class="ch-stack">${faces.map((card, index) => `<img class="s${index}" src="${escapeAttr(cardImgSrc(card.front))}" alt="" />`).join("") || `<span class="ch-noimg">카드 없음</span>`}</span>
             <span class="ch-tags"><span class="line-badge ${item.tier !== "normal" ? "rare" : ""}">${escapeAttr(tierLabelOf(item.tier).replace(" (특전)", ""))}</span>${perkChip(item) && perkChip(item) !== item.eventName ? `<em class="be-chip inline">${escapeAttr(perkChip(item))}</em>` : ""}</span>
             <small class="ch-album-name">${escapeAttr(album)}</small>
             <b class="ch-title">${escapeAttr(item.eventName || "행사 없음")}</b>
@@ -2713,7 +2720,7 @@ function renderCards() {
       </label>
     </div>
     <div class="cover">
-      <img class="thumb" alt="" src="${card.front || ""}" />
+      <img class="thumb" alt="" src="${escapeAttr(cardImgSrc(card.front))}" />
       <div class="cover-copy">
         <p class="hint">앞면은 구매 전에 목록에 나오지 않아요. 결과, 마이 앨범, 주문 상세에서만 써요.</p>
         <label class="upload">앞면 올리기
@@ -2810,13 +2817,29 @@ function renderNoticeSidebar() {
       || `<p class="empty">등록된 공지가 없어요.</p>`}`;
 }
 
+let noticeDirty = false;
+function paintNoticeDirty(dirty) {
+  noticeDirty = dirty;
+  const state = document.querySelector("[data-notice-state]");
+  if (state) state.textContent = dirty ? "저장 안 한 내용이 있어요" : "저장됨";
+  const button = document.getElementById("notice-save");
+  if (button) button.disabled = !dirty;
+}
 function renderNotice() {
   const item = notices.find((notice) => notice.id === noticeId);
   if (!item) {
     document.getElementById("main").innerHTML = `<p class="empty">왼쪽에서 공지를 추가해요. 포토카드 공지는 별도 시스템을 만들지 않고 이 목록에 둬요.</p>`;
     return;
   }
+  // 저장 버튼(2026-12-10 사용자: 공지를 썼는데 저장 버튼이 없다). 고친 내용은 '저장'을 눌러야 앱에 나가요.
   document.getElementById("main").innerHTML = `
+    <div class="form-head">
+      <h2>${escapeAttr(item.title || "새 공지")}</h2>
+      <div class="actions">
+        <span class="hint" data-notice-state>${noticeDirty ? "저장 안 한 내용이 있어요" : "저장됨"}</span>
+        <button class="save" id="notice-save" type="button" ${noticeDirty ? "" : "disabled"}>저장</button>
+      </div>
+    </div>
     <div class="grid">
       <label>공지 범위
         <select data-notice-field="scope">
@@ -2909,11 +2932,12 @@ const NAV_ICON_PATHS = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   alert: '<path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
   check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14a6.5 6.5 0 0 1 3.5 6"/>',
 };
 function navIcon(name) {
   return `<svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICON_PATHS[name] || ""}</svg>`;
 }
-const NAV_ICON_OF = { dash: "dash", intake: "box", orders: "truck", "fr-orders": "store", goods: "tag", fr: "store", look: "palette", setting: "settings" };
+const NAV_ICON_OF = { dash: "dash", intake: "box", orders: "truck", "fr-orders": "store", "fr-stores": "users", goods: "tag", fr: "store", look: "palette", setting: "settings" };
 // 메뉴 옆 처리 대기 건수(2026-12-10 리디자인: '!' 대신). 0건이면 안 보인다.
 function navPending() {
   const shipWait = orders.filter((order) => order.kind === "ship" && ["shipping_requested", "preparing"].includes(order.status)).length;
@@ -2926,6 +2950,10 @@ function paintNavExtras() {
   Object.entries(NAV_ICON_OF).forEach(([key, name]) => {
     const button = nav.querySelector(`[data-menu="${key}"]:not([data-role="store"]), [data-nav-group="${key}"]`);
     if (button && !button.querySelector(".ico")) button.insertAdjacentHTML("afterbegin", navIcon(name));
+  });
+  // 가맹점 메뉴에도 아이콘(2026-12-10 사용자: 본사 스타일을 가맹점에도)
+  Object.entries({ "my-all": "store", "my-dash": "dash", "my-order": "truck", "my-machines": "box", "my-sales": "check" }).forEach(([key, name]) => {
+    nav.querySelectorAll(`[data-menu="${key}"]`).forEach((button) => { if (!button.querySelector(".ico")) button.insertAdjacentHTML("afterbegin", navIcon(name)); });
   });
   const pending = navPending();
   Object.entries(pending).forEach(([menu, n]) => {
@@ -2943,7 +2971,9 @@ function paintNav() {
   paintNavExtras();
   document.querySelectorAll("[data-menu]").forEach((button) => {
     // 매출 달력은 메뉴에서 뺐다(2026-12-10): 대시보드 '달력으로 보기'로 들어가고, 그동안 대시보드 메뉴가 켜져 있다.
-    button.classList.toggle("on", button.dataset.menu === (screen === "sales-cal" ? "dash" : screen));
+    // 메뉴를 줄이며(2026-12-10) 합친 화면은 묶인 메뉴를 켠다.
+    const parent = { "draw-rule": "bundles", "sales-cal": "dash", "my-ship": "my-order", "my-stores": "my-all", "fr-stock": "fr-stores", "fr-sales": "fr-stores", "fr-supply": "fr-orders" }[screen] || screen;
+    button.classList.toggle("on", button.dataset.menu === parent);
   });
   // 다른 화면으로 옮기면 '지금 묶음을 일부러 접음' 표시는 지운다.
   if (navScreen !== screen) { navScreen = screen; [...navOpen].filter((key) => key.startsWith("-")).forEach((key) => navOpen.delete(key)); }
@@ -3016,7 +3046,7 @@ function renderBundles() {
       </div>
     </div>
     <p class="hint">가수마다 일반·레어 상품이 자동으로 생겨요. 줄을 누르면 가격·판매·노출을 고치고, 왼쪽 ⠿를 잡고 끌어서 순서를 바꿔요.</p>
-    <div class="bundle-tools"><input id="bundle-q" type="search" placeholder="가수 이름으로 찾기" value="${escapeAttr(bundleQuery)}" /></div>
+    <div class="bundle-tools"><input id="bundle-q" type="search" placeholder="가수 이름으로 찾기" value="${escapeAttr(bundleQuery)}" /><button type="button" class="text-btn" data-menu="draw-rule">⚙ 뽑기 기본 규칙</button></div>
     <div class="table-wrap">
       <table class="product-table bundle-table">
         <thead><tr><th>순서</th><th class="cs-pic"></th><th class="cs-name">가수</th><th>구분</th><th class="num">가격</th><th>판매</th><th>노출</th><th class="num">행사</th><th class="num">재고</th></tr></thead>
@@ -3085,7 +3115,7 @@ function renderBundleEditor(product) {
         </header>
         ${bundleCardsHtml(item)}
       </div>`).join("");
-  const sheet = bundleSheet === "packs"
+  const sheet = bundleSheet === "draw" ? productDrawSheet(product) : bundleSheet === "packs"
     ? `<h3>묶을 행사 고르기</h3><p class="hint">${escapeAttr(artistName(product.artistId))}의 행사예요. 체크하면 왼쪽 구성에 바로 들어가요.</p>${bundlePackPicker(product)}`
     : bundleSheet === "image"
       ? (rare ? bundleHeroSection(product) : bundleShelfSection(product))
@@ -3115,6 +3145,7 @@ function renderBundleEditor(product) {
         <label class="be-ed price"><input data-bundle-field="price" type="number" min="0" step="100" style="width:${String(Number(product.price || 0)).length + 1.5}ch" value="${Number(product.price || 0)}" /><span>TP</span><i>✎</i></label>
         ${rare ? `<p class="be-low">재고가 <label class="be-ed mini"><input data-bundle-field="lowStock" type="number" min="1" value="${Number(product.lowStock) || ""}" placeholder="${Number(displaySetting().lowStock) || 5}" /></label>장 이하면 '${escapeAttr(displaySetting().lowStockLabel)}' 표시</p>` : ""}
         <div class="be-comp-head"><b>구성</b><small>${included.length}개 행사 · ${included.reduce((n, item) => n + item.cards.length, 0)}종 · 재고 ${bundleStock(product)}장</small><span class="be-auto">자동</span></div>
+        <button type="button" class="be-link be-draw-link" data-bundle-sheet="draw">뽑기 확률 · ${Data.drawRuleOwn(product.id) ? "이 상품만 따로" : "기본 규칙"} ›</button>
         ${mixed ? `<p class="hint warn">상품 구분(${escapeAttr(tierLabelOf(product.tier))})과 다른 구분의 행사가 섞여 있어요.</p>` : ""}
         ${groups || `<p class="be-empty block">아직 이 가수의 ${rare ? "특전" : "일반"} 행사가 없어요. 입고하면 자동으로 들어와요.</p>`}
       </div>
@@ -3585,6 +3616,12 @@ document.body.addEventListener("click", (event) => {
     render();
     return;
   }
+  if (event.target.id === "notice-save") {
+    saveNotices();
+    paintNoticeDirty(false);
+    toast("공지를 저장했어요");
+    return;
+  }
   if (event.target.id === "add-notice") {
     const item = { id: crypto.randomUUID(), scope: "포토카드", category: "포토카드", title: "", body: "", en: "", start: "", end: "", pin: false, popup: false, packId: "" };
     notices.unshift(item);
@@ -3720,6 +3757,8 @@ document.body.addEventListener("click", (event) => {
       order.carrier = bulkCarrier;
       order.carrierName = bulkCarrier === "기타" ? bulkCarrierName.trim() : "";
       order.tracking = bulkTracks[order.id].trim();
+      if (String(bulkCosts[order.id] ?? "").trim() !== "") order.shipCost = Math.max(0, Math.floor(Number(bulkCosts[order.id]) || 0));
+      order.handDelivered = false;
       order.status = "shipped";
       order.shippedOn = new Date().toISOString().slice(0, 10);
     });
@@ -3767,13 +3806,19 @@ document.body.addEventListener("click", (event) => {
       const tracking = document.getElementById("tracking-input")?.value.trim() || "";
       const carrier = document.getElementById("carrier-input")?.value || "";
       const carrierName = document.getElementById("carrier-name")?.value.trim() || "";
-      if (!carrier || (carrier === "기타" && !carrierName) || !tracking) {
+      const hand = Boolean(document.getElementById("hand-input")?.checked);
+      const cost = document.getElementById("shipcost-input")?.value.trim() || "";
+      if (!hand && (!carrier || (carrier === "기타" && !carrierName) || !tracking)) {
         toast("배송회사와 송장번호를 적은 뒤에 발송처리해요");
         return;
       }
-      order.carrier = carrier;
-      order.carrierName = carrierName;
-      order.tracking = tracking;
+      // 직접 전달(2026-12-10 사용자: 현지 방문 때 들고 갈 수도 있다) — 송장 없이, 택배비 0원.
+      order.handDelivered = hand;
+      order.carrier = hand ? "직접 전달" : carrier;
+      order.carrierName = hand ? "" : carrierName;
+      order.tracking = hand ? "" : tracking;
+      if (hand) order.shipCost = 0;
+      else if (cost !== "") order.shipCost = Math.max(0, Math.floor(Number(cost) || 0));
       order.shippedOn = new Date().toISOString().slice(0, 10);
     }
     if (order) order.status = next;
@@ -4186,7 +4231,7 @@ document.body.addEventListener("change", (event) => {
     if (!notice) return;
     if (target.dataset.noticeFlag) notice[target.dataset.noticeFlag] = target.checked;
     else notice[target.dataset.noticeField] = target.value;
-    saveNotices();
+    paintNoticeDirty(true);
     if (target.dataset.noticeField === "title" || target.dataset.noticeField === "category") renderSidebar();
     return;
   }
@@ -4384,4 +4429,14 @@ document.addEventListener("change", (event) => {
   else delete map[input.dataset.locCode];
   Data.put("locations", map);
   toast(value ? `${input.dataset.locCode} 보관 위치를 ${value}(으)로 적었어요` : `${input.dataset.locCode} 보관 위치를 지웠어요`);
+});
+
+// 공지: 글자를 치는 동안에도 '저장 안 한 내용'으로 표시하고 값을 담아 둔다(저장 버튼이 바로 켜지게).
+document.addEventListener("input", (event) => {
+  const target = event.target;
+  if (screen !== "notice" || !target.dataset?.noticeField) return;
+  const notice = notices.find((item) => item.id === noticeId);
+  if (!notice) return;
+  notice[target.dataset.noticeField] = target.value;
+  paintNoticeDirty(true);
 });

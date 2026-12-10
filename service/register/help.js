@@ -4,7 +4,7 @@
   const HELP = {
     intake: "본사 창고에 들어온 카드를 앱 재고에 더하는 곳이에요. 스캔 도구가 만든 입고 폴더를 올려요. 가맹점 매장 재고와는 따로예요.",
     orders: "앱 손님이 뽑은 카드를 배송 요청한 주문이에요. 송장을 넣고 발송 처리해요. 가맹점 주문은 '가맹점 발주 관리'에 있어요.",
-    "fr-orders": "가맹점이 본사에 카드를 주문(발주)한 건이에요. 포카 주문 → 도착·검수 → 송장 입력 대기 순서로 처리해요. 앱 손님 주문은 '앱 주문 관리'에 있어요.",
+    "fr-orders": "가맹점이 본사에 카드를 주문(발주)한 건이에요. 포카 주문 → 카드 도착 → 발송처리 순서로 처리해요. 앱 손님 주문은 '앱 주문 관리'에 있어요.",
     cards: "카드 한 종씩 사진·등급·재고 장수를 적는 곳이에요. 카드는 따로 팔지 않고 '판매 상품' 안의 구성으로 들어가요.",
     bundles: "앱에서 실제로 파는 상품이에요. 가수마다 일반(랜덤)·레어(특전) 상품이 자동으로 생기고, 여기서 가격·판매·노출 순서를 정해요.",
     "draw-rule": "뽑기에서 등급별로 카드가 나올 확률을 정해요. 저장하면 앱의 모든 상품 뽑기에 바로 적용돼요.",
@@ -48,7 +48,7 @@
   const open = (dot) => {
     if (openFor === dot) return close();
     openFor = dot;
-    tip.textContent = HELP[dot.dataset.help];
+    tip.textContent = dot.dataset.helpText || HELP[dot.dataset.help]; // 화면 안 항목 옆 "!"는 data-help-text로 직접 설명
     tip.hidden = false;
     const box = dot.getBoundingClientRect();
     const width = Math.min(280, window.innerWidth - 16);

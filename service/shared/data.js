@@ -47,12 +47,20 @@ const Data = (() => {
   //   카드가 뽑힐 몫 = 카드 가중치(card.weight, 기본 1) × 등급 가중치 × (남은 장수 반영이면 남은 장수, 아니면 1)
   //   확률 = 그 카드의 몫 ÷ 지금 뽑을 수 있는 카드(재고 1장 이상)의 몫 합계
   const DRAW_RULE_DEFAULT = { rarity: { NORMAL: 1, RARE: 1, SUPER_RARE: 1 }, byStock: false };
-  function drawRule() {
-    const saved = readLocal(TABLES.drawRule) || {};
-    const rarity = { ...DRAW_RULE_DEFAULT.rarity, ...(saved.rarity || {}) };
+  // 판매 상품마다 따로 정할 수 있다(2026-12-10 사용자: 뽑기 확률은 메뉴가 아니라 상품 안에서).
+  //   저장 모양: { rarity, byStock, byProduct: { 상품 id: { rarity, byStock } } } — 상품에 없으면 기본 규칙.
+  //   서버: draw_settings(기본 1행) + draw_settings_product(product_id, rarity, by_stock).
+  function cleanRule(raw) {
+    const rarity = { ...DRAW_RULE_DEFAULT.rarity, ...(raw?.rarity || {}) };
     Object.keys(rarity).forEach((id) => { rarity[id] = weightOf(Number(rarity[id]), 1, true); });
-    return { rarity, byStock: Boolean(saved.byStock) };
+    return { rarity, byStock: Boolean(raw?.byStock) };
   }
+  function drawRule(productId) {
+    const saved = readLocal(TABLES.drawRule) || {};
+    const own = productId && saved.byProduct?.[productId];
+    return cleanRule(own || saved);
+  }
+  function drawRuleOwn(productId) { return Boolean(productId && (readLocal(TABLES.drawRule) || {}).byProduct?.[productId]); }
   function isTracked(cards) { return cards.some((card) => card.stock !== "" && card.stock != null); }
   function cardShare(card, rule, tracked) {
     const own = Number(card.weight);
@@ -226,7 +234,7 @@ const Data = (() => {
       const cards = pool || [];
       const tracked = isTracked(cards);
       const picked = [];
-      const rule = drawRule();
+      const rule = drawRule(productId);
       for (let i = 0; i < count; i += 1) {
         const left = drawChances(cards, rule);
         if (!left.length) break;
@@ -247,6 +255,19 @@ const Data = (() => {
 
     // 뽑기 확률 규칙과 미리보기 계산(관리자 '뽑기 확률' 메뉴).
     drawRule,
+    drawRuleOwn,
+    // 기본 규칙 저장(상품별 규칙은 그대로 둔다)
+    saveDrawDefault(rule) {
+      const saved = readLocal(TABLES.drawRule) || {};
+      this.put("drawRule", { ...cleanRule(rule), byProduct: saved.byProduct || {} });
+    },
+    // 상품 규칙 저장. rule이 없으면 그 상품은 기본 규칙을 따른다.
+    saveDrawProduct(productId, rule) {
+      const saved = readLocal(TABLES.drawRule) || {};
+      const byProduct = { ...(saved.byProduct || {}) };
+      if (rule) byProduct[productId] = cleanRule(rule); else delete byProduct[productId];
+      this.put("drawRule", { ...cleanRule(saved), byProduct });
+    },
     drawWeightMax: WEIGHT_MAX,
     drawRuleDefault: () => JSON.parse(JSON.stringify(DRAW_RULE_DEFAULT)),
     drawChances,
