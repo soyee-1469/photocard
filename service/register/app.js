@@ -2204,29 +2204,41 @@ function renderDash() {
     .map((product) => todo("0장", bundleTitle(product), "재고가 다 떨어져 뽑을 수 없어요. 입고해요", `data-open-bundle="${escapeAttr(product.id)}"`, true));
   const todoButtons = (list) => `<div class="todo-list">${list.map((item) => `
           <button type="button" class="todo${item.warn ? " warn" : ""}" ${item.attrs}><b>${esc(String(item.n))}</b><span>${esc(item.label)}<small>${esc(item.sub)}</small></span><i>›</i></button>`).join("")}</div>`;
+  // 처리 대기 업무 카드(2026-12-10 리디자인): 업무명 · 건수 · 설명 · 이동. 숫자만 있으면 '건'을 붙인다. 위험한 것만 빨강.
+  const taskCards = (list) => `<div class="task-grid">${list.map((item) => {
+    const n = String(item.n);
+    const unit = /^\d+$/.test(n) ? "건" : "";
+    return `<button type="button" class="task${item.warn ? " is-danger" : ""}" ${item.attrs}>
+      <span class="task-label">${item.warn ? navIcon("alert") : navIcon("clock")}${esc(item.label)}</span>
+      <b class="task-n">${esc(n)}<small>${unit}</small></b>
+      <span class="task-sub">${esc(item.sub)}</span>
+      <span class="task-go">처리하러 가기 ›</span>
+    </button>`;
+  }).join("")}</div>`;
   document.getElementById("main").innerHTML = `
     <div class="dash-grid">
       <section class="dash-col dash-todo">
-        <h3>① 지금 할 일 <small class="dim">${todos.length}가지</small></h3>
-        ${todos.length ? todoButtons(todos) : `<p class="todo-none">지금 처리할 일이 없어요.</p>`}
+        <div class="dash-h"><h3>처리 대기 업무 <span class="count-pill">${todos.length}</span></h3><small class="dim">${esc(frDay())} 기준</small></div>
+        ${todos.length ? taskCards(todos) : `<p class="todo-none">${navIcon("check")} 지금 처리할 업무가 없어요.</p>`}
       </section>
       <section class="dash-col">
-        <div class="dash-h"><h3>② 매출 현황</h3><button class="text-btn" type="button" data-menu="sales-cal">달력으로 보기 ›</button></div>
+        <div class="dash-h"><h3>판매 · 발주 현황</h3><button class="text-btn" type="button" data-menu="sales-cal">달력으로 보기 ›</button></div>
         ${frDashSales()}
       </section>
       <div class="dash-pair">
-        <section class="dash-col dash-warn">
-          <h3>③ 본사 재고 경고</h3>
-          ${hqWarn.length ? todoButtons(hqWarn) : `<p class="todo-none">재고가 0장인 상품이 없어요.</p>`}
+        <section class="dash-col dash-stock${hqWarn.length ? " is-danger" : ""}">
+          <h3>본사 재고</h3>
+          ${hqWarn.length ? todoButtons(hqWarn) : `<p class="todo-none">${navIcon("check")} 판매 중인 상품 중 품절이 없어요.</p>`}
         </section>
+        <section class="dash-col">${frDashDeposit()}</section>
         <section class="dash-col dash-side">${frDashShipFee()}</section>
       </div>
       <section class="dash-col">
-        <h3>④ 최근 7일 잘 팔린 것</h3>
+        <h3>인기 상품 · 아티스트 <small class="dim">최근 7일 판매 장수</small></h3>
         ${frDashTop()}
       </section>
       <details class="dash-col dash-months" data-dash-months ${dashMonthsOpen ? "open" : ""}>
-        <summary><h3>⑤ 월별 매출</h3><small class="dim">지난 6개월 · 엑셀 내려받기</small></summary>
+        <summary><h3>월별 판매 · 발주</h3><small class="dim">지난 6개월 · 엑셀 내려받기</small></summary>
         ${frDashMonthly()}
       </details>
     </div>`;
@@ -2847,8 +2859,50 @@ function paintNavGroups() {
   });
 }
 
+// 라인 아이콘(2026-12-10 리디자인, Lucide 모양을 직접 그린 SVG. 패키지는 쓰지 않는다).
+const NAV_ICON_PATHS = {
+  dash: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  box: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',
+  truck: '<path d="M14 18V6a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h2"/><path d="M15 18h-6"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.6a1 1 0 0 0-.2-.6l-3.5-4.4A1 1 0 0 0 17.5 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+  store: '<path d="M3 9 4.5 4h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18"/><path d="M9 20v-6h6v6"/>',
+  tag: '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1"/>',
+  palette: '<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20 2 2 0 0 0 2-2v-.5a2 2 0 0 1 2-2h1.5A4.5 4.5 0 0 0 22 13 10 10 0 0 0 12 2z"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  alert: '<path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+};
+function navIcon(name) {
+  return `<svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICON_PATHS[name] || ""}</svg>`;
+}
+const NAV_ICON_OF = { dash: "dash", intake: "box", orders: "truck", "fr-orders": "store", goods: "tag", fr: "store", look: "palette", setting: "settings" };
+// 메뉴 옆 처리 대기 건수(2026-12-10 리디자인: '!' 대신). 0건이면 안 보인다.
+function navPending() {
+  const shipWait = orders.filter((order) => order.kind === "ship" && ["shipping_requested", "preparing"].includes(order.status)).length;
+  const frWait = typeof fr === "object" && fr?.orders ? fr.orders.filter((order) => ["requested", "confirmed", "received"].includes(order.status)).length : 0;
+  return { orders: shipWait, "fr-orders": frWait };
+}
+function paintNavExtras() {
+  const nav = document.getElementById("admin-nav");
+  if (!nav) return;
+  Object.entries(NAV_ICON_OF).forEach(([key, name]) => {
+    const button = nav.querySelector(`[data-menu="${key}"]:not([data-role="store"]), [data-nav-group="${key}"]`);
+    if (button && !button.querySelector(".ico")) button.insertAdjacentHTML("afterbegin", navIcon(name));
+  });
+  const pending = navPending();
+  Object.entries(pending).forEach(([menu, n]) => {
+    const button = nav.querySelector(`[data-menu="${menu}"]`);
+    if (!button) return;
+    let badge = button.querySelector(".nav-count");
+    if (!n) { badge?.remove(); return; }
+    if (!badge) { badge = document.createElement("span"); badge.className = "nav-count"; button.append(badge); }
+    badge.textContent = n > 99 ? "99+" : String(n);
+    badge.setAttribute("aria-label", `처리 대기 ${n}건`);
+  });
+}
 let navScreen = "";
 function paintNav() {
+  paintNavExtras();
   document.querySelectorAll("[data-menu]").forEach((button) => {
     // 매출 달력은 메뉴에서 뺐다(2026-12-10): 대시보드 '달력으로 보기'로 들어가고, 그동안 대시보드 메뉴가 켜져 있다.
     button.classList.toggle("on", button.dataset.menu === (screen === "sales-cal" ? "dash" : screen));

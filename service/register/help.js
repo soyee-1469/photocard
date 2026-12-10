@@ -14,24 +14,28 @@
     "my-ship": "본사에 넣은 발주의 진행과 배송을 봐요. 카드가 도착하면 여기서 수령 처리를 눌러요.",
   };
 
+  // 2026-12-10 리디자인: 메뉴 옆 '!'는 처리 대기 건수 자리로 바꾸고, 설명은 화면 제목 옆 'ⓘ'로 옮겼다.
   const nav = document.getElementById("admin-nav");
+  const title = document.getElementById("page-title");
   const addDots = () => {
-    Object.keys(HELP).forEach((menu) => {
-      const button = nav.querySelector(`[data-menu="${menu}"]`);
-      if (!button || button.querySelector(".help-dot")) return;
-      const dot = document.createElement("span");
+    const menu = nav.querySelector("[data-menu].on")?.dataset.menu;
+    let dot = document.getElementById("title-help");
+    if (!HELP[menu]) { dot?.remove(); return; }
+    if (!dot) {
+      dot = document.createElement("span");
+      dot.id = "title-help";
       dot.className = "help-dot";
       dot.setAttribute("role", "button");
       dot.setAttribute("tabindex", "0");
-      dot.setAttribute("aria-label", "이 메뉴 설명");
-      dot.dataset.help = menu;
-      dot.textContent = "!";
-      button.append(dot);
-    });
+      dot.setAttribute("aria-label", "이 화면 설명");
+      dot.textContent = "i";
+      title.after(dot);
+    }
+    dot.dataset.help = menu;
   };
   addDots();
-  // 가맹점 화면 전환 때 메뉴 글자를 새로 쓰면 점이 지워지므로 다시 붙인다.
-  new MutationObserver(addDots).observe(nav, { childList: true, subtree: true, characterData: true });
+  new MutationObserver(addDots).observe(nav, { attributes: true, attributeFilter: ["class"], subtree: true });
+  new MutationObserver(addDots).observe(title, { childList: true, characterData: true, subtree: true });
 
   const tip = document.createElement("div");
   tip.className = "help-tip";

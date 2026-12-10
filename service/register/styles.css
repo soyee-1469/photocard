@@ -2386,3 +2386,84 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
 .pick-loc { display: grid; gap: 2px; }
 .pick-loc small { font-size: 11px; color: var(--muted); }
 .pick-loc input { height: 36px; width: 100%; padding: 0 8px; }
+
+/* ==========================================================================
+   리디자인 2026-12-10 (요청서에서 좋은 점만): 토큰 · 조용한 사이드바 · 처리 대기 업무 카드 · 표 정렬.
+   다크 테마는 그대로. 색은 의미 있을 때만(위험 = 빨강, 주의 = 주황, 정상 = 초록).
+   ========================================================================== */
+:root {
+  --c-primary: #e2e8f0;
+  --c-text-2: #a1a1aa;
+  --c-text-3: #71717a;
+  --c-hover: rgba(255, 255, 255, 0.05);
+  --c-selected: rgba(255, 255, 255, 0.09);
+  --c-success: #4ade80;
+  --c-warning: #fbbf24;
+  --c-danger: #f87171;
+  --c-info: #60a5fa;
+  --r-card: 10px;
+  --r-btn: 8px;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px;
+}
+.ico { flex: none; display: block; }
+body { font-variant-numeric: tabular-nums; }
+
+/* --- 사이드바: 알약 · 메뉴별 색 배경 없애고, 선택된 메뉴만 표시 --- */
+.side-nav .nav-legend { display: none; }
+.side-nav button:not(.group):not(.nav-toggle) {
+  display: flex; align-items: center; gap: 10px;
+  height: 36px; padding: 0 10px; margin: 0;
+  border-radius: var(--r-btn);
+  background: transparent; color: var(--c-text-2);
+  font-weight: 500; font-size: 14px; text-align: left;
+}
+.side-nav button:not(.group):not(.nav-toggle):hover { background: var(--c-hover); color: var(--text); }
+.side-nav button:not(.group):not(.nav-toggle).on { background: var(--c-selected); color: var(--text); font-weight: 600; box-shadow: inset 2px 0 0 var(--c-primary); }
+.side-nav button.group:not(.nav-toggle) { display: flex; align-items: center; gap: 10px; height: 32px; margin: 16px 0 2px; padding: 0 10px; color: var(--c-text-3) !important; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
+.side-nav button.group:hover { color: var(--text) !important; }
+.side-nav button.group::after { margin-left: auto; }
+.side-nav .nav-sub { gap: 2px; margin-left: 17px; padding-left: 8px; border-left: 1px solid var(--line); }
+.side-nav .nav-sub button:not(.group) { height: 34px; margin-left: 0; padding-left: 10px; font-size: 13px; }
+.side-nav .nav-count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--c-danger); color: #18181b; font-size: 11px; font-weight: 700; line-height: 20px; text-align: center; }
+.side-nav button.on .nav-count { background: var(--text); }
+.side-nav .help-dot { display: none; }
+
+/* --- 화면 제목 옆 설명 'i' --- */
+#title-help.help-dot { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 8px; border: 1px solid var(--line); border-radius: 50%; color: var(--c-text-2); font-size: 11px; font-weight: 700; font-style: italic; cursor: pointer; vertical-align: middle; }
+#title-help.help-dot:hover, #title-help.help-dot:focus-visible { color: var(--text); border-color: var(--c-text-2); }
+.top > div:first-child { display: flex; align-items: center; }
+
+/* --- 대시보드 --- */
+.dash-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.dash-col > h3, .dash-h h3, .dash-months summary h3 { font-size: 16px; font-weight: 600; }
+.count-pill { display: inline-block; min-width: 22px; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--c-selected); color: var(--text); font-size: 12px; font-weight: 600; text-align: center; vertical-align: 2px; }
+.task-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 12px 0 0; }
+.task { display: grid; align-content: start; gap: 6px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); color: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.task:hover { border-color: var(--c-text-3); background: #19191c; }
+.task:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+.task-label { display: flex; align-items: center; gap: 6px; color: var(--c-text-2); font-size: 13px; font-weight: 500; }
+.task-n { font-size: 28px; font-weight: 600; line-height: 1.1; }
+.task-n small { margin-left: 2px; font-size: 14px; font-weight: 500; color: var(--c-text-2); }
+.task-sub { color: var(--c-text-3); font-size: 12px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.task-go { margin-top: 4px; color: var(--c-text-2); font-size: 12px; font-weight: 600; }
+.task.is-danger { border-color: rgba(248, 113, 113, 0.45); }
+.task.is-danger .task-label, .task.is-danger .task-n { color: var(--c-danger); }
+.todo-none { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); }
+.todo-none .ico { color: var(--c-success); }
+.dash-pair { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 240px; }
+@media (max-width: 1280px) { .dash-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .dash-pair .dash-side { grid-column: 1 / -1; } }
+@media (max-width: 900px) { .dash-pair { grid-template-columns: 1fr; } }
+/* 본사 재고: 정상이면 중립, 품절이 있을 때만 빨강 */
+.dash-stock h3 { color: var(--text) !important; }
+.dash-stock.is-danger h3 { color: var(--c-danger) !important; }
+.dash-stock:not(.is-danger) .todo { background: var(--surface); border-color: var(--line); }
+.dash-mini { gap: 8px; border-radius: var(--r-card); }
+.dash-mini .bar { height: 6px; border-radius: 999px; background: var(--c-selected); overflow: hidden; }
+.dash-mini .bar i { display: block; height: 100%; background: var(--c-success); border-radius: inherit; }
+.dash-mini .text-btn { justify-self: start; padding: 0; }
+.dash-sale, .dash-mini, .task { border-radius: var(--r-card); }
+
+/* --- 표: 머리글 구분, 줄 hover, 숫자 오른쪽 --- */
+.order-table thead th, .fr-table thead th { color: var(--c-text-3); font-size: 12px; font-weight: 600; }
+.order-table tbody tr:hover, .fr-table tbody tr:hover { background: var(--c-hover); }
+.order-table th.num, .fr-table th.num { text-align: right; }

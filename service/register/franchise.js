@@ -1019,8 +1019,21 @@ function frDashSales() {
     <div class="stats dash-sales">
       ${card("앱 뽑기", "appQty", (d) => frU(frNum(d.appTp), "TP"))}
       ${card("매장 기기 판매", "salesQty", null, `<small class="dim">매장이 입력한 판매 장수</small>`)}
-      ${card("가맹 발주", "frQty", (d) => frWonU(d.frAmount), `<small class="dim">이번 달 입금 확인 ${frKrw(m.frPaid)} · 미확인 ${frKrw(m.frAmount - m.frPaid)}</small>`)}
+      ${card("가맹 발주", "frQty", (d) => frWonU(d.frAmount), `<small class="dim">발주 금액이에요. 입금은 아래 '가맹점 입금'에서 봐요</small>`)}
     </div>`;
+}
+// 가맹점 입금 현황(2026-12-10 리디자인): 이번 달 확인한 발주의 발주 금액 중 본사가 입금을 확인한 금액.
+// '미확인'은 아직 입금 확인을 안 누른 금액이지 미수금이 아니다(입금은 시스템 밖에서 받는다).
+function frDashDeposit() {
+  const m = frDayTotals(frDay().slice(0, 7));
+  const pct = m.frAmount ? Math.round((m.frPaid / m.frAmount) * 100) : 0;
+  return `<div class="dash-mini dash-deposit">
+    <span>가맹점 입금 <small class="dim">이번 달 발주 기준</small></span>
+    <b>${frU(frNum(m.frPaid), "원")} <small class="dim">/ ${frNum(m.frAmount)}원</small></b>
+    <div class="bar" role="img" aria-label="입금 확인 ${pct}%"><i style="width:${pct}%"></i></div>
+    <small class="dim">확인 ${pct}% · 아직 확인 안 함 ${frKrw(m.frAmount - m.frPaid)}</small>
+    <button class="text-btn" type="button" data-menu="fr-orders" data-fr-tab="settle">입금 내역 보기 ›</button>
+  </div>`;
 }
 // 고객 택배비는 작게(2026-12-10 사용자: 중요하지 않다 → 본사 재고 경고 오른쪽 작은 상자).
 function frDashShipFee() {
