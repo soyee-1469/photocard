@@ -977,7 +977,7 @@ function frDashSales() {
   const lastMonth = `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, "0")}`;
   const lastDays = new Date(year, mon - 1, 0).getDate();
   const lastUpTo = `${lastMonth}-${String(Math.min(day, lastDays)).padStart(2, "0")}`;
-  const t = frDayTotals(today), y = frDayTotals(yesterday), m = frDayTotals(month), p = frDayTotals(lastMonth, lastUpTo);
+  const t = frDayTotals(today), y = frDayTotals(yesterday), m = frDayTotals(month), p = frDayTotals(lastMonth, lastUpTo), pm = frDayTotals(lastMonth);
   // 2026-12-09 사용자: "앱 뽑기 매출 (기간)" 아래 큰 합계, 그 아래 "오늘 (장수) 금액 · 어제 (장수) 금액"만 깔끔하게.
   // 지난달 비교는 지난달 같은 기간에 숫자가 있을 때만 보여 준다(0이면 % 계산이 안 돼 헷갈렸다).
   const change = (now, before) => {
@@ -986,17 +986,19 @@ function frDashSales() {
     return `<em class="${pct >= 0 ? "dash-up" : "dash-down"}">지난달 같은 기간보다 ${pct >= 0 ? "▲" : "▼"} ${Math.abs(pct)}%</em>`;
   };
   // 장수가 크게, 금액은 그 아래 작은 줄(2026-12-10 사용자).
-  const card = (label, key, fmt, day, extra = "", amt = "") => `<div class="stat dash-sale">
-      <span>${label}</span>
-      <b>${fmt(m[key])}</b>${amt ? `<small class="dash-amt">${amt}</small>` : ""}
-      <p class="dash-days"><span>오늘 ${day(t)}</span><span>어제 ${day(y)}</span></p>
+  // 2026-12-10 사용자: 위에 크게 '오늘', 그 아래 '이번 달'(1일부터 오늘까지). 장수가 먼저, 금액은 옆에 작게.
+  const card = (label, key, amtOf, extra = "") => `<div class="stat dash-sale">
+      <span>${label} <small class="dim">오늘</small></span>
+      <b>${frU(frNum(t[key]), "장")}</b>${amtOf ? `<small class="dash-amt">${amtOf(t)}</small>` : ""}
+      <p class="dash-month"><span class="dim">이번 달</span><strong>${frU(frNum(m[key]), "장")}</strong>${amtOf ? `<span>${amtOf(m)}</span>` : ""}</p>
+      <p class="dash-month is-prev"><span class="dim">지난달 (${Number(lastMonth.slice(5))}월 전체)</span><strong>${frU(frNum(pm[key]), "장")}</strong>${amtOf ? `<span>${amtOf(pm)}</span>` : ""}</p>
       ${change(m[key], p[key])}${extra}
     </div>`;
   return `
     <div class="stats dash-sales">
-      ${card("앱 뽑기", "appQty", (v) => frU(frNum(v), "장"), (d) => `<strong>${frU(frNum(d.appQty), "장")}</strong>`, "", frU(frNum(m.appTp), "TP"))}
-      ${card("매장 기기 판매", "salesQty", (v) => frU(frNum(v), "장"), (d) => `<strong>${frU(frNum(d.salesQty), "장")}</strong>`)}
-      ${card("가맹 발주", "frQty", (v) => frU(frNum(v), "장"), (d) => `<strong>${frU(frNum(d.frQty), "장")}</strong>`, `<small class="dim">입금 확인 ${frKrw(m.frPaid)} · 미확인 ${frKrw(m.frAmount - m.frPaid)}</small>`, frWonU(m.frAmount))}
+      ${card("앱 뽑기", "appQty", (d) => frU(frNum(d.appTp), "TP"))}
+      ${card("매장 기기 판매", "salesQty", null, `<small class="dim">매장이 입력한 판매 장수</small>`)}
+      ${card("가맹 발주", "frQty", (d) => frWonU(d.frAmount), `<small class="dim">이번 달 입금 확인 ${frKrw(m.frPaid)} · 미확인 ${frKrw(m.frAmount - m.frPaid)}</small>`)}
     </div>
     <p class="hint">지금은 이 브라우저 기록만 모은 숫자예요. 서버가 붙으면 실제 전체 숫자로 바뀌어요.</p>`;
 }

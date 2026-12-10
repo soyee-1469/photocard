@@ -2253,3 +2253,7 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
 .setup-brand { margin: 0 0 -8px; font-size: 12px; font-weight: 800; color: var(--pink); }
 .setup-card .fr-phone-field { font-size: 13px; color: #c8c8cc; }
 .setup-card .fr-phone select, .setup-card .fr-phone input { height: 48px; }
+.dash-month { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.dash-month strong { font-size: 18px; }
+.dash-month.is-prev { margin-top: 6px; padding-top: 0; border-top: 0; color: #a8a8ae; }
+.dash-month.is-prev strong { font-size: 15px; color: #c8c8cc; }
