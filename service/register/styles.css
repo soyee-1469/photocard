@@ -2137,3 +2137,7 @@ select.need-pick { border-color: var(--accent, #cd313e); }
 .login-demo-id { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .login-demo-id:hover { border-color: var(--accent, #e5484d); }
 .login-demo small { opacity: .65; }
+.fr-pokai-new h3 { margin: 0 0 10px; }
+.fr-pokai-list { display: grid; gap: 6px; max-height: 360px; overflow: auto; margin: 8px 0 12px; }
+.fr-pokai-item { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.fr-check { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; }

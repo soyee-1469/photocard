@@ -75,6 +75,90 @@ const Data = (() => {
     return left.map((card, i) => ({ card, share: shares[i], chance: total ? shares[i] / total : 0 }));
   }
 
+  /* 덮어쓰기 막기(2026-12-10): 같은 브라우저에서 화면을 두 개(앱 + 관리자, 관리자 탭 두 개) 열면
+     오래된 화면이 저장할 때 다른 화면이 그사이 바꾼 것(새 주문, 배송 상태, 재고)을 통째로 덮어쓸 수 있었다.
+     그래서 저장할 때 '내가 읽어 온 값(base)'과 '지금 저장소에 있는 값(theirs)'과 '내 값(mine)'을 비교해
+     내가 바꾼 것만 얹는다(3-way 병합). 목록은 id(없으면 no · artistId · loginId)로 한 줄씩 맞춘다.
+     둘 다 같은 칸을 바꿨으면 지금 저장하는 쪽이 이긴다. 서버가 생기면 이 역할은 서버 API(주문 단위 저장)가 맡는다. */
+  // 화면이 들고 있는 값이 어느 읽기(또는 쓰기)에서 왔는지 객체마다 표시해 둔다. 저장할 때 그 값을 기준(base)으로 병합한다.
+  // 그래서 '한 번 읽고 메모리에서 고쳐 계속 저장'하는 화면도, '저장 직전에 다시 읽어 고치는' 화면도 각자 맞는 기준을 쓴다.
+  const last = {}; // table → 마지막으로 읽거나 쓴 JSON(표시가 없는 값일 때 기준)
+  const snaps = []; // 읽기 · 쓰기 번호 → JSON
+  const origin = new WeakMap(); // 객체 → 읽기 · 쓰기 번호
+  function tag(value, id, depth = 0) {
+    if (!value || typeof value !== "object" || depth > 3) return;
+    origin.set(value, id);
+    Object.values(value).forEach((child) => tag(child, id, depth + 1));
+  }
+  function originOf(value, depth = 0) {
+    if (!value || typeof value !== "object" || depth > 3) return -1;
+    let best = origin.has(value) ? origin.get(value) : -1;
+    Object.values(value).forEach((child) => { best = Math.max(best, originOf(child, depth + 1)); });
+    return best;
+  }
+  function snap(table, raw, value) {
+    snaps.push(raw);
+    tag(value, snaps.length - 1);
+    last[table] = raw;
+  }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+  const KEYS = ["id", "no", "artistId", "loginId"];
+  function rowKey(list) {
+    return KEYS.find((key) => list.length && list.every((item) => isObj(item) && item[key] !== undefined && item[key] !== ""));
+  }
+  // 내가 새로 넣은 줄의 자리: 내 목록에서 기존 줄보다 앞에 있었으면 앞에(최신을 맨 앞에 넣는 목록), 아니면 뒤에.
+  function placeNew(fresh, mine, isOld, body) {
+    const firstOld = mine.findIndex(isOld);
+    const front = fresh.filter((item) => firstOld < 0 || mine.indexOf(item) < firstOld);
+    const back = fresh.filter((item) => !front.includes(item));
+    return firstOld < 0 && body.length ? [...body, ...fresh] : [...front, ...body, ...back];
+  }
+  function merge3(old, mine, theirs) {
+    if (same(mine, old)) return theirs === undefined ? mine : theirs;
+    if (theirs === undefined || same(theirs, old) || same(theirs, mine)) return mine;
+    if (Array.isArray(mine) && Array.isArray(theirs)) {
+      const oldList = Array.isArray(old) ? old : [];
+      const key = rowKey([...mine, ...theirs, ...oldList]);
+      if (!key) {
+        // 키 없는 목록(재고 기록, 아이디 목록): 저쪽 목록에서 내가 뺀 줄은 빼고, 내가 새로 넣은 줄은 더한다.
+        const removed = oldList.filter((item) => !mine.some((row) => same(row, item)));
+        const body = theirs.filter((item) => { const i = removed.findIndex((row) => same(row, item)); if (i < 0) return true; removed.splice(i, 1); return false; });
+        const fresh = mine.filter((item) => !oldList.some((row) => same(row, item)) && !theirs.some((row) => same(row, item)));
+        return placeNew(fresh, mine, (item) => oldList.some((row) => same(row, item)), body);
+      }
+      const byKey = (list) => new Map(list.map((item) => [String(item[key]), item]));
+      const o = byKey(oldList), m = byKey(mine), t = byKey(theirs);
+      const body = [];
+      const clash = [];
+      theirs.forEach((item) => {
+        const k = String(item[key]);
+        if (m.has(k)) {
+          // 양쪽이 같은 번호로 서로 다른 줄을 새로 만들었으면(예: 두 화면이 같은 발주번호) 합치지 않고 둘 다 남긴다.
+          if (!o.has(k) && key === "id" && !same(m.get(k), item)) { body.push(item); clash.push(m.get(k)); }
+          else body.push(merge3(o.get(k), m.get(k), item));
+        } else if (!o.has(k) || !same(o.get(k), item)) body.push(item); // 다른 화면이 새로 넣었거나 고친 줄
+        // 내가 지운 줄(기준에 있고 내 값에 없고 저쪽은 그대로)은 뺀다
+      });
+      const used = new Set([...t.keys(), ...m.keys()]);
+      clash.forEach((row) => { let n = 2; while (used.has(`${row.id}-${n}`)) n += 1; row.id = `${row.id}-${n}`; used.add(row.id); });
+      const fresh = mine.filter((item) => clash.includes(item) || (!t.has(String(item[key])) && !o.has(String(item[key]))));
+      return placeNew(fresh, mine, (item) => !fresh.includes(item), body);
+    }
+    if (isObj(mine) && isObj(theirs)) {
+      const oldObj = isObj(old) ? old : {};
+      const out = {};
+      new Set([...Object.keys(theirs), ...Object.keys(mine)]).forEach((k) => {
+        const inMine = k in mine, inOld = k in oldObj, inTheirs = k in theirs;
+        if (!inMine) { if (inOld && inTheirs && same(oldObj[k], theirs[k])) return; out[k] = theirs[k]; return; }
+        if (!inTheirs) { if (inOld && same(oldObj[k], mine[k])) return; out[k] = mine[k]; return; }
+        out[k] = merge3(oldObj[k], mine[k], theirs[k]);
+      });
+      return out;
+    }
+    return mine;
+  }
+
   function keyOf(table) {
     const key = TABLES[table];
     if (!key) throw new Error(`알 수 없는 표: ${table}`);
@@ -102,14 +186,31 @@ const Data = (() => {
 
     // 저장값. 없거나 깨졌으면 fallback. 받은 값은 복사본이 아니므로 고친 뒤 put으로 저장한다.
     get(table, fallback = null) {
-      const value = table in cache ? cache[table] : readLocal(keyOf(table));
+      if (table in cache) return cache[table] == null ? fallback : cache[table];
+      const raw = localStorage.getItem(keyOf(table));
+      let value = null;
+      try { value = JSON.parse(raw || "null"); } catch (error) { console.warn(error); }
+      snap(table, raw, value);
       return value == null ? fallback : value;
     },
 
     // 저장. 서버: cache[table] = value 후 API로 보낸다.
+    // 이 값을 읽은 뒤 다른 화면이 저장했으면 병합해서 쓴다(위 merge3).
     put(table, value) {
       delete cache[table];
-      localStorage.setItem(keyOf(table), JSON.stringify(value));
+      const key = keyOf(table);
+      const nowRaw = localStorage.getItem(key);
+      const from = originOf(value);
+      const baseRaw = from >= 0 ? snaps[from] : last[table];
+      let out = JSON.stringify(value);
+      if (baseRaw !== undefined && nowRaw !== null && nowRaw !== baseRaw && nowRaw !== out) {
+        try {
+          out = JSON.stringify(merge3(JSON.parse(baseRaw || "null"), value, JSON.parse(nowRaw)));
+        } catch (error) { console.warn(error); }
+      }
+      localStorage.setItem(key, out);
+      // 화면 메모리에는 병합 결과가 없으므로, 이 값의 기준은 '내 값'으로 둔다(저쪽에서 온 줄을 다음에 내가 지운 것으로 보지 않게).
+      snap(table, JSON.stringify(value), value);
     },
 
     remove(table) {
@@ -191,3 +292,19 @@ const Data = (() => {
     }
   }
 })();
+
+// 다른 화면(탭)이 주문 · 가맹 · 카드 데이터를 저장하면, 이 화면에 '새로고침' 띠를 띄운다(2026-12-10).
+// 저장은 병합되므로 데이터가 사라지지는 않지만, 이 화면에 보이는 숫자는 새로고침해야 최신이 된다.
+if (typeof window !== "undefined") {
+  const WATCH = [Data.TABLES.orders, Data.TABLES.franchise, Data.TABLES.catalog];
+  window.addEventListener("storage", (event) => {
+    if (!WATCH.includes(event.key) || document.getElementById("data-stale")) return;
+    const bar = document.createElement("div");
+    bar.id = "data-stale";
+    bar.setAttribute("role", "status");
+    bar.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:12px;background:#1f2937;color:#fff;font:14px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)";
+    bar.innerHTML = '<span>다른 화면에서 바뀐 내용이 있어요</span><button type="button" style="border:0;border-radius:8px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer">새로고침</button>';
+    bar.querySelector("button").addEventListener("click", () => location.reload());
+    document.body.appendChild(bar);
+  });
+}

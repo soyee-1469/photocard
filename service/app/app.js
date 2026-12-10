@@ -3651,8 +3651,9 @@ function cardPop() {
 }
 
 // 배경음악(2026-12-09 사용자): 포토카드 앱 시작부터 작게 반복해 튼다. 브라우저는 처음 한 번 누르기 전에는 소리를 막으므로 첫 터치 때 시작한다.
-// 카드 오픈 순간에는 오픈 소리가 잘 들리게 잠깐 줄였다가 다시 올린다. 앱을 내려 두면 끈다. 곡은 사용자가 새로 줄 예정(지금은 임시 곡).
-const DRAW_BGM = { src: "fx/draw-bgm.m4a?v=1", volume: 0.25, duck: 0.05, fadeIn: 1.5, fadeOut: 0.7, duckFor: 2600 };
+// 카드 오픈 순간에는 오픈 소리가 잘 들리게 잠깐 줄였다가 다시 올린다. 앱을 내려 두면 끈다.
+// 2026-12-10: 사용자가 준 02_bgm_j.mp3(30초, 반복)로 바꿨다.
+const DRAW_BGM = { src: "fx/bgm.mp3?v=1", volume: 0.25, duck: 0.05, fadeIn: 1.5, fadeOut: 0.7, duckFor: 2600 };
 const bgm = { voice: null, gain: null, want: false };
 
 function bgmStart() {
