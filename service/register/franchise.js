@@ -745,7 +745,13 @@ function frPaintRole() {
   });
   document.querySelectorAll("[data-i18n]").forEach((node) => { node.textContent = ft(node.dataset.i18n); });
   const kicker = document.querySelector("#admin-nav .kicker");
-  if (kicker) kicker.textContent = frIsStore() ? `${ft("who")} · ${store?.name || ""}` : "포토카드 관리자";
+  // 누가 보는지 먼저(2026-12-10 사용자: 1호점인데 2·3호점이 보여 헷갈림 → 대표 계정이면 '대표' 표시).
+  if (kicker) {
+    const ownerOf = frSession?.kind === "owner" ? frOwner(frSession.id) : null;
+    kicker.innerHTML = !frIsStore() ? "포토카드 관리자"
+      : frIsOwnerProfile() ? `<span class="fr-role-chip">대표</span> ${esc(ownerOf?.loginId || ownerOf?.name || "")}${store ? `<span class="fr-kicker-sub">지금 보는 매장 · ${esc(store.name)}</span>` : ""}`
+      : `<span class="fr-role-chip is-store">매장</span> ${esc(store?.name || "")}`;
+  }
   const select = document.getElementById("fr-role");
   if (select) {
     const stores = frAccountStores();
@@ -756,7 +762,7 @@ function frPaintRole() {
   const who = document.getElementById("fr-who");
   if (who) {
     const owner = frSession?.kind === "owner" ? frOwner(frSession.id) : null;
-    who.textContent = !frSession ? "" : frSession.byHq ? "본사에서 보는 중" : frSession.kind === "hq" ? "본사 관리자" : frIsOwnerProfile() ? `가맹 대표 · ${owner?.name || owner?.loginId || ""}` : `매장 · ${store?.name || ""}`;
+    who.textContent = !frSession ? "" : frSession.byHq ? `본사에서 보는 중 · ${frOwner(frSession.id)?.loginId || ""} (대표)` : frSession.kind === "hq" ? "본사 관리자" : frIsOwnerProfile() ? `가맹 대표 · ${owner?.name || owner?.loginId || ""}` : `매장 · ${store?.name || ""}`;
     who.classList.toggle("is-store", frIsStore());
   }
   const back = document.querySelector("[data-fr='back-hq']");
