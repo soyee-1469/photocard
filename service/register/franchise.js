@@ -735,7 +735,7 @@ function frRenderPokai(seg) {
     <div class="stats mini fr-pokai-stats">
       <div class="stat"><span>가맹 발주 금액</span><b>${frKrw(sales)}</b><small class="dim">가맹점에서 받을 돈 · ${monthOrders.length}건</small></div>
       <div class="stat"><span>− 포카 결제</span><b>${frKrw(payTotal)}</b><small class="dim">포카 결제건 · ${pays.length}건</small></div>
-      <div class="stat"><span>− 배송비</span><b>${frKrw(ship)}</b><small class="dim">가맹점에 보낼 때 본사가 낸 택배비</small></div>
+      <div class="stat"><span>− 본사>가맹점 택배비</span><b>${frKrw(ship)}</b><small class="dim">본사가 낸 택배비 · 출고일 기준</small></div>
       <div class="stat"><span>= 이번 달 남은 돈</span><b class="${sales - payTotal - ship < 0 ? "fr-bad" : ""}">${frKrw(sales - payTotal - ship)}</b><small class="dim">받을 돈 − 카드값 − 택배비</small></div>
     </div>
     <div class="table-wrap">
@@ -1432,13 +1432,13 @@ function frOrderDetail(order, view) {
           return parts.length ? `${parts.join("<br>")}${order.swapMemo ? `<br><small class="dim">${esc(order.swapMemo)}</small>` : ""} <small class="dim">본사만 보여요</small>` : "";
         })())}
         ${row("출고일", esc(order.shippedOn || ""))}
-        ${hq ? row("배송비", order.shipCost ? `${frKrw(order.shipCost)} <small class="dim">본사 부담</small>` : "") : ""}
+        ${hq ? row("본사>가맹점 택배비", order.shipCost ? `${frKrw(order.shipCost)} <small class="dim">본사 부담</small>` : "") : ""}
         ${hq && !frClosed(order) && order.status !== "requested" ? row("포카 결제", (() => {
           const pays = frPaysOfOrder(order);
           if (!pays.length) return `<span class="dim">아직 안 적음</span> <button class="text-btn" type="button" data-fr-tab="pokai">포카 결제 ›</button>`;
           return pays.map((pay) => `${esc(pay.id)} ${frKrw(pay.amount)}${pay.orderIds.length > 1 ? ` <small class="dim">${pay.orderIds.length}건 묶음 중 이 발주 몫 ${frKrw(frPayShare(pay, order))}</small>` : ""}`).join("<br>");
         })()) : ""}
-        ${hq && frOrderProfit(order) !== null ? row("발주 이익", `<b class="${frOrderProfit(order) < 0 ? "fr-bad" : ""}">${frKrw(frOrderProfit(order))}</b> <small class="dim">발주 ${frKrw(order.total)} − 매입 ${frKrw(frOrderCost(order))}${order.shipCost ? ` − 배송비 ${frKrw(order.shipCost)}` : ""}</small>`) : ""}
+        ${hq && frOrderProfit(order) !== null ? row("발주 이익", `<b class="${frOrderProfit(order) < 0 ? "fr-bad" : ""}">${frKrw(frOrderProfit(order))}</b> <small class="dim">발주 ${frKrw(order.total)} − 매입 ${frKrw(frOrderCost(order))}${order.shipCost ? ` − 택배비 ${frKrw(order.shipCost)}` : ""}</small>`) : ""}
         ${row("수령일", esc(order.doneOn || ""))}
       </dl>
       <h4>그룹별 수량 <small>${frQty(order)}장</small></h4>
@@ -1548,7 +1548,7 @@ function frHqAction(order) {
         <div class="oship-fields">
           <label>배송회사<select id="fr-carrier">${CARRIERS_OVERSEAS.map((name) => `<option ${name === order.carrier ? "selected" : ""}>${name}</option>`).join("")}</select></label>
           <label>송장번호<input id="fr-tracking" value="${esc(order.tracking || "")}" placeholder="송장번호" /></label>
-          <label>배송비 (본사 부담, 원)<input id="fr-shipcost" type="number" min="0" value="${esc(order.shipCost || "")}" /></label>
+          <label>본사>가맹점 택배비 (원)<input id="fr-shipcost" type="number" min="0" value="${esc(order.shipCost || "")}" /></label>
         </div>
         <button class="save wide" type="button" data-fr="ship" ${order.paidOn ? "" : "disabled"}>발주 완료 (배송중으로)</button>
         ${order.paidOn ? "" : `<p class="hint fr-warn">입금 확인이 돼야 배송중으로 바꿀 수 있어요.</p>`}
@@ -1577,7 +1577,7 @@ function frRenderSettle(seg) {
       <div class="actions"><button class="text-btn" type="button" data-fr="settle-excel" ${rows.length ? "" : "disabled"}>입금 내역 엑셀 <b>${rows.length}</b></button></div>
     </div>
     <div class="ofilters"><label>발주 월<input type="month" data-fr-settle-month value="${esc(month)}" /></label></div>
-    <p class="otodo"><b>입금 내역</b> 발주는 선결제예요. 가맹점이 따로 입금하면 본사가 확인한 날을 발주에 적어요. 본사→매장 배송비는 본사 부담이라 받지 않아요.</p>
+    <p class="otodo"><b>입금 내역</b> 발주는 선결제예요. 가맹점이 따로 입금하면 본사가 확인한 날을 발주에 적어요. 본사>가맹점 택배비는 본사 부담이라 받지 않아요.</p>
     <div class="table-wrap">
       <table class="order-table fr-table">
         <thead><tr><th>발주번호</th><th>가맹점</th><th>발주일</th><th>금액</th><th>가맹점 입금</th><th>차액</th><th>차액 처리</th><th>상태</th></tr></thead>
@@ -3110,7 +3110,7 @@ document.addEventListener("click", (event) => {
   if (action === "orders-excel") {
     const list = frVisibleOrders();
     frSheet("franchise-orders.xls", [
-      { name: "발주", rows: [["발주번호", "가맹점", "발주일", "상태", "장수", "금액", "입금일", "받는 사람", "받는 연락처", "국가", "주/도", "시", "주소", "상세 주소", "우편번호", "공급사 주문", "본사 도착", "출고일", "배송회사", "송장", "배송비(본사)", "수령일"], ...list.map((o) => [o.id, frStoreName(o.franchiseId), o.requestedOn, FR_STATUS_LABEL[o.status], frQty(o), o.total, o.paidOn || "", ...["receiver", "phone", "country", "province", "city", "address", "detail", "postcode"].map((key) => frShipTo(o)[key] || ""), o.supplierOn, o.receivedOn, o.shippedOn, o.carrier, o.tracking, o.shipCost, o.doneOn])] },
+      { name: "발주", rows: [["발주번호", "가맹점", "발주일", "상태", "장수", "금액", "입금일", "받는 사람", "받는 연락처", "국가", "주/도", "시", "주소", "상세 주소", "우편번호", "공급사 주문", "본사 도착", "출고일", "배송회사", "송장", "본사>가맹점 택배비", "수령일"], ...list.map((o) => [o.id, frStoreName(o.franchiseId), o.requestedOn, FR_STATUS_LABEL[o.status], frQty(o), o.total, o.paidOn || "", ...["receiver", "phone", "country", "province", "city", "address", "detail", "postcode"].map((key) => frShipTo(o)[key] || ""), o.supplierOn, o.receivedOn, o.shippedOn, o.carrier, o.tracking, o.shipCost, o.doneOn])] },
       { name: "그룹별", rows: [["발주번호", "가맹점", "그룹", "단가", "주문", "검수", "보냄"], ...list.flatMap((o) => o.lines.map((l) => [o.id, frStoreName(o.franchiseId), frGroupName(l.artistId), l.unitPrice, l.qty, o.receipt?.[l.artistId] ? Number(o.receipt[l.artistId].got || 0) - Number(o.receipt[l.artistId].defect || 0) : "", ["shipped", "done"].includes(o.status) ? frShipQtyOf(o, l.artistId) : ""]))] },
     ]);
     return;
