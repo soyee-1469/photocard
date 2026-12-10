@@ -1298,7 +1298,31 @@ function loadOrderStore() {
 
 function orderAmount(order) {
   if (order.kind === "purchase") return Number.isFinite(order.price) ? `${order.price} TP` : "—";
+  return shipFeeLabel(order);
+}
+
+// 고객 택배비(TP, 2026-12-10). paid 결제함 · due 금액 정함(고객 결제 대기) · quote 금액 정해야 함 · refunded 환불함.
+function shipFeeLabel(order) {
+  const tp = Number(order.feeTp || 0).toLocaleString("ko-KR");
+  if (order.feeStatus === "paid") return `${tp} TP · 결제됨`;
+  if (order.feeStatus === "due") return `${tp} TP · 고객 결제 대기`;
+  if (order.feeStatus === "quote") return "금액 정해야 함";
+  if (order.feeStatus === "refunded") return `${tp} TP · 환불함`;
   return order.feeText || "미정";
+}
+// 금액과 상태를 나눠서: 금액은 굵게, 상태는 색 배지(2026-12-10 사용자: 글자만 이어 붙여 나열 같았다).
+function shipFeeHtml(order) {
+  const tp = `<b class="fee-tp">${Number(order.feeTp || 0).toLocaleString("ko-KR")}<small> TP</small></b>`;
+  const badge = (cls, text) => `<span class="obadge ${cls}">${text}</span>`;
+  if (order.feeStatus === "paid") return `${tp} ${badge("done", "결제됨")}`;
+  if (order.feeStatus === "due") return `${tp} ${badge("prep", "고객 결제 대기")}`;
+  if (order.feeStatus === "quote") return badge("new", "금액 정해야 함");
+  if (order.feeStatus === "refunded") return `${tp} ${badge("warn", "환불함")}`;
+  return escapeAttr(order.feeText || "미정");
+}
+// 배송 준비를 시작해도 되는지: 예전 주문(상태 없음)은 막지 않는다.
+function shipFeeReady(order) {
+  return !order.feeStatus || order.feeStatus === "paid";
 }
 
 const SHIP_STATUSES = ["shipping_requested", "preparing"];
@@ -1701,7 +1725,7 @@ function renderOrders() {
       <button class="text-btn" id="clear-pick" type="button">선택 해제</button>
     </div>` : "";
   const allOn = rows.length > 0 && rows.every((order) => selectedOrderIds.has(order.id));
-  const head = [`<input type="checkbox" id="pick-all" ${allOn ? "checked" : ""} ${rows.length ? "" : "disabled"} aria-label="목록 전체 선택" />`, "주문번호", "받는 사람", "카드", "요청일", "배송비", "송장", "상태"];
+  const head = [`<input type="checkbox" id="pick-all" ${allOn ? "checked" : ""} ${rows.length ? "" : "disabled"} aria-label="목록 전체 선택" />`, "주문번호", "받는 사람", "카드", "요청일", "고객 택배비", "송장", "상태"];
   const body = rows.map((order) => {
     const check = `<input type="checkbox" data-pick-order="${escapeAttr(order.id)}" ${selectedOrderIds.has(order.id) ? "checked" : ""} aria-label="${escapeAttr(order.id)} 선택" />`;
     const ship = order.tracking ? `${escapeAttr(carrierText(order))} <small>${escapeAttr(order.tracking)}</small>` : `<span class="dim">—</span>`;
@@ -1711,7 +1735,7 @@ function renderOrders() {
       <td class="who">${escapeAttr(order.receiver || "—")}<small>${escapeAttr(order.place || "—")}</small></td>
       <td class="num">${cardCount(order)}장</td>
       <td>${shortDay(order.requestedOn)}</td>
-      <td class="num">${escapeAttr(order.feeText || "미정")}</td>
+      <td class="num fee-cell">${shipFeeHtml(order)}</td>
       <td class="ship">${ship}</td>
       <td>${orderBadgeHtml(order)}</td>
     </tr>`;
@@ -1799,10 +1823,25 @@ function orderActionBlock(order) {
   const dis = held ? "disabled" : "";
   const holdNote = held ? `<p class="oaction-hold">배송 보류 중이라 처리할 수 없어요. 아래 관리에서 보류를 풀면 다시 처리할 수 있어요.</p>` : "";
   if (order.status === "shipping_requested") {
+    // 배송비가 미정인 나라: 본사가 금액(TP)을 정하면 고객 앱에 '배송비 결제하기'가 나온다. 결제 전에는 배송 준비를 막는다.
+    if (order.feeStatus === "quote") {
+      return `<div class="oaction">
+        <p>이 나라는 배송비가 정해져 있지 않아요. 무게와 배송 방법을 보고 <b>고객 택배비(TP)</b>를 정해 주세요. 정하면 고객 앱에 결제 버튼이 나와요.</p>
+        <label>고객 택배비 (TP)<input id="order-fee-tp" type="number" min="1" placeholder="예: 18000" /></label>
+        <button class="save wide" type="button" data-order-fee-set>택배비 정하기</button>
+      </div>`;
+    }
+    if (order.feeStatus === "due") {
+      return `<div class="oaction">
+        <p>고객이 택배비 <b>${Number(order.feeTp || 0).toLocaleString("ko-KR")} TP</b>를 결제하면 배송 준비를 시작할 수 있어요.</p>
+        <button class="save wide" type="button" disabled>고객 결제 기다리는 중</button>
+        <button class="text-btn" type="button" data-order-fee-reset>금액 다시 정하기</button>
+      </div>`;
+    }
     return `<div class="oaction${held ? " is-held" : ""}">
       <p>주문 내용을 확인했으면 배송 준비를 시작해요. 이 카드들은 다른 배송에 다시 담을 수 없게 돼요.</p>
       ${holdNote}
-      <button class="save wide" type="button" data-order-status="preparing" ${dis}>배송 준비 시작</button>
+      <button class="save wide" type="button" data-order-status="preparing" ${dis || (shipFeeReady(order) ? "" : "disabled")}>배송 준비 시작</button>
     </div>`;
   }
   if (order.status === "preparing") {
@@ -1877,7 +1916,7 @@ function orderDetail(order) {
         ${row("연락처", contact)}
         ${row("국가", escapeAttr(order.place || ""))}
         ${row("주소", addressText)}
-        ${row("배송비", escapeAttr(order.feeText || "미정"))}
+        ${row("고객 택배비", `<span class="fee-cell">${shipFeeHtml(order)}</span>`)}
         ${row("요청일", escapeAttr(order.requestedOn || ""))}
       </dl>
       <h4>보낼 카드 <small>${cardCount(order)}장</small></h4>
@@ -3465,6 +3504,23 @@ document.body.addEventListener("click", (event) => {
   if (event.target.id === "save-rates") {
     saveRatesConfig();
     toast("시세 설정을 이 브라우저에 저장했다");
+    return;
+  }
+  if (event.target.closest("[data-order-fee-set]")) {
+    const order = orders.find((item) => item.id === orderId);
+    const tp = Math.round(Number(document.getElementById("order-fee-tp")?.value || 0));
+    if (!order || !(tp > 0)) { toast("택배비(TP)를 적어 주세요"); return; }
+    order.feeTp = tp;
+    order.feeStatus = "due";
+    order.feeText = `${tp.toLocaleString("ko-KR")}원`;
+    saveOrders();
+    toast("택배비를 정했어요. 고객이 앱에서 결제하면 배송 준비를 시작할 수 있어요");
+    render();
+    return;
+  }
+  if (event.target.closest("[data-order-fee-reset]")) {
+    const order = orders.find((item) => item.id === orderId);
+    if (order && order.feeStatus === "due") { order.feeStatus = "quote"; saveOrders(); render(); }
     return;
   }
   const problem = event.target.closest("[data-order-problem]");

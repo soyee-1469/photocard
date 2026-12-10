@@ -1779,7 +1779,7 @@ body.is-row-dragging, body.is-row-dragging * { cursor: grabbing !important; user
 
 /* 대시보드 ①~⑤ (2026-12-09) */
 .dash-grid { gap: 28px; }
-.dash-sales { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dash-sales { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .dash-sale b { font-size: 24px; }
 .dash-sale > small { color: var(--muted); }
 .dash-days { display: flex; gap: 14px; margin: 10px 0 6px; font-size: 13px; color: var(--muted); }
@@ -2357,3 +2357,7 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
 .table-wrap, .ad-phones, .osteps, .osteps-row, .side-nav, #main table, #detail table, .ochips, .fr-chips { scrollbar-width: none; -ms-overflow-style: none; }
 .table-wrap::-webkit-scrollbar, .ad-phones::-webkit-scrollbar, .osteps::-webkit-scrollbar, .osteps-row::-webkit-scrollbar, #main table::-webkit-scrollbar, #detail table::-webkit-scrollbar, .ochips::-webkit-scrollbar, .fr-chips::-webkit-scrollbar { display: none; }
 *::-webkit-scrollbar:horizontal { height: 0; display: none; }
+@media (max-width: 1500px) { .dash-sales { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@media (max-width: 760px) { .dash-sales { grid-template-columns: 1fr !important; } }
+.fee-cell { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.fee-cell .fee-tp small { font-weight: 500; color: var(--muted); }

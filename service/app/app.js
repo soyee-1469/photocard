@@ -65,7 +65,36 @@ function shippingQuote(count, country) {
     count,
     method: String(zone?.method || "").trim() || "—",
     feeText: feeLabel(hit?.[1]),
+    // 배송비를 TP로 받는다(2026-12-10, TP = 원 1:1). 숫자가 아니면(미정 · 문구) null → 본사가 정한 뒤 결제.
+    feeTp: feeTpOf(hit?.[1]),
   };
+}
+
+function feeTpOf(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw || !/^[\d,.\s원]*$/.test(raw)) return null;
+  const amount = Number(raw.replace(/[^\d.]/g, ""));
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+}
+
+// 금액은 굵게, 상태는 작은 배지로 나눠 보여 준다(2026-12-10).
+function shipFeeHtml(order) {
+  const tp = `${tpText(Number(order.feeTp || 0))} TP`;
+  const tag = (cls, text) => `<span class="fee-tag ${cls}">${text}</span>`;
+  if (order.feeStatus === "paid") return `${tp}${tag("ok", "결제 완료")}`;
+  if (order.feeStatus === "due") return `${tp}${tag("due", "결제 필요")}`;
+  if (order.feeStatus === "quote") return tag("wait", "본사가 금액 정하는 중");
+  if (order.feeStatus === "refunded") return `${tp}${tag("back", "환불됨")}`;
+  return esc(order.feeText || "미정");
+}
+// 배송비 상태: paid 결제함 · due 본사가 금액을 정함(고객 결제 대기) · quote 본사가 금액 정하는 중 · refunded 환불함
+function shipFeeText(order) {
+  const tp = Number(order.feeTp || 0);
+  if (order.feeStatus === "paid") return `${tpText(tp)} TP · 결제 완료`;
+  if (order.feeStatus === "due") return `${tpText(tp)} TP · 결제 필요`;
+  if (order.feeStatus === "quote") return "본사가 금액을 정하는 중";
+  if (order.feeStatus === "refunded") return `${tpText(tp)} TP · 환불됨`;
+  return order.feeText || "미정";
 }
 
 const STATUS = {
@@ -554,6 +583,12 @@ function persistOrders() {
     tracking: order.tracking || "",
     requestedOn: order.requestedOn || "",
     feeText: order.feeText || "",
+    feeTp: order.feeTp ?? null,
+    feeStatus: order.feeStatus || "",
+    feePaidAt: order.feePaidAt || "",
+    feeWallet: order.feeWallet || "",
+    feeRefundAt: order.feeRefundAt || "",
+    feeRefundDone: Boolean(order.feeRefundDone),
     method: order.method || "",
     shippedOn: order.shippedOn || "",
     memo: order.memo || "",
@@ -685,6 +720,40 @@ if (storedOrders) {
   state.shipments = seedShipments(state.owned);
   persistOrders();
 }
+
+// 본사가 배송비를 환불하면(feeStatus refunded) 앱을 열 때 결제한 지갑에 TP를 한 번 돌려준다.
+function applyFeeRefunds() {
+  let changed = false;
+  state.shipments.forEach((order) => {
+    if (order.feeStatus !== "refunded" || order.feeRefundDone || !(Number(order.feeTp) > 0)) return;
+    const wallet = walletById(order.feeWallet) || currentWallet();
+    if (wallet === currentWallet()) state.tp += Number(order.feeTp);
+    else wallet.tp = Number(wallet.tp || 0) + Number(order.feeTp);
+    order.feeRefundDone = true;
+    changed = true;
+  });
+  if (changed) { persistWallet(); persistOrders(); }
+}
+applyFeeRefunds();
+
+function payShipFee(id) {
+  const order = state.shipments.find((item) => item.id === id);
+  if (!order || order.feeStatus !== "due") return;
+  const fee = Number(order.feeTp || 0);
+  if (state.tp < fee) { toast(`TP가 ${tpText(fee - state.tp)} 모자라요. TP를 채운 뒤 다시 눌러 주세요`); return; }
+  state.tp -= fee;
+  order.feeStatus = "paid";
+  order.feePaidAt = new Date().toISOString();
+  order.feeWallet = currentWallet().id;
+  persistWallet();
+  persistOrders();
+  toast(`배송비 ${tpText(fee)} TP를 결제했어요`);
+  render();
+}
+document.addEventListener("click", (event) => {
+  const pay = event.target.closest("[data-ship-pay]");
+  if (pay) payShipFee(pay.dataset.shipPay);
+});
 
 function ensurePurchases() {
   const orders = readOrderStore();
@@ -2131,8 +2200,9 @@ function orderFacts(order) {
     <div class="ship-facts">
       <div><span>배송 요청일</span><strong>${esc(formatDate(order.requestedOn) || "—")}</strong></div>
       <div><span>포토카드 수</span><strong>${shipmentCards(order).length}장</strong></div>
-      <div><span>배송비</span><strong>${esc(order.feeText || "미정")}</strong></div>
-    </div>`;
+      <div><span>배송비</span><strong class="ship-fee">${shipFeeHtml(order)}</strong></div>
+    </div>
+    ${order.feeStatus === "due" ? `<button class="primary wide ship-fee-pay" type="button" data-ship-pay="${esc(order.id)}">배송비 ${tpText(order.feeTp)} TP 결제하기</button>` : ""}`;
 }
 
 function shipmentCards(order) {
@@ -2216,7 +2286,8 @@ function shipmentDetail() {
           <img class="guard" data-protect="${photo(card.front)}" data-mark="${esc(card.id)}" alt="" draggable="false" />
           <span>
             <strong>${esc(card.album)} ${esc(card.no)}</strong>
-            <em>${esc(card.artist)}${member}${card.purchasedOn ? ` · 뽑은 날 ${esc(formatDate(card.purchasedOn))}` : ""}</em>
+            <em>${esc(card.artist)}${member}</em>
+            ${card.purchasedOn ? `<small class="ship-line-date">뽑은 날 ${esc(formatDate(card.purchasedOn))}</small>` : ""}
           </span>
         </button>`;
     })
@@ -2334,7 +2405,8 @@ function feeNote(cart, place, abroad) {
       <div><span>배송지</span><strong>${esc(quote.place)}</strong></div>
       <div><span>포토카드</span><strong>${quote.count}장</strong></div>
       <div><span>배송방법</span><strong>${esc(quote.method)}</strong></div>
-      <div><span>배송비</span><strong>${esc(quote.feeText)}</strong></div>
+      <div><span>배송비</span><strong>${quote.feeTp != null ? `${tpText(quote.feeTp)} TP` : "미정 · 본사가 정한 뒤 결제"}</strong></div>
+      ${quote.feeTp != null ? `<div><span>보유 TP</span><strong class="${state.tp < quote.feeTp ? "short" : ""}">${tpText(state.tp)} TP</strong></div>` : ""}
     </div>
     ${customs}`;
 }
@@ -2617,7 +2689,10 @@ function ship() {
       <span class="bar-tools">${menuButton()}</span>
     </header>
     <div class="scroll">${count}${cards}${form}</div>
-    <button class="primary pay-bar" data-request ${shipReady() ? "" : "disabled"}>배송비 결제</button>
+    <button class="primary pay-bar" data-request ${shipReady() ? "" : "disabled"}>${(() => {
+      const fee = shippingQuote(state.owned.filter((card) => card.status === "shipping_cart").length, state.region === "domestic" ? "대한민국" : state.country).feeTp;
+      return fee != null ? `배송비 ${tpText(fee)} TP 결제` : "배송 요청 (배송비는 나중에 결제)";
+    })()}</button>
     ${state.postcodeOpen ? postcodeLayer() : ""}
   `;
 }
@@ -5763,6 +5838,11 @@ function walletLedger(walletId = currentWallet().id) {
       rows.push({ kind: "use", at, label: "TP 사용 · 포토카드 구매", tp: -price, status: "완료" });
     });
   }
+  // 배송비(2026-12-10): 결제한 지갑에 'TP 사용 · 배송비', 환불되면 '+ 배송비 환불'.
+  state.shipments.filter((order) => order.feeWallet === walletId && Number(order.feeTp) > 0 && ["paid", "refunded"].includes(order.feeStatus)).forEach((order) => {
+    rows.push({ kind: "use", at: order.feePaidAt || `${order.requestedOn}T12:00:00`, label: "TP 사용 · 배송비", tp: -Number(order.feeTp), status: "완료" });
+    if (order.feeStatus === "refunded") rows.push({ kind: "use", at: order.feeRefundAt || new Date().toISOString(), label: "배송비 환불", tp: Number(order.feeTp), status: "완료" });
+  });
   const today = new Date().getDate();
   (WALLET_MOCK_ROWS[walletId] || []).forEach((mock) => {
     rows.push({
@@ -7545,6 +7625,12 @@ app.addEventListener("click", (event) => {
     state.albumArtist = artist.dataset.artist;
     state.picked = [];
   } else if (request && !request.disabled) {
+    const feePlace = state.region === "domestic" ? "대한민국" : state.country;
+    const feeQuote = shippingQuote(state.owned.filter((card) => card.status === "shipping_cart").length, feePlace);
+    if (feeQuote.feeTp != null && state.tp < feeQuote.feeTp) {
+      toast(`TP가 ${tpText(feeQuote.feeTp - state.tp)} 모자라요. TP를 채운 뒤 다시 눌러 주세요`);
+      return;
+    }
     saveCurrentAddress();
     const cardIds = [];
     state.owned.forEach((card) => {
@@ -7562,6 +7648,10 @@ app.addEventListener("click", (event) => {
       status: "shipping_requested",
       place,
       feeText: quote.feeText,
+      feeTp: quote.feeTp,
+      feeStatus: quote.feeTp != null ? "paid" : "quote",
+      feePaidAt: quote.feeTp != null ? new Date().toISOString() : "",
+      feeWallet: quote.feeTp != null ? currentWallet().id : "",
       method: quote.method,
       receiver: state.receiver,
       phone: state.phone.trim(),
@@ -7573,7 +7663,13 @@ app.addEventListener("click", (event) => {
       cardIds,
       cards: orderCards(cardIds),
     });
+    if (quote.feeTp != null) {
+      state.tp -= quote.feeTp;
+      persistWallet();
+    }
     persistOrders();
+    if (quote.feeTp != null) toast(`배송비 ${tpText(quote.feeTp)} TP를 결제했어요`);
+    else toast("배송 요청했어요. 본사가 배송비를 정하면 여기서 결제해요");
     state.focusTrack = "shipping_requested";
     state.shipmentId = state.shipments[0].id;
     state.tab = "mypage";

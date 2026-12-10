@@ -974,7 +974,12 @@ function frDayTotals(prefix, upTo) {
   const app = frAppPurchases(prefix).filter((order) => until(order.purchasedOn));
   const sales = frMonthSalesRows(prefix).filter((row) => until(row.date));
   const pay = frPayRows(prefix).filter((order) => until(order.requestedOn));
+  // 고객 택배비(TP): 앱 배송 주문 중 결제한 것, 결제일 기준. 환불한 건은 뺀다(2026-12-10).
+  const fees = (Data.get("orders")?.orders || []).filter((order) => order.kind === "ship" && order.feeStatus === "paid" && Number(order.feeTp) > 0)
+    .filter((order) => String(order.feePaidAt || "").slice(0, 10).startsWith(prefix) && until(String(order.feePaidAt).slice(0, 10)));
   return {
+    shipFeeTp: fees.reduce((sum, order) => sum + Number(order.feeTp || 0), 0),
+    shipFeeCount: fees.length,
     appTp: app.reduce((sum, order) => sum + Number(order.price || 0), 0),
     appQty: app.reduce((sum, order) => sum + Number(order.count || 0), 0),
     salesQty: sales.reduce((sum, row) => sum + row.qty, 0),
@@ -1003,17 +1008,18 @@ function frDashSales() {
   };
   // 장수가 크게, 금액은 그 아래 작은 줄(2026-12-10 사용자).
   // 2026-12-10 사용자: 위에 크게 '오늘', 그 아래 '이번 달'(1일부터 오늘까지). 장수가 먼저, 금액은 옆에 작게.
-  const card = (label, key, amtOf, extra = "") => `<div class="stat dash-sale">
+  const card = (label, key, amtOf, extra = "", unit = "장") => `<div class="stat dash-sale">
       <span>${label} <small class="dim">오늘</small></span>
-      <p class="dash-today"><b>${frU(frNum(t[key]), "장")}</b>${amtOf ? `<span>· ${amtOf(t)}</span>` : ""}</p>
-      <p class="dash-month"><span class="dim">이번 달</span><strong>${frU(frNum(m[key]), "장")}</strong>${amtOf ? `<span>· ${amtOf(m)}</span>` : ""}</p>
-      <p class="dash-month is-prev"><span class="dim">지난달 (${Number(lastMonth.slice(5))}월 전체)</span><strong>${frU(frNum(pm[key]), "장")}</strong>${amtOf ? `<span>· ${amtOf(pm)}</span>` : ""}</p>
+      <p class="dash-today"><b>${frU(frNum(t[key]), unit)}</b>${amtOf ? `<span>· ${amtOf(t)}</span>` : ""}</p>
+      <p class="dash-month"><span class="dim">이번 달</span><strong>${frU(frNum(m[key]), unit)}</strong>${amtOf ? `<span>· ${amtOf(m)}</span>` : ""}</p>
+      <p class="dash-month is-prev"><span class="dim">지난달 (${Number(lastMonth.slice(5))}월 전체)</span><strong>${frU(frNum(pm[key]), unit)}</strong>${amtOf ? `<span>· ${amtOf(pm)}</span>` : ""}</p>
       ${change(m[key], p[key])}${extra}
     </div>`;
   return `
     <div class="stats dash-sales">
       ${card("앱 뽑기", "appQty", (d) => frU(frNum(d.appTp), "TP"))}
       ${card("매장 기기 판매", "salesQty", null, `<small class="dim">매장이 입력한 판매 장수</small>`)}
+      ${card("고객 택배비", "shipFeeCount", (d) => frU(frNum(d.shipFeeTp), "TP"), `<small class="dim">앱 배송 요청 때 고객이 낸 택배비 · 뽑기 매출과 따로</small>`, "건")}
       ${card("가맹 발주", "frQty", (d) => frWonU(d.frAmount), `<small class="dim">이번 달 입금 확인 ${frKrw(m.frPaid)} · 미확인 ${frKrw(m.frAmount - m.frPaid)}</small>`)}
     </div>
     <p class="hint">지금은 이 브라우저 기록만 모은 숫자예요. 서버가 붙으면 실제 전체 숫자로 바뀌어요.</p>`;

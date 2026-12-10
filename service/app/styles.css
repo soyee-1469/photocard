@@ -4575,3 +4575,14 @@ p.notice { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .sound-row .switch { pointer-events: none; flex: none; }
 .sound-row .switch { display: block; background: #3a3a3f; } .sound-row .switch.on { background: #cd313e; }
 .home-bar .bar-left { justify-self: start; }
+/* 배송비 결제하기(2026-12-10) */
+.ship-fee-pay { width: 100%; margin: 12px 0 0; }
+.ship-facts .short { color: #ff8b8b; }
+/* 담긴 카드: 뽑은 날은 따로 한 줄(2026-12-10) */
+.ship-line .ship-line-date { display: block; margin-top: 4px; font-size: 12px; color: rgba(255, 255, 255, 0.45); font-style: normal; }
+.ship-fee { display: inline-flex; align-items: center; gap: 6px; }
+.fee-tag { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.fee-tag.ok { background: rgba(47, 179, 106, 0.18); color: #8fe0ad; }
+.fee-tag.due { background: rgba(255, 196, 0, 0.16); color: #ffd36a; }
+.fee-tag.wait { background: rgba(255, 255, 255, 0.08); color: #d4d4d8; }
+.fee-tag.back { background: rgba(91, 156, 245, 0.18); color: #9cc1ff; }
