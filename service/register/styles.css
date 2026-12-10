@@ -2169,3 +2169,5 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
 /* 장수 크게, 금액은 아래 작은 줄(2026-12-10) */
 .stat .dash-amt { display: block; margin-top: 8px; font-size: 14px; font-weight: 600; color: #d6d6da; }
 .cal-sum small { margin-left: 8px; font-size: 12px; font-weight: 600; color: #c8c8cc; }
+/* 표 안의 사진 + 가수 이름은 한 줄로, 옆 숫자와 띄운다(2026-12-10: "방탄소년단5"처럼 붙어 보였다) */
+.fr-lines td .fr-who-line { white-space: nowrap; margin-right: 12px; }

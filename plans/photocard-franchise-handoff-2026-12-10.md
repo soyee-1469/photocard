@@ -54,7 +54,7 @@
 | 기기 관리 | 둘 다 | `14-store-machines`, `15-store-machine-edit-stockin` | 기기 타일을 누르면 **기기 이름 · 가수 · 최대 장수 · 판매가**를 정하고, **입고 넣기**(직접 넣은 장수, 잘못 넣었으면 −)를 한다. 아래에 하루 재고 · 매출 표, 기간 조회, 엑셀 | `franchise_machines`, `franchise_machine_fills`, `franchise_machine_days` |
 | 발주하기 | 둘 다 | `16-store-order` | **기기별로** 장수를 적어 발주(가수를 정한 기기만). 추천 수량(2주치)과 '가득' 버튼. 배송지는 가입 주소, 그 발주만 바꿀 수 있다 | `franchise_orders`, `franchise_order_lines`, `franchise_order_machines` |
 | 배송 관리 | 둘 다 | `17-store-ship` | 내 발주 진행. 배송중이면 **기기별로 넣은 장수**를 적고 수령 처리 | `franchise_orders`, `franchise_machine_fills`, `franchise_stock_moves` |
-| 재고 현황 | 둘 다 | `18-store-stock` | 그룹별 보유 장수와 히스토리 | `franchise_stock`, `franchise_stock_moves` |
+| ~~재고 현황~~ | | `18-store-stock`(예전) | **삭제(2026-12-10)**: 기기 관리와 같은 내용이라 합쳤다. 히스토리는 기기 관리 맨 아래 '재고 히스토리' | |
 | 판매 입력 | 둘 다 | `19-store-sales-input` | 매일 마감: 기기마다 **지금 남은 장수**만 적는다. 판매 · 매출은 자동 계산 | `franchise_machine_days` |
 
 ---
@@ -199,14 +199,18 @@ franchises ─< franchise_stock / franchise_stock_moves / franchise_sales_daily
 
 **발주** (`franchise_orders.status` + 본사 전용 `prep_step`)
 
-| status | prep_step | 본사 목록 '할 일' | 가맹 화면 | 다음으로 넘기는 버튼 |
+본사 화면은 아래 6단계 탭으로 나눠 보고, 탭 이름과 목록의 '할 일' 이름이 같다(2026-12-10). 가맹 화면은 4단계 그대로.
+
+| status | prep_step | 본사 단계 탭 = 할 일 | 가맹 화면 | 다음으로 넘기는 버튼 |
 |---|---|---|---|---|
-| `requested` | | 발주 확인하기 | 발주 신청 | 확인(수량 고침 가능) / 반려 |
-| `waiting` | `confirmed` | 포카아이에 주문하기 | 발주 대기 | 공급사 주문 완료(주문일 · 메모) |
-| `waiting` | `supplier` | 카드 기다리는 중 | 발주 대기 | 카드 도착 · 검수 완료(그룹별 보낼 장수) |
+| `requested` | | 발주 확인 | 발주 신청 | 확인(수량 고침 가능) / 반려 |
+| `waiting` | `confirmed` | 포카아이 주문 | 발주 대기 | 공급사 주문 완료(주문일 · 메모) |
+| `waiting` | `supplier` | 본사 입고 대기 | 발주 대기 | 카드 도착 · 검수 완료(그룹별 보낼 장수) |
 | `waiting` | `received` | 송장 적고 보내기 | 발주 대기 | 송장 입력 → 배송중. **입금 확인이 있어야 함** |
 | `shipped` | | 배송중 | 배송중 | 매장이 기기별로 넣고 수령 처리 |
-| `done` | | 매장 수령 완료 | 매장 수령 완료 | |
+| `done` | | 수령 완료 | 매장 수령 완료 | |
+
+버튼을 눌러 단계가 바뀌면 그 발주를 계속 열어 두고 탭만 새 단계로 옮긴다.
 | `rejected` / `canceled` | | 반려 · 취소 | | 취소는 배송 전까지만 |
 
 목업에는 그룹 5개 × 5장 예시 발주가 상태마다 하나씩 들어 있다(PO-xxxxxx-51 ~ 56).
@@ -222,7 +226,10 @@ franchises ─< franchise_stock / franchise_stock_moves / franchise_sales_daily
 3. **멈춤:** 대표 계정이 `inactive`면 그 아래 매장 계정도 로그인할 수 없다.
 4. **권한:** 본사는 전부. 대표는 `owner_id = 나`인 매장만. 매장 계정은 자기 매장만. 매번 서버가 확인한다.
 5. 매장 계정도 자기 매장의 매출 · 판매가를 보고 고칠 수 있다(매일 재고조사를 하니까). **모든 매장 엑셀만 대표 전용.**
-6. 재고 · 판매 계산은 서버가 한다(화면 숫자를 믿지 않는다). 재고는 0 아래로 내려가면 거부하거나 경고.
+6. 재고 · 판매 계산은 서버가 한다(화면 숫자를 믿지 않는다). 재고는 0 아래로 내려가지 않는다(넘치면 0에서 멈추고 기록 메모에 '모자람'을 남긴다).
+7. **기기가 있는 매장의 재고 = 그 그룹을 넣은 기기들의 지금 장수 합계**(2026-12-10). `franchise_stock`을 따로 더하고 빼지 않는다. 기기 장수는 `franchise_machine_days`(마지막 마감의 남은 장수) + 그 뒤 `franchise_machine_fills`로 계산한다. `franchise_stock`은 기기가 없는 예전 매장에만 쓴다. `franchise_stock_moves`는 기록(히스토리)으로만 남긴다.
+8. 매일 남은 장수 입력은 **판매 입력 한 곳**에서만 받는다. 기기 관리의 하루 표는 보기 전용.
+9. 본사 재고 수정은 기기 매장이면 **기기를 골라서** 고친다(그 기기의 입고에 ±로 들어간다).
 7. '오늘'은 **매장 나라 시간** 기준(베트남 매장이면 UTC+7).
 
 ---
