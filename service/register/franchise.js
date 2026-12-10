@@ -109,6 +109,9 @@ function frNow() {
 }
 function frNum(value) { return Number(value || 0).toLocaleString("ko-KR"); }
 function frKrw(value) { return `${frNum(Math.round(value))}원`; }
+// 매출 숫자의 단위(장 · TP · 원)는 얇고 흐리게(2026-12-10 사용자). 숫자가 먼저 눈에 들어오게 한다.
+function frU(value, unit) { return `${value}<span class="num-u">${unit}</span>`; }
+function frWonU(value) { return frU(frNum(Math.round(value)), "원"); }
 
 function frSeed() {
   const PRICE = { bts: 9000, blackpink: 8000, cortis: 12000, twice: 8000, seventeen: 8000 }; // 2026-11-30 확정 단가
@@ -864,9 +867,9 @@ function frDashSales() {
     </div>`;
   return `
     <div class="stats dash-sales">
-      ${card("앱 뽑기 매출", "appTp", (v) => `${frNum(m.appQty)}장 · ${frNum(v)} TP`, (d) => `<strong>${frNum(d.appQty)}장 · ${frNum(d.appTp)} TP</strong>`)}
-      ${card("매장 기기 판매", "salesQty", (v) => `${frNum(v)}장`, (d) => `<strong>${frNum(d.salesQty)}장</strong>`)}
-      ${card("가맹 발주 금액", "frAmount", frKrw, (d) => `<small>(${frNum(d.frCount)}건)</small> <strong>${frKrw(d.frAmount)}</strong>`, `<small class="dim">입금 확인 ${frKrw(m.frPaid)} · 미확인 ${frKrw(m.frAmount - m.frPaid)}</small>`)}
+      ${card("앱 뽑기 매출", "appTp", (v) => `${frU(frNum(m.appQty), "장")} · ${frU(frNum(v), "TP")}`, (d) => `<strong>${frU(frNum(d.appQty), "장")} · ${frU(frNum(d.appTp), "TP")}</strong>`)}
+      ${card("매장 기기 판매", "salesQty", (v) => frU(frNum(v), "장"), (d) => `<strong>${frU(frNum(d.salesQty), "장")}</strong>`)}
+      ${card("가맹 발주 금액", "frAmount", frWonU, (d) => `<small>(${frNum(d.frCount)}건)</small> <strong>${frWonU(d.frAmount)}</strong>`, `<small class="dim">입금 확인 ${frKrw(m.frPaid)} · 미확인 ${frKrw(m.frAmount - m.frPaid)}</small>`)}
     </div>
     <p class="hint">지금은 이 브라우저 기록만 모은 숫자예요. 서버가 붙으면 실제 전체 숫자로 바뀌어요.</p>`;
 }
@@ -938,7 +941,7 @@ function frDashMonthly() {
       <div class="actions"><span class="fr-month-pick"><input type="month" data-fr-dash-month aria-label="볼 달" value="${esc(month)}" /></span><button class="text-btn" type="button" data-fr="month-excel">월 매출 엑셀</button></div>
     </div>
     <div class="stats mini">
-      ${stat("앱 뽑기 매출", `${frNum(now.appQty)}장 · ${frNum(now.appTp)} TP`, "")}
+      ${stat("앱 뽑기 매출", `${frU(frNum(now.appQty), "장")} · ${frU(frNum(now.appTp), "TP")}`, "")}
       ${stat("가맹 발주 금액", frKrw(now.frAmount), `${frNum(now.frQty)}장 · 입금 확인 ${frKrw(now.frPaid)} · 미확인 ${frKrw(now.frAmount - now.frPaid)}`)}
       ${stat("매장 기기 판매", `${frNum(now.salesQty)}장`, "매장이 입력한 수량")}
     </div>
@@ -2557,13 +2560,13 @@ function frRenderSalesCal() {
   const entered = (day) => stores.filter((store) => fr.sales?.[store.id]?.[day]).length;
   const cal = frCalendar(month, (day) => {
     const t = frDayTotals(day);
-    const line = (kind, label, value) => `<span class="cal-line ${kind}${value ? "" : " zero"}"><i>${label}</i>${value || "—"}</span>`;
+    const line = (kind, label, value) => `<span class="cal-line ${kind}${value ? "" : " zero"}"><i>${label}</i><span>${value || "—"}</span></span>`;
     return {
       attrs: `data-cal-day="${day}"`,
       on: day === pick,
-      body: line("app", "앱", t.appTp ? `${frNum(t.appQty)}장 · ${frShortWon(t.appTp)}원` : "")
-        + line("fr", "가맹", t.frAmount ? `${frShortWon(t.frAmount)}원` : "")
-        + line("dev", "기기", t.salesQty ? `${frNum(t.salesQty)}장` : ""),
+      body: line("app", "앱", t.appTp ? `${frU(frNum(t.appQty), "장")} · ${frU(frShortWon(t.appTp), "원")}` : "")
+        + line("fr", "가맹", t.frAmount ? frU(frShortWon(t.frAmount), "원") : "")
+        + line("dev", "기기", t.salesQty ? frU(frNum(t.salesQty), "장") : ""),
     };
   });
   let detail = `<p class="hint">날짜를 누르면 그날 내역이 여기 나와요.</p>`;
@@ -2587,9 +2590,9 @@ function frRenderSalesCal() {
   document.getElementById("main").innerHTML = `
     <div class="cal-head">${frCalNav()}
       <div class="cal-sums">
-        <span class="cal-sum app"><i>앱 뽑기</i><b>${frNum(m.appQty)}장 · ${frKrw(m.appTp)}</b></span>
-        <span class="cal-sum fr"><i>가맹 발주</i><b>${frKrw(m.frAmount)}</b></span>
-        <span class="cal-sum dev"><i>매장 기기 판매</i><b>${frNum(m.salesQty)}장</b></span>
+        <span class="cal-sum app"><i>앱 뽑기</i><b>${frU(frNum(m.appQty), "장")} · ${frWonU(m.appTp)}</b></span>
+        <span class="cal-sum fr"><i>가맹 발주</i><b>${frWonU(m.frAmount)}</b></span>
+        <span class="cal-sum dev"><i>매장 기기 판매</i><b>${frU(frNum(m.salesQty), "장")}</b></span>
       </div>
     </div>
     <p class="hint">앱 = 뽑기 결제(1 TP = 1원) · 가맹 = 가맹 발주 금액(발주일 기준) · 기기 = 매장이 입력한 판매 장수. 지금은 이 브라우저 기록만 모은 숫자예요.</p>

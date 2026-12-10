@@ -2143,3 +2143,5 @@ select.need-pick { border-color: var(--accent, #cd313e); }
 .fr-check { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; }
 /* 메뉴 · 제목은 단어 중간에서 줄을 바꾸지 않는다(2026-12-10: "앱 주문 관/리"처럼 끊겼다). */
 .side-nav button, .side-nav .group, .office-main h1, .office-main h2, .office-main h3 { word-break: keep-all; overflow-wrap: break-word; }
+/* 매출 숫자의 단위: 얇고 흐리게(2026-12-10) */
+.num-u { margin-left: 2px; font-size: .72em; font-weight: 400; opacity: .55; letter-spacing: 0; }
