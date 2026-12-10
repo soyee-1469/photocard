@@ -536,7 +536,8 @@ function frShipMissing(to) { return ["receiver", "phone", "country", "city", "ad
 function frShipTo(order) { return order.shipTo || frShipDefault(frStore(order.franchiseId) || {}); }
 function frAddrLine(to) { return [to.address, to.detail, to.city, to.province, to.postcode, frCountryName(to.country)].filter(Boolean).join(", "); }
 function frShipText(to) { return [to.receiver, to.phone, frAddrLine(to)].filter(Boolean).map(esc).join(" · "); }
-function frStockOf(storeId, groupId) { return Number(fr.stock?.[storeId]?.[groupId] || 0); }
+// 재고는 0 밑으로 내려가지 않는다(2026-12-10 사용자: "-는 있을 수가 없다"). 예전에 음수로 저장된 값도 0으로 본다.
+function frStockOf(storeId, groupId) { return Math.max(0, Number(fr.stock?.[storeId]?.[groupId] || 0)); }
 function frStockTotal(storeId) { return (frStore(storeId)?.groups || []).reduce((sum, id) => sum + frStockOf(storeId, id), 0); }
 function frQty(order) { return order.lines.reduce((sum, line) => sum + Number(line.qty || 0), 0); }
 function frShipQtyOf(order, groupId) {
@@ -564,9 +565,13 @@ function frBadge(status) { return `<span class="obadge ${FR_BADGE[status] || ""}
 
 function frMove(storeId, groupId, delta, reason, memo, by) {
   if (!fr.stock[storeId]) fr.stock[storeId] = {};
-  fr.stock[storeId][groupId] = frStockOf(storeId, groupId) + delta;
+  const before = frStockOf(storeId, groupId);
+  const after = Math.max(0, before + delta);
+  // 가진 것보다 많이 빠지면(입고 기록이 빠졌을 때 등) 0에서 멈추고 메모로 남긴다.
+  const note = before + delta < 0 ? `재고 ${before}장보다 ${-(before + delta)}장 더 빠져 0으로 맞춤` : "";
+  fr.stock[storeId][groupId] = after;
   fr.stockUpdated[storeId] = frNow();
-  fr.moves.unshift({ at: frNow(), storeId, groupId, delta, after: fr.stock[storeId][groupId], reason, memo: memo || "", by });
+  fr.moves.unshift({ at: frNow(), storeId, groupId, delta: after - before, after, reason, memo: [memo, note].filter(Boolean).join(" · "), by });
 }
 
 // 매장이 수령 때 적은 받은 장수. 안 적었으면 보낸 장수와 같다고 본다.
@@ -1474,15 +1479,36 @@ function frStockList(store) {
       <tfoot><tr><td>${ft("g_total")}</td><td class="num"><b>${frStockTotal(store.id)}장</b></td><td class="dim">${esc(fr.stockUpdated?.[store.id] || "")}</td></tr></tfoot>
     </table>`;
 }
+// 옆 패널용 짧은 목록(2026-12-10 사용자: 옆 패널 표가 오른쪽이 잘린다 → 최근 몇 줄만, 전체는 넓은 화면으로).
+function frMovesRecent(storeId, limit = 5) {
+  const list = fr.moves.filter((move) => move.storeId === storeId).slice(0, limit);
+  if (!list.length) return `<p class="hint">${ft("m_none")}</p>`;
+  const reason = (text) => (FR_REASON_KEY[text] ? ft(FR_REASON_KEY[text]) : text);
+  return `<ul class="fr-recent">${list.map((move) => `<li>
+    <span class="fr-recent-top">${frWho(move.groupId)}<b class="${move.delta < 0 ? "is-minus" : ""}">${move.delta > 0 ? "+" : ""}${move.delta}</b><small class="dim">→ ${Math.max(0, move.after)}장</small></span>
+    <small class="dim">${esc(move.at.slice(5))} · ${esc(reason(move.reason))}</small>
+  </li>`).join("")}</ul>`;
+}
 function frMovesTable(storeId, limit = 30) {
   const list = fr.moves.filter((move) => move.storeId === storeId).slice(0, limit);
   if (!list.length) return `<p class="hint">${ft("m_none")}</p>`;
   const reason = (text) => (FR_REASON_KEY[text] ? ft(FR_REASON_KEY[text]) : text);
-  return `<table class="fr-lines fr-moves"><thead><tr><th>${ft("m_at")}</th><th>${ft("m_group")}</th><th>${ft("m_change")}</th><th>${ft("m_reason")}</th></tr></thead><tbody>${list.map((move) => `<tr><td>${esc(move.at.slice(5))}</td><td>${frWho(move.groupId)}</td><td class="num ${move.delta < 0 ? "dim" : ""}">${move.delta > 0 ? "+" : ""}${move.delta} → ${move.after}</td><td>${esc(reason(move.reason))}${move.memo ? ` <small class="dim">${esc(move.memo)}</small>` : ""}</td></tr>`).join("")}</tbody></table>`;
+  return `<table class="fr-lines fr-moves"><thead><tr><th>${ft("m_at")}</th><th>${ft("m_group")}</th><th>${ft("m_change")}</th><th>${ft("m_reason")}</th><th>메모</th></tr></thead><tbody>${list.map((move) => `<tr><td>${esc(move.at.slice(5))}</td><td>${frWho(move.groupId)}</td><td class="num ${move.delta < 0 ? "dim" : ""}">${move.delta > 0 ? "+" : ""}${move.delta} → ${Math.max(0, move.after)}</td><td>${esc(reason(move.reason))}</td><td class="dim">${esc(move.memo || "")}</td></tr>`).join("")}</tbody></table>`;
 }
 
 function frRenderStock() {
   if (!frUi.stockStore || !frStore(frUi.stockStore)) frUi.stockStore = fr.franchises[0]?.id || "";
+  const histStore = frStore(frUi.stockHistory);
+  if (histStore) {
+    document.getElementById("main").innerHTML = `
+      <div class="form-head">
+        <button class="text-btn" type="button" data-fr="stock-history-close">‹ 매장 재고로</button>
+        <h3>${esc(histStore.name)} 재고 히스토리</h3>
+      </div>
+      <div class="table-wrap">${frMovesTable(histStore.id, 300)}</div>`;
+    document.getElementById("detail").innerHTML = "";
+    return;
+  }
   document.getElementById("main").innerHTML = `
     <div class="form-head">
       <p class="hint">매장을 누르면 그룹별 재고가 나와요. 숫자가 틀리면 오른쪽 재고 수정으로 고쳐요. <span class="fr-low-key">${FR_LOW}장 미만</span>은 부족으로 표시돼요.</p>
@@ -1506,8 +1532,8 @@ function frRenderStock() {
         </div>
         <button class="save wide" type="button" data-fr="adjust">반영</button>
       </div>
-      <h4>히스토리</h4>
-      ${frMovesTable(store.id)}
+      <h4>최근 변동 <button class="text-btn" type="button" data-fr="stock-history" data-id="${esc(store.id)}">히스토리 전체 보기 ›</button></h4>
+      ${frMovesRecent(store.id)}
     </section>` : "";
 }
 
@@ -2646,7 +2672,7 @@ document.addEventListener("click", (event) => {
   const openOwner = target.closest("[data-fr-open-owner]");
   if (openOwner && !target.closest("input, select")) { frUi.ownerOpen = openOwner.dataset.frOpenOwner; frUi.storeOpen = false; window.scrollTo(0, 0); render(); return; }
   if (pick("data-fr-pick-order", (id) => { frUi.orderId = id; })) return;
-  if (pick("data-fr-pick-stock", (id) => { frUi.stockStore = id; })) return;
+  if (pick("data-fr-pick-stock", (id) => { frUi.stockStore = id; frUi.stockHistory = ""; })) return;
   if (pick("data-fr-pick-sales", (id) => { frUi.salesKey = id; })) return;
   if (pick("data-fr-pick-my", (id) => { frUi.myOrderId = id; })) return;
   if (pick("data-fr-open-my", (id) => { frUi.myOrderId = id; screen = "my-ship"; })) return;
@@ -2975,6 +3001,8 @@ document.addEventListener("click", (event) => {
     frSheet(`franchise-payments-${month}.xls`, [{ name: "입금 내역", rows: [["발주번호", "가맹점", "발주일", "금액", "입금일", "입금 메모", "차액", "차액 처리", "상태"], ...frPayRows(month).map((o) => [o.id, frStoreName(o.franchiseId), o.requestedOn, o.total, o.paidOn || "미입금", o.paidMemo || "", frShortAmount(o) || "", frShortAmount(o) || frReceiveDiff(o) ? (frSettleText(o) || "처리 필요") : "", FR_STATUS_LABEL[o.status]])] }]);
     return;
   }
+  if (action === "stock-history") { frUi.stockHistory = button.dataset.id; window.scrollTo(0, 0); render(); return; }
+  if (action === "stock-history-close") { frUi.stockHistory = ""; render(); return; }
   if (action === "stock-excel") {
     const groups = [...new Set(fr.franchises.flatMap((s) => s.groups))];
     frSheet("store-stock.xls", [
