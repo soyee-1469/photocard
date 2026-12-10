@@ -2615,8 +2615,8 @@ function frRenderSalesCal() {
     return {
       attrs: `data-cal-day="${day}"`,
       on: day === pick,
-      body: line("app", "앱", t.appTp ? `${frU(frNum(t.appQty), "장")} · ${frU(frShortWon(t.appTp), "TP")}` : "")
-        + line("fr", "가맹", t.frAmount ? `${frU(frNum(t.frQty), "장")} · ${frU(frShortWon(t.frAmount), "원")}` : "")
+      body: line("app", "앱", t.appTp ? `${frU(frNum(t.appQty), "장")} · ${frU(frNum(t.appTp), "TP")}` : "")
+        + line("fr", "가맹", t.frAmount ? `${frU(frNum(t.frQty), "장")} · ${frU(frNum(t.frAmount), "원")}` : "")
         + line("dev", "기기", t.salesQty ? frU(frNum(t.salesQty), "장") : ""),
     };
   });
