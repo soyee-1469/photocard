@@ -1816,17 +1816,17 @@ function frRenderMyAll() {
   const trend = (p) => (p === null ? `<span class="dim">—</span>` : `<i class="${p >= 0 ? "up" : "down"}">${p >= 0 ? "▲" : "▼"} ${Math.abs(p)}%</i>`);
   document.getElementById("main").innerHTML = `
     <div class="fr-kpis">
-      <div class="fr-kpi"><span>오늘 매출 (마감한 매장)</span><b>${frShortMoney(ref, sum((item) => item.today.money))}</b><small>${info.filter((item) => item.closed).length} / ${stores.length}개 매장 마감</small></div>
+      <div class="fr-kpi"><span>오늘 매출 (남은 장수 넣은 매장)</span><b>${frShortMoney(ref, sum((item) => item.today.money))}</b><small>${info.filter((item) => item.closed).length} / ${stores.length}개 매장 입력</small></div>
       <div class="fr-kpi"><span>이번 달 매출</span><b>${frShortMoney(ref, monthTotal)}</b><small>지난달 같은 기간보다 ${trend(pct)}</small></div>
       <div class="fr-kpi"><span>곧 비는 기기</span><b class="${sum((item) => item.soon) ? "fr-bad" : ""}">${sum((item) => item.soon)}<small>대</small></b><small>전체 매장 합계</small></div>
       <div class="fr-kpi"><span>수령 대기</span><b>${sum((item) => item.shipping)}<small>건</small></b><small>배송중인 발주</small></div>
     </div>
     <div class="table-wrap">
       <table class="order-table fr-table fr-all">
-        <thead><tr><th>매장</th><th>오늘 마감</th><th>오늘 매출</th><th>이번 달 매출</th><th>지난달 대비</th><th>곧 비는 기기</th><th>수령 대기</th><th></th></tr></thead>
+        <thead><tr><th>매장</th><th>오늘 남은 장수 입력</th><th>오늘 매출</th><th>이번 달 매출</th><th>지난달 대비</th><th>곧 비는 기기</th><th>수령 대기</th><th></th></tr></thead>
         <tbody>${info.map((item) => `<tr data-fr-switch-store="${esc(item.store.id)}">
-          <td class="id">${esc(item.store.name)}<small class="dim"> · 기기 ${frNum(item.store.devices || 0)}대</small></td>
-          <td>${item.closed ? `<span class="obadge done">마감함</span>` : `<span class="obadge warn">아직</span>`}</td>
+          <td class="id">${esc(item.store.name)}<small class="fr-all-dev"> · 기기 ${frNum(item.store.devices || 0)}대</small></td>
+          <td>${item.closed ? `<span class="obadge done">입력함</span>` : `<span class="obadge warn">안 함</span>`}</td>
           <td class="num">${item.closed ? frMoney(item.store, item.today.money) : `<span class="dim">—</span>`}</td>
           <td class="num"><b>${frMoney(item.store, item.month.thisMonth.money)}</b></td>
           <td class="num">${trend(item.month.pct)}</td>
@@ -1836,7 +1836,7 @@ function frRenderMyAll() {
         </tr>`).join("")}</tbody>
       </table>
     </div>
-    <p class="hint">매출은 매장이 마감 때 적은 남은 장수로 계산해요(판매 × 판매가). 매장을 누르면 그 매장 대시보드로 가요.</p>`;
+    <p class="hint">'오늘 남은 장수 입력'은 매장이 오늘 '판매 입력'에서 기기마다 남은 장수를 적었는지예요. 매출은 그 장수로 계산해요(판매 × 판매가). 매장을 누르면 그 매장 대시보드로 가요.</p>`;
 }
 
 /* ---------- 매장 대시보드(2026-12-10): 한눈에 — 오늘 할 일 → 매출 → 기기 → 발주 ----------
