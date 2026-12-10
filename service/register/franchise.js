@@ -68,7 +68,7 @@ const FR_I18N = {
     nav_dash: "대시보드", nav_g_order: "발주", nav_order: "발주하기", nav_ship: "배송 관리", nav_g_store: "매장", nav_stock: "재고 현황", nav_sales: "판매 입력",
     who: "가맹점", n: "{n}장", count: "{n}건", groups: "{n}개",
     st_requested: "발주 신청", st_waiting: "발주 대기", st_confirmed: "발주 대기", st_supplier: "발주 대기", st_received: "발주 대기", st_shipped: "배송중", st_done: "수령 완료", st_rejected: "반려",
-    d_missing: "어제({date}) 판매 수량이 입력되지 않았어요.", d_enter_y: "어제 판매 입력", d_total: "매장 보유 카드", d_low: "재고 부족 그룹 ({n}장 미만)", d_active: "진행 중 발주", d_shipping: "배송중 (수령 대기)", d_today: "오늘 판매 입력", d_done: "완료", d_notyet: "아직 안 함", d_order: "발주하기", d_order_sub: "그룹·수량 선택", d_by_group: "그룹별 보유",
+    d_missing: "{date} 기기 판매 수량이 아직 입력되지 않았어요.", d_enter_y: "어제 판매 입력", d_total: "매장 보유 카드", d_low: "재고 부족 그룹 ({n}장 미만)", d_active: "진행 중 발주", d_shipping: "배송중 (수령 대기)", d_today: "오늘 판매 입력", d_done: "완료", d_notyet: "아직 안 함", d_order: "발주하기", d_order_sub: "그룹·수량 선택", d_by_group: "그룹별 보유",
     g_store: "가맹점", g_groups: "그룹 수", g_total: "총 보유", g_updated: "마지막 수정",
     m_none: "아직 기록이 없어요. 수령·판매·조정이 생기면 여기에 쌓여요.", m_at: "일시", m_group: "그룹", m_change: "변동", m_reason: "사유",
     r_in: "발주 수령", r_sale: "기기 판매", r_sale_fix: "기기 판매 수정", r_hq_in: "본사 수정 (+)", r_hq_sale: "판매 수정", r_fix: "본사 조정",
@@ -82,7 +82,7 @@ const FR_I18N = {
     a_qty: "판매 수량", a_now: "지금 보유", a_blank: "판매가 없던 그룹은 비워 두면 0으로 저장돼요.", a_save: "저장", a_resave: "고쳐서 저장", a_recent: "최근 10일", a_qty_col: "판매 수량", a_input_col: "입력", a_today: "오늘", a_missing: "미입력",
     a_saved: "{date} 판매 수량을 저장했어요", a_future: "오늘 이후 날짜는 입력할 수 없어요", a_over: "{group}: 재고보다 많이 팔 수 없어요",
     s_got: "받은 장수", s_receive_btn: "수령 처리", s_receive_hint2: "도착한 카드를 그룹별로 세서 받은 장수를 적어요. 보낸 장수와 다르면 고쳐 적으면 본사에 차이가 표시돼요.", s_diff: "차이 {n}장", s_diff_toast: "수령 처리했어요. 보낸 장수와 {n}장 차이가 있어 본사에 표시했어요.",
-    soldout: "품절", d_soldout: "품절 그룹",
+    soldout: "품절", d_soldout: "품절 그룹", d_soldout_title: "품절 그룹 {n}개", d_soldout_sub: "매장에 남은 카드가 없어요. 기기에 채우려면 발주해 주세요.", d_missing_title: "어제 판매 미입력",
     c_blank: "모든 그룹의 장수를 적어요", r_count: "월 실사 반영",
   },
 };
@@ -1566,8 +1566,21 @@ function frRenderMyDash() {
   const todayDone = Boolean(fr.sales?.[store.id]?.[frDay()]);
   const yesterdayDone = Boolean(fr.sales?.[store.id]?.[frDay(-1)]);
   document.getElementById("main").innerHTML = `
-    ${soldOut.length ? `<p class="ohold">${esc(ft("d_soldout"))}: ${soldOut.map((id) => esc(frGroupName(id))).join(", ")} <button class="text-btn" type="button" data-menu="my-order">${ft("d_order")}</button></p>` : ""}
-    ${!yesterdayDone ? `<p class="ohold">${esc(ft("d_missing", { date: frDay(-1) }))} <button class="text-btn" type="button" data-menu="my-sales" data-fr-sales-day="${frDay(-1)}">${ft("d_enter_y")}</button></p>` : ""}
+    ${soldOut.length || !yesterdayDone ? `<div class="fr-alerts">
+      ${soldOut.length ? `<section class="fr-alert">
+        <div class="fr-alert-text"><b>${esc(ft("d_soldout_title", { n: soldOut.length }))}</b><span>${esc(ft("d_soldout_sub"))}</span></div>
+        <ul class="fr-alert-groups">${soldOut.map((id) => {
+          const image = frGroupImage(id);
+          const name = frGroupName(id);
+          return `<li>${image ? `<span class="fr-alert-face" style="background-image:url('${esc(image)}')"></span>` : `<span class="fr-alert-face is-empty">${esc(String(name).slice(0, 1))}</span>`}${esc(name)}</li>`;
+        }).join("")}</ul>
+        <button class="fr-alert-cta" type="button" data-menu="my-order">${ft("d_order")} ›</button>
+      </section>` : ""}
+      ${!yesterdayDone ? `<section class="fr-alert is-warn">
+        <div class="fr-alert-text"><b>${esc(ft("d_missing_title"))}</b><span>${esc(ft("d_missing", { date: frDay(-1) }))}</span></div>
+        <button class="fr-alert-cta" type="button" data-menu="my-sales" data-fr-sales-day="${frDay(-1)}">${ft("d_enter_y")} ›</button>
+      </section>` : ""}
+    </div>` : ""}
     <div class="stats">
       <div class="stat"><span>${ft("d_total")}</span><b>${esc(ft("n", { n: frNum(frStockTotal(store.id)) }))}</b></div>
       <div class="stat"><span>계약 기기</span><b>${frNum(store.devices || 0)}대</b></div>

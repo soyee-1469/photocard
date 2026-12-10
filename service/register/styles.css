@@ -2002,3 +2002,21 @@ select.need-pick { border-color: var(--accent, #cd313e); }
 .setup-form { display: grid; gap: 12px; }
 #profile-pick { padding: 0; background: none; border: 0; box-shadow: none; }
 .fr-since { display: block; font-size: 10px; }
+
+/* 가맹점 대시보드 상단 알림(2026-12-10): 한 줄 빨간 글씨 대신 카드형. 무엇이·왜·무엇을 할지 + 버튼 */
+.fr-alerts { display: grid; gap: 10px; }
+.fr-alert { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "text cta" "groups cta"; align-items: center; gap: 10px 16px; padding: 14px 16px 14px 18px; border-radius: 12px; background: rgba(255, 139, 139, 0.08); border: 1px solid rgba(255, 139, 139, 0.35); position: relative; overflow: hidden; }
+.fr-alert::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--danger); }
+.fr-alert.is-warn { background: rgba(255, 200, 87, 0.07); border-color: rgba(255, 200, 87, 0.3); grid-template-areas: "text cta"; }
+.fr-alert.is-warn::before { background: #ffc857; }
+.fr-alert-text { grid-area: text; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.fr-alert-text b { font-size: 15px; color: var(--danger); }
+.fr-alert.is-warn .fr-alert-text b { color: #ffc857; }
+.fr-alert-text span { font-size: 12px; color: var(--muted); }
+.fr-alert-groups { grid-area: groups; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fr-alert-groups li { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+.fr-alert-face { width: 26px; height: 26px; border-radius: 50%; background: #2a2a2e center / cover no-repeat; display: grid; place-items: center; font-size: 11px; color: var(--muted); filter: grayscale(1); opacity: .8; }
+.fr-alert-cta { grid-area: cta; height: 38px; padding: 0 16px; border: 0; border-radius: 10px; background: #fff; color: #111; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.fr-alert-cta:hover { background: #e9e9ec; }
+.fr-alert.is-warn .fr-alert-cta { background: transparent; color: var(--text); border: 1px solid var(--line); }
+.fr-alert.is-warn .fr-alert-cta:hover { background: var(--surface); }
