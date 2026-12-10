@@ -2307,3 +2307,6 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
 .obadge.pokai { background: rgba(167, 139, 250, 0.2); color: #c4b5fd; }
 .obadge.inbound { background: rgba(255, 196, 0, 0.16); color: #ffd36a; }
 .obadge.invoice { background: rgba(249, 115, 22, 0.2); color: #fdba74; }
+.fr-pokai-linked details summary { cursor: pointer; font-weight: 700; color: #fff; white-space: nowrap; }
+.fr-pokai-linked ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.fr-pokai-linked li { white-space: nowrap; }

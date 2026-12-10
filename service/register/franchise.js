@@ -742,7 +742,12 @@ function frRenderPokai(seg) {
       <table class="order-table fr-table">
         <thead><tr><th>결제번호</th><th>결제일</th><th class="num">금액</th><th>어느 발주 결제인지</th><th>메모</th><th></th></tr></thead>
         <tbody>${pays.map((pay) => `<tr><td class="id">${esc(pay.id)}</td><td>${esc(pay.on)}</td><td class="num"><b>${frKrw(pay.amount)}</b></td>
-          <td class="fr-pokai-linked">${pay.orderIds.length ? "" : `<span class="dim">—</span>`}${pay.orderIds.map((id) => { const order = fr.orders.find((item) => item.id === id); return `<a href="#" data-fr-open-order="${esc(id)}">${esc(id)}</a>${order ? `<small>${esc(frStoreName(order.franchiseId))} · ${frKrw(frPayShare(pay, order))}</small>` : ""}`; }).join("")}</td>
+          <td class="fr-pokai-linked">${(() => {
+            // 표에는 발주 수만 짧게(2026-12-10 사용자: 가맹점을 다 늘어놓아 표가 옆으로 길어졌다). 누르면 펼쳐서 본다.
+            if (!pay.orderIds.length) return `<span class="dim">—</span>`;
+            const items = pay.orderIds.map((id) => { const order = fr.orders.find((item) => item.id === id); return `<li><a href="#" data-fr-open-order="${esc(id)}">${esc(id)}</a>${order ? `<small>${esc(frStoreName(order.franchiseId))} · ${frKrw(frPayShare(pay, order))}</small>` : ""}</li>`; }).join("");
+            return `<details><summary>발주 ${pay.orderIds.length}건</summary><ul>${items}</ul></details>`;
+          })()}</td>
           <td>${pay.memo ? esc(pay.memo) : `<span class="dim">—</span>`}</td><td>${frUi.pokaiDelArm === pay.id ? `<button class="text-btn fr-bad" type="button" data-fr="pokai-del" data-id="${esc(pay.id)}">정말 삭제</button> <button class="text-btn" type="button" data-fr="pokai-del-cancel">그만두기</button>` : `<button class="text-btn" type="button" data-fr="pokai-del-arm" data-id="${esc(pay.id)}">삭제</button>`}</td></tr>`).join("") || `<tr><td class="empty" colspan="6">이 달에 적은 포카 결제가 없어요.</td></tr>`}</tbody>
       </table>
     </div>`;
