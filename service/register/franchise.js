@@ -2318,7 +2318,7 @@ function frMachineTile(store, machine, { on = false, attrs = "" } = {}) {
   const fc = machine.groupId ? frMachineForecast(store.id, machine) : null;
   const soonDays = fc?.daysLeft !== null && fc?.daysLeft !== undefined && fc.daysLeft <= 7 ? fc.daysLeft : null;
   const low = frMachineLow(machine, now) || (soonDays !== null && soonDays <= 5);
-  const badge = now <= 0 ? "비었음" : soonDays !== null ? (soonDays === 0 ? "오늘 빔" : `${soonDays}일 뒤 빔`) : low ? "부족" : "";
+  const badge = now <= 0 ? "품절" : soonDays !== null ? (soonDays === 0 ? "D-day <small>품절 예상</small>" : `D-${soonDays} <small>품절 예상</small>`) : low ? "부족" : "";
   const level = machine.groupId ? (cap ? Math.min(100, Math.round((now / cap) * 100)) : now > 0 ? 50 : 0) : 0;
   return `<div class="fr-mtile${on ? " on" : ""}${low ? " is-low" : ""}${machine.groupId ? "" : " is-empty"}" ${attrs} style="--lv:${level}%">
     <span class="fr-mtile-no">${machine.no}<small>${esc(machine.name || "")}</small></span>
@@ -2524,7 +2524,7 @@ function frRenderMyMachines() {
       const fc = frMachineForecast(store.id, machine);
       return `<div class="fr-mtile-cell">
         <button type="button" class="fr-mtile-btn" data-fr-m-pick="${machine.no}">${frMachineTile(store, machine, { on: machine.no === frUi.mPick })}</button>
-        ${machine.groupId ? `<button type="button" class="fr-mtile-order" data-fr="machine-order" data-no="${machine.no}">${esc(frGroupName(machine.groupId))} 추가 주문하기</button>
+        ${machine.groupId ? `<button type="button" class="fr-mtile-order" data-fr="machine-order" data-no="${machine.no}">추가 주문하기</button>
         <small class="fr-mtile-fc">${frForecastText(fc)}</small>` : ""}
       </div>`;
     }).join("") || `<p class="empty">계약 기기가 없어요.${owner ? " '매장 관리'에서 계약 기기 수를 정해요." : " 본사나 대표에게 계약 기기 수를 확인해 주세요."}</p>`}</div>

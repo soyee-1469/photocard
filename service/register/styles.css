@@ -2171,3 +2171,17 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
 .cal-sum small { margin-left: 8px; font-size: 12px; font-weight: 600; color: #c8c8cc; }
 /* 표 안의 사진 + 가수 이름은 한 줄로, 옆 숫자와 띄운다(2026-12-10: "방탄소년단5"처럼 붙어 보였다) */
 .fr-lines td .fr-who-line { white-space: nowrap; margin-right: 12px; }
+/* 기기 타일: 장수와 D-n 배지가 한 줄에(2026-12-10) */
+.fr-mtile-qty { flex-wrap: nowrap; white-space: nowrap; }
+.fr-mtile-qty em { padding: 2px 7px; font-size: 11px; white-space: nowrap; }
+.fr-mtile-qty em small { font-size: 10px; font-weight: 700; opacity: .75; }
+/* 기기 박스를 줄 폭에 맞춰 넓게(2026-12-10): 기기 수만큼 칸을 나눠 꽉 채운다 */
+.fr-mtile-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); max-width: none; }
+.fr-mtile-grid .fr-mtile { aspect-ratio: auto; min-height: 220px; padding: 16px; }
+.fr-mtile-grid .fr-mtile-face { width: 64px; height: 64px; }
+.fr-mtile-grid .fr-mtile-who b { font-size: 15px; }
+.fr-mtile-grid .fr-mtile-qty b { font-size: 26px; }
+.fr-mtile-grid .fr-mtile-qty em { font-size: 12px; padding: 3px 9px; }
+/* 기기는 4대 단위라 한 줄에 4개 꽉 차게(2026-12-10 사용자). 좁은 화면은 2개 */
+.fr-mtile-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 760px) { .fr-mtile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
