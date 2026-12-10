@@ -852,7 +852,7 @@ function frPaintLogin() {
       const pending = account && (account.status === "pending" || account.accountStatus === "pending");
       return `<button type="button" class="login-demo-id" data-login-demo="${esc(loginId)}" data-login-temp="${pending ? esc(account.tempPw || "") : ""}">${esc(loginId)}</button><small>${esc(label)}${pending ? ` · 초기 비번 ${esc(account.tempPw || "")}` : account?.pwHash ? " · 정한 비번" : ""}</small>`;
     };
-    demo.innerHTML = `<span class="dim">목업 아이디예요. 누르면 아이디가 채워지고, 첫 로그인 대기면 초기 비밀번호까지 채워 들어가요. 본사는 비밀번호를 확인하지 않아요.</span>
+    demo.innerHTML = `<span class="dim">예시 아이디예요. 누르면 바로 들어가요.</span>
       <span class="login-demo-row">${idBtn("admin", "본사")}</span>
       ${owners.map((owner) => {
         const stores = fr.franchises.filter((store) => store.ownerId === owner.id && FR_DEMO_IDS.includes(store.loginId));
@@ -1021,8 +1021,7 @@ function frDashSales() {
       ${card("매장 기기 판매", "salesQty", null, `<small class="dim">매장이 입력한 판매 장수</small>`)}
       ${card("고객 택배비", "shipFeeCount", (d) => frU(frNum(d.shipFeeTp), "TP"), `<small class="dim">앱 배송 요청 때 고객이 낸 택배비 · 뽑기 매출과 따로</small>`, "건")}
       ${card("가맹 발주", "frQty", (d) => frWonU(d.frAmount), `<small class="dim">이번 달 입금 확인 ${frKrw(m.frPaid)} · 미확인 ${frKrw(m.frAmount - m.frPaid)}</small>`)}
-    </div>
-    <p class="hint">지금은 이 브라우저 기록만 모은 숫자예요. 서버가 붙으면 실제 전체 숫자로 바뀌어요.</p>`;
+    </div>`;
 }
 // 최근 7일 잘 팔린 것(2026-12-09 사용자: 작게나마 사진도). 앱 상품은 가수 사진, 매장 그룹은 발주 설정의 그룹 사진.
 function frDashTop() {
@@ -1100,7 +1099,7 @@ function frDashMonthly() {
       <thead><tr><th>월</th><th>앱 뽑기 장수</th><th>앱 뽑기 (TP)</th><th>가맹 발주 장수</th><th>가맹 발주 금액</th><th>기기 판매 장수</th></tr></thead>
       <tbody>${rows.map((row) => `<tr class="${row.month === month ? "on" : ""}"><td class="id">${row.month}</td><td class="num">${frNum(row.appQty)}</td><td class="num">${frNum(row.appTp)}</td><td class="num">${frNum(row.frQty)}</td><td class="num">${frKrw(row.frAmount)}</td><td class="num">${frNum(row.salesQty)}</td></tr>`).join("")}</tbody>
     </table></div>
-    <p class="hint">앱 매출은 TP(1 TP = 1원), 가맹 발주는 발주일 기준이에요. 지금은 이 브라우저 기록만 집계돼요.</p>`;
+    <p class="hint">앱 매출은 TP(1 TP = 1원), 가맹 발주는 발주일 기준이에요.</p>`;
 }
 
 /* ---------- 본사: 가맹점 관리 ---------- */
@@ -1183,7 +1182,7 @@ function frOwnerDetail(owner) {
             </select>
           </label>
         </div>
-        ${temp ? `<p class="fr-temp"><b>초기 비밀번호: <code>${esc(temp)}</code></b> · 로그인 주소 ${esc(frLoginLink())}<br><small>대표에게 아이디 · 주소 · 초기 비밀번호를 알려 주세요. 이 화면을 떠나면 다시 볼 수 없어요. 대표는 처음 로그인할 때 새 비밀번호와 본인 정보를 넣어요. (목업이라 실제로 저장·발송하지 않아요)</small></p>` : ""}
+        ${temp ? `<p class="fr-temp"><b>초기 비밀번호: <code>${esc(temp)}</code></b> · 로그인 주소 ${esc(frLoginLink())}<br><small>대표에게 아이디 · 주소 · 초기 비밀번호를 알려 주세요. 이 화면을 떠나면 다시 볼 수 없어요. 대표는 처음 로그인할 때 새 비밀번호와 본인 정보를 넣어요.</small></p>` : ""}
         ${frUi.pwLink[owner.id] ? `<p class="fr-temp"><b>${esc(owner.email)}(으)로 보냈어요</b> · ${esc(frUi.pwLink[owner.id])}</p>` : ""}
         <div class="ochips">
           <button class="text-btn" type="button" data-fr="owner-pw">${owner.status === "pending" ? "초기 비밀번호 다시 만들기" : "비밀번호 초기화 (초기 비밀번호 새로 만들기)"}</button>
@@ -2811,7 +2810,7 @@ function frRenderSalesCal() {
         <span class="cal-sum dev"><i>매장 기기 판매</i><b>${frU(frNum(m.salesQty), "장")}</b></span>
       </div>
     </div>
-    <p class="hint">칸의 숫자는 장수예요. 앱 = 앱 뽑기 · 가맹 = 가맹 발주(발주일 기준) · 기기 = 매장이 입력한 판매. 금액은 위 합계와 날짜를 누르면 나와요. 지금은 이 브라우저 기록만 모은 숫자예요.</p>
+    <p class="hint">칸의 숫자는 장수예요. 앱 = 앱 뽑기 · 가맹 = 가맹 발주(발주일 기준) · 기기 = 매장이 입력한 판매. 금액은 위 합계와 날짜를 누르면 나와요.</p>
     ${cal}
     <section class="cal-detail">${detail}</section>`;
 }
@@ -3110,7 +3109,7 @@ document.addEventListener("click", (event) => {
     if (!owner) return;
     if (!frEmailOk(owner.email)) { toast("계약자 이메일을 먼저 넣어 주세요"); return; }
     frUi.pwLink[owner.id] = frNow();
-    toast(`로그인 주소와 초기 비밀번호를 ${owner.email}(으)로 보냈어요 (목업)`);
+    toast(`로그인 주소와 초기 비밀번호를 ${owner.email}(으)로 보냈어요`);
     frRerender();
     return;
   }

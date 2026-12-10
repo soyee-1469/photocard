@@ -198,7 +198,7 @@ function renderPopularScreen() {
           </tr>`).join("")}</tbody>
       </table>
     </div>
-    <p class="hint">지금 숫자는 <b>이 브라우저에서 손님 앱을 쓴 기록</b>만이에요. 실제 손님 전체 수치는 서버가 붙어야 모여요.
+    <p class="hint">
       ${DEV_TOOLS ? `<button type="button" class="text-btn" data-insight-demo>예시 숫자 채우기</button>
       <button type="button" class="text-btn" data-insight-clear>집계 지우기</button>` : ""}</p>`;
 }

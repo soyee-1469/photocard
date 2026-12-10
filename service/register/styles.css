@@ -2361,3 +2361,6 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
 @media (max-width: 760px) { .dash-sales { grid-template-columns: 1fr !important; } }
 .fee-cell { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .fee-cell .fee-tp small { font-weight: 500; color: var(--muted); }
+/* 표 칸(td)은 table-cell 그대로 두고 안쪽만 가로 정렬(2026-12-10: td에 flex를 줘서 줄이 어긋났다) */
+.fee-td { text-align: center; vertical-align: middle; }
+.fee-td .fee-cell { justify-content: center; }

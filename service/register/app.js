@@ -725,7 +725,7 @@ function renderPackList() {
       <div class="actions">
         <button class="text-btn" id="open-trash" type="button">삭제목록 ${trashedPacks().length}</button>
         ${DEV_TOOLS ? `<button class="text-btn" id="reset" type="button">처음 목록</button>` : ""}
-        <button class="save" id="save" type="button">이 브라우저에 저장</button>
+        <button class="save" id="save" type="button">저장</button>
         <button class="save" id="add-pack" type="button">+ 새 상품 등록</button>
       </div>
     </div>
@@ -811,7 +811,7 @@ function packTabs(item) {
       </div>
       <div class="actions">
         <button class="text-btn" type="button" data-trash-pack="${escapeAttr(item.id)}">삭제</button>
-        <button class="save" id="save" type="button">이 브라우저에 저장</button>
+        <button class="save" id="save" type="button">저장</button>
       </div>
     </div>
     <div class="pack-tabs">
@@ -1199,7 +1199,7 @@ function renderDisplay() {
       <h2>배너</h2>
       <div class="actions">
         ${DEV_TOOLS ? `<button class="text-btn" id="reset" type="button">처음 목록</button>` : ""}
-        <button class="save" id="save" type="button">이 브라우저에 저장</button>
+        <button class="save" id="save" type="button">저장</button>
       </div>
     </div>
     <section class="banner-block">
@@ -1735,7 +1735,7 @@ function renderOrders() {
       <td class="who">${escapeAttr(order.receiver || "—")}<small>${escapeAttr(order.place || "—")}</small></td>
       <td class="num">${cardCount(order)}장</td>
       <td>${shortDay(order.requestedOn)}</td>
-      <td class="num fee-cell">${shipFeeHtml(order)}</td>
+      <td class="fee-td"><span class="fee-cell">${shipFeeHtml(order)}</span></td>
       <td class="ship">${ship}</td>
       <td>${orderBadgeHtml(order)}</td>
     </tr>`;
@@ -2082,7 +2082,7 @@ function renderCategory() {
       </div>
       <div class="actions">
         <button class="text-btn" id="delete-category" type="button">삭제</button>
-        <button class="save" id="save" type="button">이 브라우저에 저장</button>
+        <button class="save" id="save" type="button">저장</button>
       </div>
     </div>
     <p class="hint">가수를 등록할 때 앨범 이름과 자켓도 같이 올려요. 이 가수 상품 ${productCount}개.</p>
@@ -2373,7 +2373,7 @@ function renderCardList() {
     <div class="form-head">
       <div><button type="button" class="text-btn" data-card-artist-page="${escapeAttr(cardArtistId)}">← ${escapeAttr(artistName(cardArtistId))}</button></div>
       <div class="actions">
-        <button class="save" id="save" type="button">이 브라우저에 저장</button>
+        <button class="save" id="save" type="button">저장</button>
       </div>
     </div>
     <div class="grid fields">
@@ -2702,7 +2702,7 @@ function renderPolicy() {
       </table>
       <button class="text-btn" id="add-zone" type="button">국가 추가</button>
     </section>
-    <button class="save" id="save-policy" type="button">이 브라우저에 저장</button>
+    <button class="save" id="save-policy" type="button">저장</button>
     <section class="policy-block">
       <h3>시세·환율</h3>
       <p class="hint">상품 가격은 TP(원화 1:1)로 고정이에요. 여기 값은 앱의 "≈ ₩ · $" 보조 표기와 TOTT 참고 환율에만 써요. API 주소를 넣으면 앱이 5분마다 받아오고, 비어 있으면 아래 기본값을 써요. 응답 형식: {"tottKrw": 60.39, "usdKrw": 1400, "at": "ISO 시각"}</p>
@@ -2897,7 +2897,7 @@ function renderBundles() {
     <div class="form-head">
       <h2>판매 상품</h2>
       <div class="actions">
-        <button class="save" id="save" type="button">이 브라우저에 저장</button>
+        <button class="save" id="save" type="button">저장</button>
       </div>
     </div>
     <p class="hint">가수마다 일반·레어 상품이 자동으로 생겨요. 줄을 누르면 가격·판매·노출을 고치고, 왼쪽 ⠿를 잡고 끌어서 순서를 바꿔요.</p>
@@ -3498,12 +3498,12 @@ document.body.addEventListener("click", (event) => {
   }
   if (event.target.id === "save-policy") {
     savePolicy();
-    toast("배송 정책을 이 브라우저에 저장했다");
+    toast("배송 정책을 저장했어요");
     return;
   }
   if (event.target.id === "save-rates") {
     saveRatesConfig();
-    toast("시세 설정을 이 브라우저에 저장했다");
+    toast("시세 설정을 저장했어요");
     return;
   }
   if (event.target.closest("[data-order-fee-set]")) {
