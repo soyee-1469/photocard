@@ -2353,3 +2353,7 @@ td .fr-who-line, label .fr-who-line, .fr-receipt .fr-who-line, .fr-shipsum .fr-w
   .osteps > :not(.ostep) { display: none; }
   .ostep { min-height: 52px; }
 }
+/* 가로 스크롤은 되게 두고 스크롤 막대는 숨긴다(2026-12-10 사용자). 세로 스크롤 막대는 그대로. */
+.table-wrap, .ad-phones, .osteps, .osteps-row, .side-nav, #main table, #detail table, .ochips, .fr-chips { scrollbar-width: none; -ms-overflow-style: none; }
+.table-wrap::-webkit-scrollbar, .ad-phones::-webkit-scrollbar, .osteps::-webkit-scrollbar, .osteps-row::-webkit-scrollbar, #main table::-webkit-scrollbar, #detail table::-webkit-scrollbar, .ochips::-webkit-scrollbar, .fr-chips::-webkit-scrollbar { display: none; }
+*::-webkit-scrollbar:horizontal { height: 0; display: none; }
