@@ -1570,17 +1570,17 @@ function frMonthDays(month) {
 
 function frRenderSales() {
   const stores = fr.franchises.filter((store) => !frUi.salesStore || store.id === frUi.salesStore);
-  const rows = frMonthDays(frUi.salesMonth).flatMap((date) => stores.map((store) => ({ date, store, entry: fr.sales?.[store.id]?.[date], key: `${store.id}:${date}` })));
+  // 입력한 날만 보인다(2026-12-10 사용자: 미입력 줄은 빼기). 최근 날짜가 위.
+  const rows = frMonthDays(frUi.salesMonth).flatMap((date) => stores.map((store) => ({ date, store, entry: fr.sales?.[store.id]?.[date], key: `${store.id}:${date}` }))).filter((row) => row.entry).sort((a, b) => b.date.localeCompare(a.date));
   const done = rows.filter((row) => row.entry);
   const sum = done.reduce((acc, row) => ({ qty: acc.qty + frSalesTotals(row.entry).qty }), { qty: 0 });
   if (!rows.some((row) => row.key === frUi.salesKey)) frUi.salesKey = done[0]?.key || "";
   const body = rows.map((row) => {
     const t = frSalesTotals(row.entry);
-    const today = row.date === frDay();
-    return `<tr class="${row.key === frUi.salesKey ? "on" : ""}${!row.entry && !today ? " is-exc" : ""}" data-fr-pick-sales="${esc(row.key)}">
+    return `<tr class="${row.key === frUi.salesKey ? "on" : ""}" data-fr-pick-sales="${esc(row.key)}">
       <td>${esc(row.date.slice(5))}</td><td>${esc(row.store.name)}</td>
       <td class="num">${row.entry ? `${t.qty}장` : "—"}</td>
-      <td>${row.entry ? esc(row.entry.at.slice(5)) : today ? `<span class="obadge">오늘</span>` : `<span class="obadge warn">미입력</span>`}</td>
+      <td>${esc(row.entry.at.slice(5))}</td>
     </tr>`;
   }).join("");
   document.getElementById("main").innerHTML = `
