@@ -985,10 +985,9 @@ function frDashSales() {
     const pct = Math.round(((now - before) / before) * 100);
     return `<em class="${pct >= 0 ? "dash-up" : "dash-down"}">지난달 같은 기간보다 ${pct >= 0 ? "▲" : "▼"} ${Math.abs(pct)}%</em>`;
   };
-  const range = `${Number(month.slice(5))}/1~${Number(today.slice(5, 7))}/${Number(today.slice(8))}`;
   // 장수가 크게, 금액은 그 아래 작은 줄(2026-12-10 사용자).
   const card = (label, key, fmt, day, extra = "", amt = "") => `<div class="stat dash-sale">
-      <span>${label} <small class="dim">(${range})</small></span>
+      <span>${label}</span>
       <b>${fmt(m[key])}</b>${amt ? `<small class="dash-amt">${amt}</small>` : ""}
       <p class="dash-days"><span>오늘 ${day(t)}</span><span>어제 ${day(y)}</span></p>
       ${change(m[key], p[key])}${extra}

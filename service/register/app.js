@@ -2152,13 +2152,12 @@ function renderDash() {
         ${todos.length ? todoButtons(todos) : `<p class="todo-none">지금 처리할 일이 없어요.</p>`}
       </section>
       <section class="dash-col">
-        <div class="dash-h"><h3>② 어제·오늘 매출</h3><button class="text-btn" type="button" data-menu="sales-cal">달력으로 보기 ›</button></div>
+        <div class="dash-h"><h3>② 이번 달 현황 <small class="dim">${Number(frDay().slice(5, 7))}/1~${Number(frDay().slice(5, 7))}/${Number(frDay().slice(8))} 합계 · 카드 아래는 오늘 · 어제</small></h3><button class="text-btn" type="button" data-menu="sales-cal">달력으로 보기 ›</button></div>
         ${frDashSales()}
       </section>
       <section class="dash-col dash-warn">
         <h3>③ 본사 재고 경고</h3>
         ${hqWarn.length ? todoButtons(hqWarn) : `<p class="todo-none">재고가 0장인 상품이 없어요.</p>`}
-        <p class="hint">매장 재고 부족은 가맹점이 보고 발주해요. 서버가 붙으면 가맹점에 메일·문자로 알려요.</p>
       </section>
       <section class="dash-col">
         <h3>④ 최근 7일 잘 팔린 것</h3>
