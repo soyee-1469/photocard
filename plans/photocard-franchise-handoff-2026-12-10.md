@@ -36,7 +36,7 @@
 |---|---|---|---|
 | 매출 달력 (메뉴 없음 · 대시보드 '달력으로 보기') | `25-hq-sales-calendar` | 날짜마다 앱 뽑기(금액 · 장수), 가맹 발주 금액, 매장 기기 판매 장수 | 앱 뽑기 결제(`photocard-db-plan.md`), `franchise_orders`, `franchise_sales_daily` |
 | 가맹점 발주 관리 | `20-hq-orders` | 발주 목록 + 오른쪽 상세. 단계별 버튼(아래 3장) | `franchise_orders`, `franchise_order_lines` |
-| 가맹점 발주 관리 > 포카아이 결제 | (탭) | 본사가 포카아이에 낸 돈을 결제 한 건씩 적고, 묶을 발주를 체크(선택). 위에 **한 달 합계**: 가맹 발주 금액 − 포카아이 결제 − 배송비 = 이번 달 남은 돈 | `supplier_payments`, `supplier_payment_orders` |
+| 가맹점 발주 관리 > 포카 결제 | (탭) | 본사가 포카에 낸 돈을 결제 한 건씩 적고, 묶을 발주를 체크(선택). 위에 **한 달 합계**: 가맹 발주 금액 − 포카 결제 − 배송비 = 이번 달 남은 돈 | `supplier_payments`, `supplier_payment_orders` |
 | 가맹점 관리 | `21-hq-franchises` | 가맹 대표 계약(아이디 + 초기 비밀번호 발급), 계약 기기 수(4대 단위), 계정 멈춤, 비밀번호 초기화 | `profiles`, `franchises` |
 | 매장 재고 | `22-hq-store-stock` | 매장별 그룹 재고, 본사가 직접 고치기(사유 필수) | `franchise_stock`, `franchise_stock_moves` |
 | 기기 판매 | `23-hq-device-sales` | 매장별 · 날짜별 판매 장수, 미입력 날짜 | `franchise_sales_daily` |
@@ -156,16 +156,16 @@ franchises ─< franchise_stock / franchise_stock_moves / franchise_sales_daily
 
 | 변경 | 내용 |
 |---|---|
-| `franchise_orders.supplier_ordered_on` | **date**. 포카아이 주문 단계에서 본사가 **주문일**을 고른다(기본 오늘, 미래 불가). 예전엔 버튼 누른 날로 자동 |
+| `franchise_orders.supplier_ordered_on` | **date**. 포카 주문 단계에서 본사가 **주문일**을 고른다(기본 오늘, 미래 불가). 예전엔 버튼 누른 날로 자동 |
 | `franchise_orders.swap_memo` | **삭제**. 본사 재고와 교환 기능을 뺐다(수기 관리) |
 | `franchise_order_lines.qty_defect`, `qty_keep`, `qty_sub` | **삭제**. 검수 때 그룹별 **보낼 장수** 한 칸만 적는다 → `qty_received` = `qty_shipped` |
 | `franchise_order_machines` (새 테이블) | `order_id`, `machine_no`, `machine_name`, `group_id`, `qty`. 매장이 기기별로 적은 발주 계획. **본사는 보지 않는다**(본사는 lines의 그룹 합계만 보고 보낸다). 매장 수령 때 기기별 넣을 장수의 기본값으로 쓴다 |
 
 매장 수령 처리: 기기별 넣은 장수를 적는다(기본값 = 기기별 발주 계획, 남으면 같은 가수 기기 중 빈 자리가 많은 기기). 그 가수를 넣은 기기가 없는 그룹은 그룹 재고로만 받는다. 저장하면 `franchise_machine_fills`(source `order`) + `franchise_stock` 증가 + `order.status = done`.
 
-### 2.6.1 `supplier_payments` · `supplier_payment_orders` (포카아이 결제) — 새로 추가
+### 2.6.1 `supplier_payments` · `supplier_payment_orders` (포카 결제) — 새로 추가
 
-본사가 포카아이에 낸 돈. 발주 하나만 따로 낼 수도, **여러 가맹점 발주를 한 번에** 낼 수도 있어서 발주 칸이 아니라 결제를 따로 둔다.
+본사가 포카에 낸 돈. 발주 하나만 따로 낼 수도, **여러 가맹점 발주를 한 번에** 낼 수도 있어서 발주 칸이 아니라 결제를 따로 둔다.
 
 | 테이블 · 컬럼 | 타입 | 설명 |
 |---|---|---|
@@ -175,9 +175,9 @@ franchises ─< franchise_stock / franchise_stock_moves / franchise_sales_daily
 | `memo`, `created_by`, `created_at` | | |
 | `supplier_payment_orders` | (`payment_id`, `order_id`) PK | 이 결제로 주문한 발주. **0개여도 된다**(한 달 합계만 볼 때) |
 
-- 저장할 때 '체크한 포카아이에 주문하기 발주를 주문 완료로 같이 넘기기'(기본 켬)면 `prep_step confirmed → supplier`, 주문일 = 결제일.
-- 발주 상세의 포카아이 주문 단계에도 '포카아이 결제 금액(이 발주만 따로 냈을 때)' 칸이 있다. 적으면 그 발주 하나만 묶은 결제가 생긴다.
-- **한 달 합계(화면 위 숫자):** 가맹 발주 금액(그달 발주일 · 확인한 발주) − 포카아이 결제(그달 결제일) − 배송비(그달 출고일) = 이번 달 남은 돈. 결제한 달과 발주한 달이 어긋날 수 있는 단순 합계다.
+- 저장할 때 '체크한 포카에 주문하기 발주를 주문 완료로 같이 넘기기'(기본 켬)면 `prep_step confirmed → supplier`, 주문일 = 결제일.
+- 발주 상세의 포카 주문 단계에도 '포카 결제 금액(이 발주만 따로 냈을 때)' 칸이 있다. 적으면 그 발주 하나만 묶은 결제가 생긴다.
+- **한 달 합계(화면 위 숫자):** 가맹 발주 금액(그달 발주일 · 확인한 발주) − 포카 결제(그달 결제일) − 배송비(그달 출고일) = 이번 달 남은 돈. 결제한 달과 발주한 달이 어긋날 수 있는 단순 합계다.
 - **발주별 이익(묶었을 때만):** 발주의 매입 몫 = 결제 금액 × 그 발주 금액 ÷ 묶은 발주 금액 합(그룹마다 단가가 달라 장수가 아니라 금액 비율). 이익 = 발주 금액 − 매입 몫 − 배송비. 발주 상세에 보인다.
 - 세금 · 인건비 같은 회사 전체 순수익은 다루지 않는다(회계 쪽).
 
@@ -204,7 +204,7 @@ franchises ─< franchise_stock / franchise_stock_moves / franchise_sales_daily
 | status | prep_step | 본사 단계 탭 = 할 일 | 가맹 화면 | 다음으로 넘기는 버튼 |
 |---|---|---|---|---|
 | `requested` | | 발주 확인 | 발주 신청 | 확인(수량 고침 가능) / 반려 |
-| `waiting` | `confirmed` | 포카아이 주문 | 발주 대기 | 공급사 주문 완료(주문일 · 메모) |
+| `waiting` | `confirmed` | 포카 주문 | 발주 대기 | 공급사 주문 완료(주문일 · 메모) |
 | `waiting` | `supplier` | 본사 입고 대기 | 발주 대기 | 카드 도착 · 검수 완료: 그룹별 **가맹점 주문(보기) · 본사가 받은 장수(`receipt.arrived`) · 가맹점에 보낼 장수(`receipt.got`)**. 보낼 장수는 받은 장수(주문까지)로 자동 채움 |
 | `waiting` | `received` | 송장 입력 대기 | 발주 대기 | 송장 입력 → 배송중. **입금 확인이 있어야 함** |
 | `shipped` | | 배송중 | 배송중 | 매장이 기기별로 넣고 수령 처리 |
