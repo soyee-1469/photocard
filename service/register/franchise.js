@@ -2407,8 +2407,8 @@ function frRenderMyOrder() {
           ${ok ? `<span class="fr-pick-price">${esc(ft("o_per", { price: frKrw(frPrice(machine.groupId)) }))}</span>
           <span class="dim fr-fill-note">${frForecastText(fc)}</span>
           <div class="fr-fill-btns">
-            ${fc?.suggest ? `<button class="text-btn fr-fill-btn" type="button" data-fr="qty-set" data-group="${key}" data-qty="${fc.suggest}">추천 +${frNum(fc.suggest)}장 <small>2주치</small></button>` : ""}
-            ${need ? `<button class="text-btn fr-fill-btn is-soft" type="button" data-fr="qty-set" data-group="${key}" data-qty="${need}">가득 +${frNum(need)}장</button>` : !fc?.suggest ? `<span class="dim fr-fill-note">${Number(machine.cap) ? "가득 차 있어요" : "최대 장수를 정하면 가득 채우기를 추천해요"}</span>` : ""}
+            ${fc?.suggest ? `<button class="text-btn fr-fill-btn" type="button" data-fr="qty-set" data-group="${key}" data-qty="${fc.suggest}">추천 +${frNum(fc.suggest)}장 <small>${fc.suggest === need ? "가득 채움" : "2주치"}</small></button>` : ""}
+            ${need && need !== fc?.suggest ? `<button class="text-btn fr-fill-btn is-soft" type="button" data-fr="qty-set" data-group="${key}" data-qty="${need}">가득 +${frNum(need)}장</button>` : !fc?.suggest ? `<span class="dim fr-fill-note">${Number(machine.cap) ? "가득 차 있어요" : "최대 장수를 정하면 가득 채우기를 추천해요"}</span>` : ""}
           </div>
           <div class="fr-stepper">
             <button class="text-btn" type="button" data-fr="qty" data-group="${key}" data-delta="-10" aria-label="-10">−10</button>
@@ -2656,6 +2656,7 @@ function frMachineLow(machine, now) { return Boolean(machine.groupId) && now <= 
 function frMachineNeed(machine, now) { return Number(machine.cap) ? Math.max(0, Number(machine.cap) - now) : 0; }
 // 소진 예측(2026-12-10): 최근 14일 마감 기록의 판매 합 ÷ 그 기간 일수 = 하루 평균. 남은 장수 ÷ 하루 평균 = 며칠 뒤 빔.
 // 추천 발주 = 2주치(하루 평균 × 14) − 지금 남은. 최대 장수를 정했으면 가득 찰 만큼까지만.
+// 추천이 가득(최대 − 남은)과 같으면 버튼은 하나만 '추천 +N장 가득 채움'으로 보인다(2026-12-11 사용자: 같은 숫자 두 개가 헷갈림).
 const FR_COVER_DAYS = 14;
 function frMachineForecast(storeId, machine) {
   if (!machine?.groupId) return null;
