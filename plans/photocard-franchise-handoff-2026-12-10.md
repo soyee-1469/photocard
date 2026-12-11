@@ -1,5 +1,7 @@
 # 가맹 관리자 개발 전달: 화면 + DB 구조 (2026-12-10)
 
+> **지난 문서다.** 최신은 `photocard-franchise-handoff-2026-12-11.md` (판매 장수 입력 방식, 초대 링크, 공지 · 계약 · 가수 요청 · 자동 수령 반영).
+
 이 문서가 **가맹(본사 · 가맹 대표 · 매장) 쪽 최신 기준**이다. `photocard-db-franchise-2026-12-04.md`는 배경 설명(운영 구조, 발주 흐름, 입금 · 부족분 처리 상세)용으로만 보고, 내용이 다르면 이 문서를 따른다.
 
 - **화면:** https://photocard-kappa-nine.vercel.app/service/register/ (코드 `service/register/franchise.js`)

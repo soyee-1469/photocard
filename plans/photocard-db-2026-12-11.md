@@ -25,7 +25,7 @@
             products ─< product_packs >─ packs
             intake_batches ─< intake_rows        app_purchases (앱 판매용 매입, 신규)
 
-[본사 계정]  profiles(role=super_admin | admin | franchise) ─< hq_permissions (신규)
+[본사 계정]  profiles(role=super_admin | admin | franchise_owner) ─< hq_permissions (신규)
 
 [가맹]      profiles(대표) ─< franchises(매장) ─< franchise_machines ─< franchise_machine_days
                                               ─< franchise_orders ─< franchise_order_lines
@@ -69,7 +69,7 @@
 |---|---|---|
 | `super_admin` | 본사 최고 관리자 (admin) | 전부. **본사 계정 관리는 이 역할만** |
 | `admin` | 본사 직원 (staff01 등) | 대시보드 + `hq_permissions`에 있는 영역만 |
-| `franchise` | 가맹 대표 | 자기 매장들 |
+| `franchise_owner` | 가맹 대표 | 자기 매장들 |
 | (매장 계정) | 매장 직원 | `franchises.login_id`로 로그인. 자기 매장만 |
 | `user` | 앱 손님 | 앱 |
 
@@ -83,6 +83,7 @@
 
 - `money`가 없으면: 앱 매입 기록, 포카 결제, 대시보드의 앱 매입 금액을 **API에서 내려 주지 않는다** (화면에서 숨기는 것만으로는 안 됨).
 - 계정 생성: 아이디 + 권한을 정하면 `pending`. **초대 링크**(7일, 한 번만)로 직원이 비밀번호를 정하면 `active`. 본사는 비밀번호를 모른다. 잊으면 새 링크(이전 링크·비밀번호 무효).
+- **가맹 대표 · 매장 계정도 같은 초대 링크 방식이다** (12-10 문서의 '초기 비밀번호 발급'을 대신한다). `profiles.invite_token_hash`, `invite_expires_at` (매장 계정은 `franchises`에 같은 칸).
 - 지금 대시보드는 권한과 상관없이 모두 본다. 가맹 입금액·택배비는 `money` 없이도 보인다 (미정, 9장).
 
 ---
@@ -350,7 +351,7 @@
 |---|---|
 | `fr.groups[]` {id, ko, unitPrice, orderable, checkedOn, appArtistId} | franchise_groups |
 | `fr.franchises[]` (+ `machines[]` {no, name, groupId, price, cap}) | franchises, franchise_machines |
-| `fr.owners[]` (+ `contract` {signedOn, start, end, memo, files}) | profiles(role=franchise), franchise_contracts |
+| `fr.owners[]` (+ `contract` {signedOn, start, end, memo, files}) | profiles(role=franchise_owner), franchise_contracts |
 | `fr.hqUsers[]` {loginId, name, status, perms[], invite} | profiles(role=admin), hq_permissions |
 | `fr.orders[]` (+ `lines[]`, `machines[]`, `receipt`, `storeGot`, `shipTo`, `autoReceived`) | franchise_orders, _lines, _order_machines |
 | `fr.machineDays[store][date]` {at, m: {no: {groupId, price, fill, sold, count}}} | franchise_machine_days |
