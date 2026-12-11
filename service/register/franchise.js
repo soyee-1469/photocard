@@ -3960,7 +3960,7 @@ function frMachineLongCard(store, machine, date) {
   const late = row.since && frDayAfter(row.since) < date;
   const soldVal = frUi.mDraft?.[frMDraftKey("sold", machine.no)] ?? (row.has ? row.sold : "");
   const countVal = frUi.mDraft?.[frMDraftKey("count", machine.no)] ?? (row.count ?? "");
-  const countOpen = due || row.count !== null || frUi.mCountOpen?.[machine.no] || countVal !== "";
+  const countOpen = row.count !== null || frUi.mCountOpen?.[machine.no] || countVal !== ""; // 확인할 때가 돼도 칸을 저절로 열지 않는다(2026-12-11)
   const fc = frMachineForecast(store.id, machine);
   const soonDays = fc?.daysLeft !== null && fc?.daysLeft !== undefined && fc.daysLeft <= FR_SOON_DAYS ? fc.daysLeft : null;
   // 상태 색(2026-12-11 요청서): 품절 · 3일 이내 = 빨강, 4~14일 = 주황. 14일은 주문~배송 기간(FR_SOON_DAYS) 그대로.
@@ -3974,10 +3974,9 @@ function frMachineLongCard(store, machine, date) {
     ["직전 마감", row.since ? `${md(row.since)} · ${frNum(row.prev)}장` : `${frNum(row.prev)}장`],
     ...(row.fill ? [["이후 입고", `+${frNum(row.fill)}장`]] : []),
     ["일평균 판매", fc ? `${frAvgText(fc.avg)}장 <small>(최근 ${fc.span}일)</small>` : "—"],
-    ["예상 소진", !fc ? "기록 부족" : fc.daysLeft === null ? "감소 없음" : fc.daysLeft <= 0 ? "오늘" : `약 ${fc.daysLeft}일 후`],
-  ];
+  ]; // '예상 소진'은 카드 머리의 'D-n 품절 예상'과 같아서 뺐다(2026-12-11 사용자)
   const lv = cap ? Math.min(100, Math.round((inside / cap) * 100)) : 0;
-  const countState = row.count !== null ? `<span class="fr-mc3-ok">${md(date)} 입력</span>` : due ? `<span class="fr-mc3-due">미확인${last ? ` · 마지막 확인 ${md(last)} (${frDaysBetween(last, date)}일 전)` : ""}</span>` : `<span class="dim">마지막 확인 ${md(last)}</span>`;
+  const countState = row.count !== null ? `<span class="fr-mc3-ok">${md(date)} 입력</span>` : !last ? `<span class="dim">확인 기록 없음</span>` : due ? `<span class="fr-mc3-due">확인할 때예요 · 마지막 ${md(last)}</span>` : `<span class="dim">마지막 확인 ${md(last)}</span>`;
   return `<article class="fr-mc2 fr-mc3${frUi.mPick === machine.no ? " is-pick" : ""}${frUi.mFocusNos?.includes(machine.no) ? " is-focus" : ""}" data-fr-mday="${machine.no}" data-prev="${row.prev}" data-fill="${row.fill}" data-price="${price}" data-cap="${cap}" data-saved="${row.has ? Number(row.sold) : ""}">
     <div class="fr-mc3-top"><header class="fr-mc3-head">
       ${frFace(machine.groupId, "fr-mc3-face")}
@@ -4001,9 +4000,9 @@ function frMachineLongCard(store, machine, date) {
       </section>
     </div>
     <div class="fr-mc3-count${due && row.count === null ? " is-due" : ""}">
-      <span class="fr-mc3-lbl">실물 재고 <small class="dim">(기기에 남은 재고)</small></span>
+      <span class="fr-mc3-lbl" title="마감(저장)할 때 같이 저장돼요. 저장하면 남은 재고를 이 숫자로 맞추고, 예상과의 차이는 재고 기록에 남아요.">실물 재고 <small class="dim">(기기에 남은 재고)</small> <i class="fr-info" aria-hidden="true">i</i></span>
       ${countState}
-      ${countOpen ? `<span class="fr-mc3-countin"><input type="number" min="0" step="1" inputmode="numeric" data-fr-m-count="${machine.no}" value="${esc(countVal)}" placeholder="장수" aria-label="${esc(frMachineLabel(machine))} 실물 재고" /><small class="dim">장</small></span><p class="fr-mc2-diff" data-fr-mc2-diff></p><p class="fr-mc3-counthint">마감(저장)할 때 같이 저장돼요. 저장하면 남은 재고를 이 숫자로 맞추고, 예상과의 차이는 재고 기록에 남아요.</p>` : `<button type="button" class="text-btn fr-mc3-countbtn" data-fr-m-countopen="${machine.no}">실물 재고 입력</button>`}
+      ${countOpen ? `<span class="fr-mc3-countin"><input type="number" min="0" step="1" inputmode="numeric" data-fr-m-count="${machine.no}" value="${esc(countVal)}" placeholder="장수" aria-label="${esc(frMachineLabel(machine))} 실물 재고" /><small class="dim">장</small></span><p class="fr-mc2-diff" data-fr-mc2-diff></p>` : `<button type="button" class="text-btn fr-mc3-countbtn" data-fr-m-countopen="${machine.no}">실물 재고 입력</button>`}
     </div>
     <footer class="fr-mc3-foot">
       <details class="fr-mc2-log fr-mc3-log"${frUi.mLogMachine === machine.no ? " open" : ""}><summary><svg class="fr-mc3-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>최근 판매 기록 <small class="dim">7회</small></summary>${frMachineSalesLog(store, machine)}</details>
@@ -4053,6 +4052,7 @@ function frRenderMyMachines() {
     <div class="fr-mtop fr-mtop2">
       <label class="fr-mtop-date">마감 날짜${UI.dateRow(`<input type="date" data-fr-m-date value="${esc(date)}" max="${frDay()}" />`, day?.at ? UI.chip(`마감 ${String(day.at).slice(11, 16)}`, "done", "fr-date-state") : UI.chip("마감 전", "", "fr-date-state"))}</label>
       ${""/* 위쪽 '판매량 입력 n / N대' 게이지는 아래 마감 바의 '입력 완료 n / N대'와 같아서 뺐다(2026-12-11 사용자) */}
+      ${active.length ? `<p class="fr-mtop-hint">실물 재고는 센 날만 적어요. 마감할 때 같이 저장되고, 남은 재고를 그 숫자로 맞춰요.</p>` : ""}
     </div>
     ${machines.length ? `<div class="fr-mview-row">${focus ? `<span class="fr-mfocus-note">${focus === "watch" ? "주의 기기" : FR_MLEVEL[focus].label} ${focused.length}대 표시 중 <button class="text-btn" type="button" data-fr-mfocus="">해제</button></span>` : ""}${frMViewSeg()}</div>` : ""}
     ${frMView() === "list" && machines.length ? `<div class="fr-mlist fr-mlist-day${frUi.mConfirmMissing ? " is-confirm" : ""}">
