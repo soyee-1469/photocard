@@ -20,7 +20,7 @@ let draft = null;
 let cardKey = "";
 let cardView = "home";
 let orderFilter = "all";
-let orderView = "ship"; // ship(배송 주문) | purchase(뽑기 결제)
+let orderView = "purchase"; // purchase(뽑기 결제) | ship(배송 주문) | cal(달력) — 2026-12-11 사용자: 뽑기 결제를 앞으로, 달력 추가
 let regionFilter = "all";
 let countryFilter = "";
 let dateFrom = "";
@@ -962,7 +962,7 @@ function renderPackSale(item) {
   return `
     ${packTabs(item)}
     <div class="grid">
-      <label>메인 노출
+      <label>노출 상태
         <select data-field="listed">
           <option value="1" ${item.home ? "selected" : ""}>노출</option>
           <option value="0" ${item.home ? "" : "selected"}>미노출</option>
@@ -1674,21 +1674,100 @@ function orderSegment() {
   const purchaseCount = orders.filter((order) => order.kind === "purchase").length;
   return `
     <div class="oseg" role="tablist">
-      <button type="button" role="tab" class="${orderView === "ship" ? "on" : ""}" data-order-view="ship">배송 주문 <b>${shipCount}</b></button>
       <button type="button" role="tab" class="${orderView === "purchase" ? "on" : ""}" data-order-view="purchase">뽑기 결제 <b>${purchaseCount}</b></button>
+      <button type="button" role="tab" class="${orderView === "ship" ? "on" : ""}" data-order-view="ship">배송 주문 <b>${shipCount}</b></button>
+      <button type="button" role="tab" class="${orderView === "cal" ? "on" : ""}" data-order-view="cal">달력</button>
     </div>`;
 }
 
+// 뽑기에서 나온 카드(2026-12-11 사용자: 상품에서 나온 아이돌 카드 명 노출) — 사진 + P번호 + 멤버. 3장 넘으면 '외 N장'.
+// 배송 주문 목록의 카드 칸(2026-12-11 사용자: 여러 장을 한 번에 배송할 수 있어 사진을 늘어놓으면 안 된다)
+// → 총 장수 + 그룹별 장수만 한 줄로(예: 12장 · 트와이스 7 · 방탄소년단 5). 카드 하나하나는 오른쪽 상세에서 본다.
+function shipCardsCell(order) {
+  const total = cardCount(order);
+  const by = new Map();
+  (order.cards || []).forEach((card) => { const key = card.artist || "기타"; by.set(key, (by.get(key) || 0) + 1); });
+  const groups = [...by.entries()].sort((a, b) => b[1] - a[1]);
+  const text = groups.slice(0, 2).map(([name, n]) => `${escapeAttr(name)} ${n}`).join(" · ") + (groups.length > 2 ? ` 외 ${groups.length - 2}그룹` : "");
+  return `<b>${total}장</b>${text ? `<small class="dim">${text}</small>` : ""}`;
+}
+function purchaseCardsCell(order) {
+  const cards = order.cards || [];
+  if (!cards.length) return `<span class="dim">—</span>`;
+  const one = (card) => `<span class="pu-card">${card.front ? `<img src="${escapeAttr(cardImgSrc(card.front))}" alt="" loading="lazy" />` : ""}<span>${card.code ? `<b class="mono">${escapeAttr(card.code)}</b> ` : ""}${escapeAttr(card.member || card.artist || "")}</span></span>`;
+  return `${cards.slice(0, 3).map(one).join("")}${cards.length > 3 ? `<small class="dim">외 ${cards.length - 3}장</small>` : ""}`;
+}
+// 앱 주문 관리 › 달력(2026-12-11 사용자): 날짜마다 앱 뽑기 장수 · TP와 배송 신청 건수. 날짜를 누르면 그날 뽑기 결제가 아래에 나온다.
+let orderCalMonth = "";
+let orderCalDay = "";
+function renderOrderCalendar() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (!orderCalMonth) orderCalMonth = today.slice(0, 7);
+  const purchases = orders.filter((order) => order.kind === "purchase");
+  const ships = orders.filter(isShipOrder);
+  const dayOf = (order) => String(order.purchasedOn || order.requestedOn || order.createdAt || "").slice(0, 10);
+  const shipDay = (order) => String(order.requestedOn || order.createdAt || "").slice(0, 10);
+  const [y, m] = orderCalMonth.split("-").map(Number);
+  const first = new Date(y, m - 1, 1).getDay();
+  const days = new Date(y, m, 0).getDate();
+  const cells = [];
+  for (let i = 0; i < first; i += 1) cells.push(`<div class="ocal-cell is-blank"></div>`);
+  let monthQty = 0, monthTp = 0, monthShip = 0;
+  for (let d = 1; d <= days; d += 1) {
+    const day = `${orderCalMonth}-${String(d).padStart(2, "0")}`;
+    const list = purchases.filter((order) => dayOf(order) === day);
+    const qty = list.reduce((sum, order) => sum + Number(order.count || (order.cards || []).length || 0), 0);
+    const tp = list.reduce((sum, order) => sum + (Number.isFinite(order.price) ? order.price : 0), 0);
+    const ship = ships.filter((order) => shipDay(order) === day).length;
+    monthQty += qty; monthTp += tp; monthShip += ship;
+    cells.push(`<button type="button" class="ocal-cell${day === orderCalDay ? " on" : ""}${day === today ? " is-today" : ""}" data-ocal-day="${day}">
+      <span class="ocal-d">${d}</span>
+      ${qty ? `<span class="ocal-l">뽑기 <b>${qty}장</b></span><span class="ocal-l dim">${tp.toLocaleString("ko-KR")}TP</span>` : ""}
+      ${ship ? `<span class="ocal-l is-ship">배송 ${ship}건</span>` : ""}
+    </button>`);
+  }
+  const pick = orderCalDay.startsWith(orderCalMonth) ? purchases.filter((order) => dayOf(order) === orderCalDay) : [];
+  const pickShip = orderCalDay.startsWith(orderCalMonth) ? ships.filter((order) => shipDay(order) === orderCalDay) : [];
+  document.getElementById("main").innerHTML = `
+    <div class="form-head ohead">${orderSegment()}</div>
+    <div class="ocal-top">
+      <button type="button" class="text-btn" data-ocal-move="-1" aria-label="이전 달">‹</button>
+      <b>${y}년 ${m}월</b>
+      <button type="button" class="text-btn" data-ocal-move="1" aria-label="다음 달">›</button>
+      <span class="dim">이번 달 뽑기 <b>${monthQty}장</b> · ${monthTp.toLocaleString("ko-KR")}TP · 배송 신청 ${monthShip}건</span>
+    </div>
+    <div class="ocal-week">${["일", "월", "화", "수", "목", "금", "토"].map((w) => `<span>${w}</span>`).join("")}</div>
+    <div class="ocal-grid">${cells.join("")}</div>
+    ${orderCalDay ? `<h3 class="ocal-h">${Number(orderCalDay.slice(5, 7))}월 ${Number(orderCalDay.slice(8))}일 <small class="dim">뽑기 ${pick.length}건 · 배송 신청 ${pickShip.length}건</small></h3>
+    <div class="table-wrap"><table class="order-table is-purchase">
+      <thead><tr>${["번호", "구매일", "상품", "나온 카드", "장수", "금액"].map((label) => `<th>${label}</th>`).join("")}</tr></thead>
+      <tbody>${pick.map((order) => `<tr><td class="id">${escapeAttr(order.id)}</td><td>${shortDay(order.purchasedOn)}</td><td>${escapeAttr(order.productName || order.album || "상품")}</td><td class="pu-cards">${purchaseCardsCell(order)}</td><td class="num">${order.count || (order.cards || []).length}장</td><td class="num">${Number.isFinite(order.price) ? `${order.price.toLocaleString("ko-KR")}TP` : "—"}</td></tr>`).join("") || `<tr><td class="empty" colspan="6">이날 뽑기 결제가 없어요.</td></tr>`}</tbody>
+    </table></div>` : `<p class="hint">날짜를 누르면 그날 뽑기 결제가 아래에 나와요.</p>`}`;
+  document.getElementById("detail").innerHTML = "";
+}
+document.addEventListener("click", (event) => {
+  if (screen !== "orders" || orderView !== "cal") return;
+  const day = event.target.closest("[data-ocal-day]");
+  if (day) { orderCalDay = orderCalDay === day.dataset.ocalDay ? "" : day.dataset.ocalDay; render(); return; }
+  const move = event.target.closest("[data-ocal-move]");
+  if (move) {
+    const [y, m] = orderCalMonth.split("-").map(Number);
+    const next = new Date(y, m - 1 + Number(move.dataset.ocalMove), 1);
+    orderCalMonth = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
+    orderCalDay = "";
+    render();
+  }
+});
 function renderPurchaseOrders(rows) {
-  const body = rows.map((order) => `<tr class="${order.id === orderId ? "on" : ""}" data-order="${escapeAttr(order.id)}"><td class="id">${escapeAttr(order.id)}</td><td>${shortDay(order.purchasedOn)}</td><td>${escapeAttr(order.productName || order.album || "상품")}</td><td class="num">${order.count || cardCount(order)}장</td><td class="num">${escapeAttr(orderAmount(order))}</td></tr>`).join("");
+  const body = rows.map((order) => `<tr class="${order.id === orderId ? "on" : ""}" data-order="${escapeAttr(order.id)}"><td class="id">${escapeAttr(order.id)}</td><td>${shortDay(order.purchasedOn)}</td><td>${escapeAttr(order.productName || order.album || "상품")}</td><td class="pu-cards">${purchaseCardsCell(order)}</td><td class="num">${order.count || cardCount(order)}장</td><td class="num">${escapeAttr(orderAmount(order))}</td></tr>`).join("");
   document.getElementById("main").innerHTML = `
     <div class="form-head ohead">${orderSegment()}</div>
     <p class="otodo"><b>뽑기 결제</b> TP 결제 기록이에요. 처리할 일은 없고 확인용이에요. 배송 처리는 배송 주문 탭에서 해요.</p>
     ${orderFilterBar()}
     <div class="table-wrap">
       <table class="order-table is-purchase">
-        <thead><tr>${["번호", "구매일", "상품", "장수", "금액"].map((label) => `<th>${label}</th>`).join("")}</tr></thead>
-        <tbody>${body || `<tr><td class="empty" colspan="5">이 조건의 결제 기록이 없어요.</td></tr>`}</tbody>
+        <thead><tr>${["번호", "구매일", "상품", "나온 카드", "장수", "금액"].map((label) => `<th>${label}</th>`).join("")}</tr></thead>
+        <tbody>${body || `<tr><td class="empty" colspan="6">이 조건의 결제 기록이 없어요.</td></tr>`}</tbody>
       </table>
     </div>`;
   const selected = rows.find((order) => order.id === orderId);
@@ -1699,6 +1778,7 @@ function renderOrders() {
   captureBulkDraft();
   const rows = orders.filter(orderVisible);
   if (!rows.some((order) => order.id === orderId)) orderId = rows[0]?.id || "";
+  if (orderView === "cal") { renderOrderCalendar(); return; }
   if (orderView === "purchase") {
     renderPurchaseOrders(rows);
     return;
@@ -1740,7 +1820,7 @@ function renderOrders() {
       <td>${check}</td>
       <td class="id">${escapeAttr(order.id)}</td>
       <td class="who">${escapeAttr(order.receiver || "—")}<small>${escapeAttr(order.place || "—")}</small></td>
-      <td class="num">${cardCount(order)}장</td>
+      <td class="ship-cards">${shipCardsCell(order)}</td>
       <td>${shortDay(order.requestedOn)}</td>
       <td class="fee-td"><span class="fee-cell">${shipFeeHtml(order)}</span></td>
       <td class="ship">${ship}</td>
@@ -2980,8 +3060,8 @@ function paintNav() {
   paintNavGroups();
   const layout = document.getElementById("layout");
   // 가맹 화면(franchise.js) 중 오른쪽 상세가 있는 화면은 주문관리와 같은 배치를 쓴다.
-  const orderScreen = screen === "orders" || frHasPanel(screen);
-  layout.classList.toggle("is-wide", screen === "dash" || screen === "policy" || screen === "banner" || screen === "pack" || screen === "bundles" || screen === "intake" || screen === "popular" || screen === "trash" || screen === "draw-rule" || screen === "app-display" || (screen === "cards" && (cardView === "list" || cardView === "home" || cardView === "artist")) || (frOwns(screen) && !frHasPanel(screen)));
+  const orderScreen = (screen === "orders" && orderView !== "cal") || frHasPanel(screen);
+  layout.classList.toggle("is-wide", (screen === "orders" && orderView === "cal") || screen === "dash" || screen === "policy" || screen === "banner" || screen === "pack" || screen === "bundles" || screen === "intake" || screen === "popular" || screen === "trash" || screen === "draw-rule" || screen === "app-display" || (screen === "cards" && (cardView === "list" || cardView === "home" || cardView === "artist")) || (frOwns(screen) && !frHasPanel(screen)));
   layout.classList.toggle("is-orders", orderScreen);
   const detail = document.getElementById("detail");
   detail.hidden = !orderScreen;

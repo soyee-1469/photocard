@@ -1865,6 +1865,8 @@ function frRenderStores() {
       <td>${stores.length ? stores.map((st) => esc(st.name)).join(", ") : `<span class="dim">아직 없음</span>`}</td>
       <td class="num">${frNum(stores.reduce((n, st) => n + Number(st.devices || 0), 0))}대</td>
       <td>${esc(item.phone || "—")}</td>
+      <td>${esc(item.createdOn || "—")}</td>
+      <td>${item.contract?.signedOn ? esc(item.contract.signedOn) : `<span class="dim">안 적음</span>`}</td>
       <td>${esc(item.lastLogin || "—")}</td>
     </tr>`;
   }).join("");
@@ -1878,8 +1880,8 @@ function frRenderStores() {
     </div>
     <div class="table-wrap">
       <table class="order-table fr-table">
-        <thead><tr><th>가맹 대표</th><th>아이디</th><th>계정</th><th>매장</th><th>계약 기기</th><th>연락처</th><th>최종 접속</th></tr></thead>
-        <tbody>${rows || `<tr><td class="empty" colspan="7">가맹 계약이 없어요.</td></tr>`}</tbody>
+        <thead><tr><th>가맹 대표</th><th>아이디</th><th>계정</th><th>매장</th><th>계약 기기</th><th>연락처</th><th>등록일</th><th>계약일</th><th>최종 접속</th></tr></thead>
+        <tbody>${rows || `<tr><td class="empty" colspan="9">가맹 계약이 없어요.</td></tr>`}</tbody>
       </table>
     </div>`;
 }
@@ -1944,7 +1946,7 @@ function frOwnerDetail(owner) {
           ${owner.status === "pending" && frEmailOk(owner.email) ? `<button class="text-btn" type="button" data-fr="pw-link">이메일로 초대 링크 보내기</button>` : ""}
         </div>
         <dl>
-          <div><dt>아이디 만든 날</dt><dd>${esc(owner.createdOn || "—")}</dd></div>
+          <div><dt title="관리자에 등록한 날">등록일</dt><dd>${esc(owner.createdOn || "—")}</dd></div>
           <div><dt>최종 접속</dt><dd>${esc(owner.lastLogin || "—")}</dd></div>
         </dl>
         ${frContractBox(owner)}
@@ -1952,11 +1954,11 @@ function frOwnerDetail(owner) {
       <div class="fr-part fr-part-wide">
         <h4>매장 <small>${stores.length}곳 · 매장과 매장 아이디는 대표가 만들어요. 본사는 계약 기기 수를 정해요</small></h4>
         <div class="table-wrap"><table class="order-table fr-table">
-          <thead><tr><th>매장</th><th>매장 아이디</th><th>매장 계정</th><th>계약 기기 <small>4대 단위</small></th><th>운영</th><th>매장 최종 접속</th><th></th></tr></thead>
+          <thead><tr><th>매장</th><th>매장 아이디</th><th>매장 계정</th><th>계약 기기 <small>4대 단위</small></th><th>매장 운영</th><th>매장 최종 접속</th><th></th></tr></thead>
           <tbody>${stores.map((store) => `<tr>
             <td class="id">${esc(store.name)}</td><td>${esc(store.loginId || "—")}</td><td>${frStoreAccountText(store)}</td>
             <td><select data-fr-owner-store-devices="${esc(store.id)}">${deviceOptions(store)}</select></td>
-            <td>${store.status === "active" ? "운영 중" : `<span class="fr-bad">멈춤</span>`}</td>
+            <td><select data-fr-owner-store-status="${esc(store.id)}" aria-label="${esc(store.name)} 운영 상태"><option value="active" ${store.status !== "inactive" ? "selected" : ""}>운영 중</option><option value="inactive" ${store.status === "inactive" ? "selected" : ""}>멈춤 (로그인 막기)</option></select></td>
             <td>${esc(store.lastLogin || "—")}</td>
             <td><button class="text-btn" type="button" data-fr-goto-store="${esc(store.id)}">매장 정보 ›</button></td></tr>`).join("") || `<tr><td class="empty" colspan="7">대표가 아직 매장을 만들지 않았어요.</td></tr>`}</tbody>
         </table></div>
@@ -4659,6 +4661,12 @@ document.addEventListener("change", (event) => {
     if (frUi.mFrom > frUi.mTo) [frUi.mFrom, frUi.mTo] = [frUi.mTo, frUi.mFrom];
     frUi.mRange = "custom";
     render();
+    return;
+  }
+  if (target.dataset.frOwnerStoreStatus !== undefined) {
+    // 매장별 운영 멈춤(2026-12-11 사용자): 멈추면 그 매장 아이디로 로그인할 수 없다(대표 · 다른 매장은 그대로).
+    const store = frStore(target.dataset.frOwnerStoreStatus);
+    if (store) { store.status = target.value; frSave(); toast(target.value === "inactive" ? `${store.name}을(를) 멈췄어요. 이 매장 아이디로 로그인할 수 없어요` : `${store.name}을(를) 다시 운영해요`); frRerender(); }
     return;
   }
   if (target.dataset.frOwnerStoreDevices !== undefined) {
