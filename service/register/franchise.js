@@ -1670,6 +1670,7 @@ function frDashTodos() {
     item(count("received"), "송장 입력 대기", "검수한 가맹 발주 카드를 포장하고 송장을 적어 보내요", 'data-menu="fr-orders" data-fr-step="received"'),
     ...diffOrders.map((order) => ({ ...item(frShortAmount(order) ? frKrw(frShortAmount(order)) : `${frReceiveDiff(order)}장`, "부족분 처리 필요", `${frStoreName(order.franchiseId)} ${order.id} · 환불·추가 발송·차감 중 무엇으로 처리했는지 적어요`, `data-menu="fr-orders" data-fr-open-order="${esc(order.id)}"`, true, false) })),
     item(missing.length, "어제 판매 미입력", missing.map((store) => store.name).join(", "), 'data-menu="fr-sales"'),
+    (() => { const open = frArtistReqGroups().filter((g) => g.open.length); return item(open.length, "가수 요청", open.slice(0, 3).map((g) => `${g.name} (${g.open.length}곳)`).join(" · ") + " · 오픈하면 모든 매장이 발주해요", 'data-menu="fr-supply"', false, false); })(),
     ...(() => {
       const due = (fr.owners || []).filter((owner) => owner.status !== "inactive").map((owner) => ({ owner, st: frContractState(owner) })).filter(({ st }) => st && (st.expired || st.soon));
       return due.length ? [item(due.length, "계약 만료 예정", due.map(({ owner, st }) => `${owner.name || owner.loginId} ${st.expired ? `만료 ${-st.left}일 지남` : `D-${st.left}`}`).join(" · "), `data-menu="fr-stores" data-fr-open-owner="${esc(due[0].owner.id)}"`, due.some(({ st }) => st.expired), false)] : [];
@@ -2574,6 +2575,129 @@ function frAppArtistName(artist) {
   const name = typeof artistName === "function" ? artistName(artist.id) : "";
   return name && name !== "미분류" ? name : (artist.nameKo || artist.name || "");
 }
+/* ---------- 가수 요청(2026-12-11 사용자: 발주 목록에 없는 가수는 매장이 요청 → 본사가 확인 후 오픈, 오픈은 모든 매장에) ----------
+   fr.artistReqs = [{ id, storeId, name, memo, at, by, status: "open" | "done" | "no", reason, groupId, doneAt }]
+   본사는 같은 이름 요청을 한 줄로 묶어 본다. 오픈 = 그룹(공급가) 열기 + 전체 매장 공지. 어려움 = 요청한 매장에만 공지. */
+function frArtistReqs() { if (!Array.isArray(fr.artistReqs)) fr.artistReqs = []; return fr.artistReqs; }
+function frReqKey(name) { return String(name || "").trim().toLowerCase().replace(/\s+/g, ""); }
+function frArtistReqGroups() {
+  const map = new Map();
+  frArtistReqs().forEach((req) => {
+    const key = frReqKey(req.name);
+    if (!map.has(key)) map.set(key, { key, name: req.name.trim(), open: [], closed: [] });
+    (req.status === "open" ? map.get(key).open : map.get(key).closed).push(req);
+  });
+  return [...map.values()].sort((a, b) => b.open.length - a.open.length || String(b.open[0]?.at || "").localeCompare(String(a.open[0]?.at || "")));
+}
+// 이름으로 이미 있는 발주 그룹 / 앱 가수를 찾는다.
+function frReqMatch(name) {
+  const key = frReqKey(name);
+  const group = (fr.groups || []).find((item) => [item.ko, frGroupName(item.id), item.appArtistId ? frAppArtistName(frAppArtists().find((a) => a.id === item.appArtistId)) : ""].some((v) => v && frReqKey(v) === key));
+  if (group) return { group };
+  const artist = frAppArtists().find((item) => [frAppArtistName(item), item.name, item.nameKo, item.nameEn, item.id].some((v) => v && frReqKey(v) === key));
+  return artist ? { artist } : {};
+}
+function frArtistReqBlock(store) {
+  const mine = frArtistReqs().filter((req) => req.storeId === store.id).slice(-5).reverse();
+  const tone = { open: ["검토 중", "prep"], done: ["오픈됨", "done"], no: ["어려움", "bad"] };
+  const list = mine.length ? `<ul class="fr-areq-mine">${mine.map((req) => `<li><b>${esc(req.name)}</b>${UI.chip(tone[req.status][0], tone[req.status][1])}<small class="dim">${esc(String(req.at).slice(5, 10).replace("-", "/"))} 요청${req.status === "no" && req.reason ? ` · ${esc(req.reason)}` : ""}${req.status === "done" ? " · 기기 ⚙ 설정에서 고를 수 있어요" : ""}</small></li>`).join("")}</ul>` : "";
+  const form = frUi.areqOpen ? `<div class="fr-areq-form">
+      <label>가수 이름<input data-fr-areq-name maxlength="30" placeholder="예: 아이브, NewJeans" /></label>
+      <label>메모 <small class="dim">선택</small><input data-fr-areq-memo maxlength="80" placeholder="예: 손님 문의가 많아요" /></label>
+      <div class="ochips"><button class="text-btn" type="button" data-fr-areq="cancel">취소</button><button class="save" type="button" data-fr-areq="send">요청 보내기</button></div>
+    </div>` : "";
+  return `<section class="fr-areq" id="fr-areq">
+    <div class="fr-areq-cta"><span>원하는 가수가 없나요? <small class="dim">본사가 확인한 뒤 열면 모든 매장이 발주할 수 있어요</small></span>${frUi.areqOpen ? "" : `<button class="text-btn" type="button" data-fr-areq="open">가수 요청하기</button>`}</div>
+    ${form}${list}
+  </section>`;
+}
+function frArtistReqHq() {
+  const groups = frArtistReqGroups();
+  const open = groups.filter((g) => g.open.length);
+  const done = frArtistReqs().filter((req) => req.status !== "open").slice(-6).reverse();
+  if (!open.length && !done.length) return "";
+  const rows = open.map((g) => {
+    const m = frReqMatch(g.name);
+    const where = m.group ? `발주 그룹 '${esc(frGroupName(m.group.id))}'${m.group.orderable ? " · 이미 받는 중" : " · 멈춤"}` : m.artist ? "앱 가수에 있음" : "앱에 없음 · 새 그룹으로";
+    const price = m.group?.unitPrice || "";
+    const k = esc(g.key);
+    return `<tr>
+      <td class="fr-areq-name"><b>${esc(g.name)}</b><small class="dim">${where}</small></td>
+      <td>${g.open.map((req) => `${esc(frStoreName(req.storeId))}${req.memo ? ` <small class="dim">· ${esc(req.memo)}</small>` : ""}`).join("<br>")}</td>
+      <td>${esc(String(g.open[0].at).slice(0, 10))}</td>
+      <td><div class="fr-areq-act">
+        <input type="number" min="0" data-fr-areq-price="${k}" value="${esc(price)}" placeholder="공급가 (1장당)" aria-label="공급가 (원, 1장당)" />
+        <button class="save" type="button" data-fr-areq-ok="${k}">오픈</button>
+        <input data-fr-areq-reason="${k}" placeholder="어려운 이유" aria-label="어려운 이유" />
+        <button class="text-btn" type="button" data-fr-areq-no="${k}">어려움</button>
+      </div></td>
+    </tr>`;
+  }).join("");
+  return `<section class="policy-block fr-areq-hq">
+    <h3>가수 요청 <small class="dim">${open.length ? `${open.length}건 · 오픈하면 모든 매장이 발주할 수 있고, 전체 매장에 공지가 가요` : "처리할 요청이 없어요"}</small></h3>
+    ${rows ? `<div class="table-wrap"><table class="zone-table"><thead><tr><th>가수</th><th>요청 매장</th><th>요청일</th><th>처리</th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
+    ${done.length ? `<details class="fr-areq-done"><summary>처리한 요청 ${done.length}건</summary><ul>${done.map((req) => `<li>${esc(req.name)} · ${esc(frStoreName(req.storeId))} · ${req.status === "done" ? "오픈" : `어려움${req.reason ? ` (${esc(req.reason)})` : ""}`} · ${esc(String(req.doneAt || "").slice(0, 10))}</li>`).join("")}</ul></details>` : ""}
+  </section>`;
+}
+function frReqNotice(to, type, title, body) {
+  if (!Array.isArray(fr.notices)) fr.notices = [];
+  fr.notices.push({ id: `n-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, from: "hq", type, title, body, to, at: frNow(), author: frWhoLabel(), readBy: {}, readWho: {} });
+}
+document.addEventListener("click", (event) => {
+  const t = event.target;
+  const a = t.closest("[data-fr-areq]");
+  if (a) {
+    const kind = a.dataset.frAreq;
+    if (kind === "goto") { frUi.areqOpen = true; screen = "my-order"; render(); setTimeout(() => { document.getElementById("fr-areq")?.scrollIntoView({ block: "center" }); document.querySelector("[data-fr-areq-name]")?.focus(); }, 0); return; }
+    if (kind === "open") { frUi.areqOpen = true; render(); setTimeout(() => document.querySelector("[data-fr-areq-name]")?.focus(), 0); return; }
+    if (kind === "cancel") { frUi.areqOpen = false; render(); return; }
+    if (kind === "send") {
+      const store = frMe();
+      const name = (document.querySelector("[data-fr-areq-name]")?.value || "").trim();
+      const memo = (document.querySelector("[data-fr-areq-memo]")?.value || "").trim();
+      if (!store) return;
+      if (!name) { toast("가수 이름을 적어 주세요"); return; }
+      const m = frReqMatch(name);
+      if (m.group?.orderable) { toast(`${frGroupName(m.group.id)}은(는) 이미 발주할 수 있어요. 기기 ⚙ 설정에서 골라 주세요`); return; }
+      if (frArtistReqs().some((req) => req.storeId === store.id && req.status === "open" && frReqKey(req.name) === frReqKey(name))) { toast("이미 요청한 가수예요. 본사가 확인하고 있어요"); return; }
+      frArtistReqs().push({ id: `ar-${Date.now().toString(36)}`, storeId: store.id, name, memo, at: frNow(), by: frWhoLabel(), status: "open", reason: "", groupId: "", doneAt: "" });
+      frUi.areqOpen = false;
+      toast(`${name} 요청을 보냈어요. 본사가 확인하면 공지로 알려 드려요`);
+      frRerender();
+    }
+    return;
+  }
+  const ok = t.closest("[data-fr-areq-ok]");
+  const no = t.closest("[data-fr-areq-no]");
+  if (!ok && !no) return;
+  const key = (ok || no).dataset[ok ? "frAreqOk" : "frAreqNo"];
+  const g = frArtistReqGroups().find((item) => item.key === key);
+  if (!g || !g.open.length) return;
+  if (ok) {
+    const price = Number(document.querySelector(`[data-fr-areq-price="${CSS.escape(key)}"]`)?.value || 0);
+    if (!price) { toast("공급가를 넣어야 오픈할 수 있어요"); return; }
+    const m = frReqMatch(g.name);
+    let group = m.group;
+    if (!group) {
+      const id = m.artist && !frGroup(m.artist.id) ? m.artist.id : `g-${Date.now().toString(36)}`;
+      group = { id, ko: m.artist ? frAppArtistName(m.artist) : g.name, unitPrice: price, orderable: true, checkedOn: frDay(), appArtistId: m.artist?.id || "", image: "" };
+      fr.groups.push(group);
+    }
+    Object.assign(group, { unitPrice: price, orderable: true, checkedOn: frDay() });
+    delete group.pendingOpen;
+    g.open.forEach((req) => Object.assign(req, { status: "done", groupId: group.id, doneAt: frNow() }));
+    const name = frGroupName(group.id);
+    frReqNotice("all", "normal", `${name} 발주를 받아요`, `매장 요청으로 ${name}을(를) 발주 그룹에 열었어요.\n공급가 ${frNum(price)}원 (1장당)\n기기 ⚙ 설정 › 가수에서 고르면 발주할 수 있어요.`);
+    toast(`${name}을(를) 열었어요 · 모든 매장에 공지를 보냈어요`);
+  } else {
+    const reason = (document.querySelector(`[data-fr-areq-reason="${CSS.escape(key)}"]`)?.value || "").trim();
+    if (!reason) { toast("어려운 이유를 적어 주세요. 요청한 매장에 그대로 보여요"); return; }
+    g.open.forEach((req) => Object.assign(req, { status: "no", reason, doneAt: frNow() }));
+    frReqNotice([...new Set(g.open.map((req) => req.storeId))], "normal", `요청하신 ${g.name}은(는) 지금 어려워요`, reason);
+    toast("요청한 매장에 공지로 알렸어요");
+  }
+  frRerender();
+});
 function frRenderSupply() {
   const open = frUi.supplyEdit || "";
   const editRow = (group, used, stores) => `<tr class="fr-sup-edit"><td colspan="4">
@@ -2626,6 +2750,7 @@ function frRenderSupply() {
       <p class="hint">추가한 뒤 줄을 눌러 사진을 넣어요. 처음엔 발주를 받지 않는 상태(멈춤)로 생겨요.</p>`
     : `<button class="text-btn" type="button" data-fr-sup-add="open">+ 앱에 없는 그룹 추가</button>`;
   document.getElementById("main").innerHTML = `
+    ${frArtistReqHq()}
     <section class="policy-block">
       <h3>발주 그룹 <small class="dim">앱 가수 기준</small></h3>
       <p class="hint">앱에서 스캔 입고로 생긴 가수가 그대로 나와요. 가맹점에 팔 가수만 스위치를 켜고 공급가(매장에 받는 1장 값)를 넣어요. 포카에 물건이 없으면 꺼요.</p>
@@ -3058,6 +3183,7 @@ function frRenderMyOrder() {
     ${Number(fr.orderDay || 0) ? `<p class="hint fr-warn">${esc(ft("o_cycle", { day: FR_WD[frLang()][fr.orderDay - 1] }))}</p>` : ""}
     ${grid}
     ${!byMachine && off.length ? `<p class="hint">${esc(ft("o_off", { list: off.map(frGroupName).join(", ") }))}</p>` : ""}
+    ${frArtistReqBlock(store)}
     <section class="policy-block fr-ship">
       <h3>${ft("o_ship")} <small class="dim">${ft(ship.changed ? "o_ship_changed" : "o_ship_default")}</small></h3>
       ${ship.editing ? `
@@ -3547,7 +3673,7 @@ function frMachineDayCards(store, date) {
       </dl>
       <div class="fr-mday-inputs">
         <label><span>판매 장수 <small class="dim">매일 · 카운터에서</small></span><input type="number" min="0" step="1" inputmode="numeric" data-fr-m-sold="${machine.no}" value="${row.has ? row.sold : ""}" placeholder="0" /></label>
-        <label><span>실제 남은 <small class="${due ? "fr-bad" : "dim"}">${due ? (last ? `${frDaysBetween(last, date)}일째 안 셈 · 세어 주세요` : "아직 안 셈 · 세어 주세요") : "주 1회 · 채울 때"}</small></span><input type="number" min="0" step="1" inputmode="numeric" class="${due ? "fr-due" : ""}" data-fr-m-count="${machine.no}" value="${row.count !== null ? row.count : ""}" placeholder="셌을 때만" /></label>
+        <label><span>실물 재고 (기기에 남은 재고) <small class="dim">${due ? (last ? `미확인 · 마지막 확인 ${frDaysBetween(last, date)}일 전` : "미확인") : "주 1회 · 채울 때"}</small></span><input type="number" min="0" step="1" inputmode="numeric" class="${due ? "fr-due" : ""}" data-fr-m-count="${machine.no}" value="${row.count !== null ? row.count : ""}" placeholder="셌을 때만" /></label>
       </div>
       <div class="fr-mday-out" data-fr-mday-out></div>
     </article>`;
@@ -3578,10 +3704,14 @@ function frPaintMachineDay() {
     if (leftEl) leftEl.textContent = frNum(calc);
     if (barEl) { const lv = cap ? Math.min(100, Math.round((calc / cap) * 100)) : 0; barEl.style.width = `${lv}%`; barEl.dataset.tone = frBarTone(calc, lv, cap); }
     // 판매 0장과 미입력을 다르게: 빈 칸 = 미입력(빨간 칩), 0 = '0장 입력'
-    if (stateEl) stateEl.innerHTML = n === null ? UI.chip(ft("m_not")) : UI.chip(ft("m_entered", { n: frNum(n) }), "done");
+    // 상태(2026-12-11 요청서): 미입력(회색) · 입력함-저장 전(파랑) · 마감 완료(초록, 저장된 값과 같을 때만).
+    const saved = card.dataset.saved === undefined || card.dataset.saved === "" ? null : Number(card.dataset.saved);
+    if (stateEl) stateEl.innerHTML = n === null ? UI.chip(ft("m_not")) : saved !== null && saved === n ? UI.chip("마감 완료", "done") : UI.chip(`${frNum(n)}장 · 저장 전`, "prep");
+    const noteEl = card.querySelector("[data-fr-mc3-note]");
+    if (noteEl) noteEl.innerHTML = frUi.mClamp?.[frMDraftKey("sold", card.dataset.frMday)] ? `기기 안 ${frNum(inside)}장까지만 적을 수 있어요. 더 팔렸다면 ⚙ 설정에서 입고를 먼저 넣어 주세요.` : "";
     card.classList.toggle("is-missing", n === null);
     const isRow = card.dataset.view === "row";
-    if (n === null) { if (out) out.innerHTML = isRow ? `<span class="dim">—</span>` : card.classList.contains("fr-mc2") ? `<span class="dim">판매 장수를 적으면 예상 매출이 나와요</span>` : ""; }
+    if (n === null) { if (out) out.innerHTML = isRow ? `<span class="dim">—</span>` : card.classList.contains("fr-mc3") ? `<span class="dim">예상 매출 —</span>` : card.classList.contains("fr-mc2") ? `<span class="dim">판매 장수를 적으면 예상 매출이 나와요</span>` : ""; }
     else if (over) { if (out) out.innerHTML = isRow ? `<span class="fr-bad" title="입고를 먼저 넣어 주세요">기기 안 ${frNum(inside)}장보다 많아요</span>` : `<span class="fr-bad">판매 ${frNum(n)}장이 기기 안 ${frNum(inside)}장보다 많아요. 입고를 먼저 넣어 주세요</span>`; }
     else {
       const m = n * Number(card.dataset.price);
@@ -3590,7 +3720,7 @@ function frPaintMachineDay() {
     }
     if (diffEl) {
       const diff = countRaw === "" ? null : Math.max(0, Math.floor(Number(countRaw))) - calc;
-      diffEl.innerHTML = diff === null ? "" : isRow ? (diff === 0 ? `<span class="dim">맞음</span>` : `<span class="${diff < 0 ? "fr-bad" : ""}">${diff > 0 ? "+" : ""}${frNum(diff)}</span>`) : diff === 0 ? `<span class="dim">예상과 같아요</span>` : `<span class="${diff < 0 ? "fr-bad" : ""}">예상 ${frNum(calc)}장과 <b>${diff > 0 ? "+" : ""}${frNum(diff)}장</b> 차이</span>`;
+      diffEl.innerHTML = diff === null ? "" : isRow ? (diff === 0 ? `<span class="dim">맞음</span>` : `<span class="${diff < 0 ? "fr-bad" : ""}">${diff > 0 ? "+" : ""}${frNum(diff)}</span>`) : card.classList.contains("fr-mc3") ? (diff === 0 ? `<span class="fr-mc3-ok">예상 ${frNum(calc)}장과 일치</span>` : `<span class="${diff < 0 ? "fr-mc3-neg" : "fr-mc3-pos"}">예상 ${frNum(calc)}장 · 차이 <b>${diff > 0 ? "+" : ""}${frNum(diff)}장</b></span>`) : diff === 0 ? `<span class="dim">예상과 같아요</span>` : `<span class="${diff < 0 ? "fr-bad" : ""}">예상 ${frNum(calc)}장과 <b>${diff > 0 ? "+" : ""}${frNum(diff)}장</b> 차이</span>`;
     }
   });
   const set = (sel, html) => { const el = document.querySelector(sel); if (el) el.innerHTML = html; };
@@ -3608,6 +3738,19 @@ function frMDraftKey(kind, no) { return `${frMe()?.id}|${frUi.mDate || frDay()}|
 document.addEventListener("input", (event) => {
   if (!event.target.closest?.("[data-fr-mday]")) return;
   const t = event.target;
+  // 음수 · 소수점 막기, 판매 장수는 기기 안 장수까지(2026-12-11 요청서)
+  if ((t.dataset.frMSold !== undefined || t.dataset.frMCount !== undefined) && t.value !== "") {
+    const card = t.closest("[data-fr-mday]");
+    let v = Math.floor(Math.abs(Number(t.value)));
+    if (!Number.isFinite(v)) v = 0;
+    if (t.dataset.frMSold !== undefined) {
+      const max = Number(card.dataset.prev) + Number(card.dataset.fill);
+      if (!frUi.mClamp) frUi.mClamp = {};
+      frUi.mClamp[frMDraftKey("sold", t.dataset.frMSold)] = v > max;
+      if (v > max) v = Math.max(0, max);
+    }
+    if (String(v) !== t.value) t.value = String(v);
+  } else if (t.dataset.frMSold !== undefined && frUi.mClamp) frUi.mClamp[frMDraftKey("sold", t.dataset.frMSold)] = false;
   if (!frUi.mDraft) frUi.mDraft = {};
   if (t.dataset.frMSold !== undefined) frUi.mDraft[frMDraftKey("sold", t.dataset.frMSold)] = t.value;
   if (t.dataset.frMCount !== undefined) frUi.mDraft[frMDraftKey("count", t.dataset.frMCount)] = t.value;
@@ -3696,6 +3839,7 @@ function frMachineSettings(store, machine) {
       <label><span>판매가 <small class="dim">1장</small></span><input type="number" min="0" data-fr-m-price-draft="${machine.no}" value="${Number(machine.price || 0) || ""}" placeholder="0" /></label>
       <label><span>최대 장수 <small class="dim">선택</small></span><input type="number" min="0" data-fr-m-cap="${machine.no}" value="${Number(machine.cap || 0) || ""}" placeholder="안 정함" /></label>
     </div>
+    <p class="hint">원하는 가수가 목록에 없나요? <button class="text-btn fr-areq-link" type="button" data-fr-areq="goto">가수 요청하기 ›</button></p>
     ${machine.groupId && now > 0 ? `<p class="hint">가수를 바꾸면 지금 남은 ${esc(frGroupName(machine.groupId))} ${now}장은 0으로 정리돼요. 바꾸기 전에 오늘 판매 장수를 먼저 저장해 주세요.</p>` : ""}
     ${(machine.priceLog || []).length ? `<p class="hint">판매가 이력: ${(machine.priceLog || []).slice(-3).map((log) => `${frMoney(store, log.price)} (${esc(log.from.slice(5).replace("-", "/"))}부터)`).join(" → ")}</p>` : ""}
     <div class="ochips"><button class="save" type="button" data-fr="machine-meta-save">설정 저장</button>${machine.groupId ? `<button class="text-btn" type="button" data-fr-m-countopen="${machine.no}">남은 장수 직접 세기</button>` : ""}<button class="text-btn" type="button" data-fr-m-gear="${machine.no}">닫기</button></div>
@@ -3735,36 +3879,48 @@ function frMachineLongCard(store, machine, date) {
   const soonDays = fc?.daysLeft !== null && fc?.daysLeft !== undefined && fc.daysLeft <= FR_SOON_DAYS ? fc.daysLeft : null;
   // 상태 색(2026-12-11 요청서): 품절 · 3일 이내 = 빨강, 4~14일 = 주황. 14일은 주문~배송 기간(FR_SOON_DAYS) 그대로.
   const badge = inside <= 0 ? UI.chip("품절", "bad") : soonDays !== null ? UI.chip(soonDays === 0 ? "D-day 품절 예상" : `D-${soonDays} 품절 예상`, soonDays <= FR_URGENT_DAYS ? "bad" : "caution") : "";
-  return `<article class="fr-mc2${frUi.mPick === machine.no ? " is-pick" : ""}" data-fr-mday="${machine.no}" data-prev="${row.prev}" data-fill="${row.fill}" data-price="${price}" data-cap="${cap}">
-    <header class="fr-mc2-head">
-      ${frFace(machine.groupId, "fr-mc2-face")}
-      <div class="fr-mc2-title"><b>${esc(frMachineLabel(machine))}</b><span>${esc(frGroupName(machine.groupId))} · 판매가 ${frMoney(store, price)} (1장당)</span></div>
-      <div class="fr-mc2-acts">${badge}<span data-fr-mc2-state></span>${gearBtn}</div>
+  // 카드 v3(2026-12-11 요청서): 헤더 = 사진(라운드 사각) · "N번 기기 · 가수" · 판매가, 상태 칩, 아이콘 설정.
+  // 본문 = 재고 45% | 판매 입력 55%(안쪽 테두리 없이 구분선만), 실물 재고 = 아래 가로 한 줄, 맨 아래 = 판매 기록 · 추가 발주.
+  const md = (d) => esc(String(d || "").slice(5).replace("-", "/"));
+  const from = late ? frDayAfter(row.since) : date;
+  const nDays = late ? frDaysBetween(row.since, date) : 1;
+  const stats = [
+    ["직전 마감", row.since ? `${md(row.since)} · ${frNum(row.prev)}장` : `${frNum(row.prev)}장`],
+    ...(row.fill ? [["이후 입고", `+${frNum(row.fill)}장`]] : []),
+    ["일평균 판매", fc ? `${frAvgText(fc.avg)}장 <small>(최근 ${fc.span}일)</small>` : "—"],
+    ["예상 소진", !fc ? "기록 부족" : fc.daysLeft === null ? "감소 없음" : fc.daysLeft <= 0 ? "오늘" : `약 ${fc.daysLeft}일 후`],
+  ];
+  const lv = cap ? Math.min(100, Math.round((inside / cap) * 100)) : 0;
+  const countState = row.count !== null ? `<span class="fr-mc3-ok">${md(date)} 입력</span>` : due ? `<span class="fr-mc3-due">미확인${last ? ` · 마지막 확인 ${md(last)} (${frDaysBetween(last, date)}일 전)` : ""}</span>` : `<span class="dim">마지막 확인 ${md(last)}</span>`;
+  return `<article class="fr-mc2 fr-mc3${frUi.mPick === machine.no ? " is-pick" : ""}" data-fr-mday="${machine.no}" data-prev="${row.prev}" data-fill="${row.fill}" data-price="${price}" data-cap="${cap}" data-saved="${row.has ? Number(row.sold) : ""}">
+    <header class="fr-mc3-head">
+      ${frFace(machine.groupId, "fr-mc3-face")}
+      <div class="fr-mc3-title"><b>${machine.no}번 기기 · ${esc(frGroupName(machine.groupId))}</b><span>${machine.name ? `${esc(machine.name)} · ` : ""}판매가 ${frMoney(store, price)} / 장</span></div>
+      <div class="fr-mc3-acts">${badge}${gearBtn}</div>
     </header>
     ${gear ? frMachineSettings(store, machine) : ""}
-    <div class="fr-mc2-body">
-      <div class="fr-mc2-stock">
-        <span class="fr-mc2-lbl">예상 잔여 재고</span>
-        <p class="fr-mc2-left"><b data-fr-mc2-left>${frNum(inside)}</b><small>${cap ? ` / ${frNum(cap)}장` : "장"}</small></p>
-        <span class="fr-mc2-bar" role="img" aria-label="최대 ${frNum(cap)}장 중"><i data-fr-mc2-bar data-tone="${frBarTone(inside, cap ? Math.min(100, Math.round((inside / cap) * 100)) : 0, cap)}" style="width:${cap ? Math.min(100, Math.round((inside / cap) * 100)) : 0}%"></i></span>
-        <small class="dim">${row.since ? `${esc(row.since.slice(5).replace("-", "/"))} 마감 때 ${frNum(row.prev)}장 남음` : `지난 마감 때 ${frNum(row.prev)}장 남음`}${row.fill ? ` · 그 뒤 넣은 카드 +${frNum(row.fill)}장` : ""}</small>
-        <small class="dim">${esc(frForecastText(fc))}</small>
-      </div>
-      <div class="fr-mc2-input">
-        <span class="fr-mc2-lbl">${late ? esc(ft("m_sold_range", { from: frDayAfter(row.since).slice(5).replace("-", "/"), to: date.slice(5).replace("-", "/") })) : ft("m_sold_today")} <small class="dim">${late ? esc(ft("m_days_sum", { since: row.since.slice(5).replace("-", "/"), n: frDaysBetween(row.since, date) })) : ft("m_counter")}</small></span>
-        <span class="fr-step"><button type="button" data-fr-m-step="${machine.no}" data-d="-1" aria-label="1장 빼기">−</button><input type="number" min="0" step="1" inputmode="numeric" data-fr-m-sold="${machine.no}" value="${esc(soldVal)}" placeholder="${ft("m_not")}" aria-label="${esc(frMachineLabel(machine))} ${ft("m_sold_today")}" /><button type="button" data-fr-m-step="${machine.no}" data-d="1" aria-label="1장 더하기">+</button></span>
-        <button type="button" class="text-btn fr-mc2-zero" data-fr-m-zero="${machine.no}">${ft("m_zero")}</button>
-        <p class="fr-mc2-money" data-fr-mday-out></p>
-        ${countOpen ? `<div class="fr-mc2-count${due ? " is-due" : ""}">
-          <span class="fr-mc2-lbl">실물 재고 <small class="${due ? "fr-bad" : "dim"}">${due ? (last ? `${frDaysBetween(last, date)}일째 안 셈 · 기기를 열어 세어 주세요` : "아직 안 셈 · 기기를 열어 세어 주세요") : "센 날만 적어요"}</small></span>
-          <span class="fr-step"><input type="number" min="0" step="1" inputmode="numeric" class="${due ? "fr-due" : ""}" data-fr-m-count="${machine.no}" value="${esc(countVal)}" placeholder="센 장수" aria-label="${esc(frMachineLabel(machine))} 실물 재고" /></span>
-          <p class="fr-mc2-diff" data-fr-mc2-diff></p>
-        </div>` : `<button type="button" class="text-btn fr-mc2-countbtn" data-fr-m-countopen="${machine.no}">실물 재고 확인</button>`}
-      </div>
+    <div class="fr-mc3-body">
+      <section class="fr-mc3-stock" aria-label="예상 재고">
+        <span class="fr-mc3-lbl">예상 잔여 재고</span>
+        <p class="fr-mc3-left"><b data-fr-mc2-left>${frNum(inside)}</b><small>${cap ? `/ ${frNum(cap)}장` : "장"}</small></p>
+        <span class="fr-mc2-bar fr-mc3-bar" role="img" aria-label="최대 ${frNum(cap)}장 중"><i data-fr-mc2-bar data-tone="${frBarTone(inside, lv, cap)}" style="width:${lv}%"></i></span>
+        <dl class="fr-mc3-stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+      </section>
+      <section class="fr-mc3-sell" aria-label="판매 장수 입력">
+        <div class="fr-mc3-sellh"><span class="fr-mc3-lbl">판매 장수</span><span class="fr-mc3-range">${md(from)}${late ? `~${md(date)}` : ""} · ${nDays}일</span></div>
+        <span class="fr-step fr-mc3-step"><button type="button" data-fr-m-step="${machine.no}" data-d="-1" aria-label="1장 빼기">−</button><input type="number" min="0" max="${inside}" step="1" inputmode="numeric" data-fr-m-sold="${machine.no}" value="${esc(soldVal)}" placeholder="${ft("m_not")}" aria-label="${esc(frMachineLabel(machine))} 판매 장수 (${md(from)}${late ? `~${md(date)}` : ""})" /><button type="button" data-fr-m-step="${machine.no}" data-d="1" aria-label="1장 더하기">+</button></span>
+        <div class="fr-mc3-sellf"><button type="button" class="text-btn fr-mc2-zero" data-fr-m-zero="${machine.no}">${ft("m_zero")}</button><p class="fr-mc2-money" data-fr-mday-out></p></div>
+        <p class="fr-mc3-note" data-fr-mc3-note></p>
+      </section>
     </div>
-    <footer class="fr-mc2-foot">
-      <details class="fr-mc2-log"${frUi.mLogMachine === machine.no ? " open" : ""}><summary>최근 판매 기록 <small class="dim">7회</small></summary>${frMachineSalesLog(store, machine)}</details>
-      <button type="button" class="text-btn" data-fr="machine-order" data-no="${machine.no}">추가 발주</button>
+    <div class="fr-mc3-count${due && row.count === null ? " is-due" : ""}">
+      <span class="fr-mc3-lbl">실물 재고 <small class="dim">(기기에 남은 재고)</small></span>
+      ${countState}
+      ${countOpen ? `<span class="fr-mc3-countin"><input type="number" min="0" step="1" inputmode="numeric" data-fr-m-count="${machine.no}" value="${esc(countVal)}" placeholder="장수" aria-label="${esc(frMachineLabel(machine))} 실물 재고" /><small class="dim">장</small></span><p class="fr-mc2-diff" data-fr-mc2-diff></p>` : `<button type="button" class="text-btn fr-mc3-countbtn" data-fr-m-countopen="${machine.no}">실물 재고 입력</button>`}
+    </div>
+    <footer class="fr-mc3-foot">
+      <details class="fr-mc2-log fr-mc3-log"${frUi.mLogMachine === machine.no ? " open" : ""}><summary><svg class="fr-mc3-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>최근 판매 기록 <small class="dim">7회</small></summary>${frMachineSalesLog(store, machine)}</details>
+      <button type="button" class="text-btn fr-mc3-order" data-fr="machine-order" data-no="${machine.no}">추가 발주</button>
     </footer>
   </article>`;
 }
@@ -3789,7 +3945,7 @@ function frMachineListRow(store, machine, date) {
     ${p.no}${p.who.replace(/<\/span>$/, `<small class="fr-ml-sale">판매가 ${frMoney(store, price)} (1장당)</small></span>`)}${p.stock}<span>${p.badge}</span>
     <span class="fr-ml-sold"><span class="fr-step"><button type="button" data-fr-m-step="${machine.no}" data-d="-1" aria-label="1장 빼기">−</button><input type="number" min="0" step="1" inputmode="numeric" data-fr-m-sold="${machine.no}" value="${esc(soldVal)}" placeholder="${ft("m_not")}" aria-label="${esc(frMachineLabel(machine))} 판매 장수" /><button type="button" data-fr-m-step="${machine.no}" data-d="1" aria-label="1장 더하기">+</button></span><button type="button" class="text-btn fr-ml-zero" data-fr-m-zero="${machine.no}" title="${ft("m_zero")}">0장</button></span>
     <span class="fr-ml-money" data-fr-mday-out></span>
-    <span class="fr-ml-count"><input type="number" min="0" step="1" inputmode="numeric" class="${due ? "fr-due" : ""}" data-fr-m-count="${machine.no}" value="${esc(countVal)}" placeholder="${due ? "세어 주세요" : "센 날만"}" aria-label="${esc(frMachineLabel(machine))} 실물 재고" /><small data-fr-mc2-diff></small></span>
+    <span class="fr-ml-count"><input type="number" min="0" step="1" inputmode="numeric" class="${due ? "fr-due" : ""}" data-fr-m-count="${machine.no}" value="${esc(countVal)}" placeholder="${due ? "미확인" : "입력"}" aria-label="${esc(frMachineLabel(machine))} 실물 재고" /><small data-fr-mc2-diff></small></span>
     ${gearBtn}
   </div>${settings}`;
 }
@@ -4894,3 +5050,9 @@ document.addEventListener("submit", (event) => {
   render();
 });
 
+// 판매 · 실물 재고 칸에 음수 · 소수점 · 지수 글자를 못 넣게(2026-12-11 요청서)
+document.addEventListener("keydown", (event) => {
+  const t = event.target;
+  if (!(t.dataset?.frMSold !== undefined || t.dataset?.frMCount !== undefined)) return;
+  if (["-", "+", ".", ",", "e", "E"].includes(event.key)) event.preventDefault();
+});

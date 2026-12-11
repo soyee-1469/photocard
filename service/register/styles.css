@@ -3195,3 +3195,118 @@ button.fr-ml-row:hover { background: rgba(255,255,255,.03); }
 .fr-ml-who { flex-wrap: wrap; }
 .fr-ml-who .fr-ml-sale { flex-basis: 100%; font-size: 11px; color: var(--muted); font-weight: 500; text-align: center; }
 .fr-sup-need { color: #e8b676; font-size: 11px; font-weight: 500; }
+/* 가수 요청(2026-12-11) */
+.fr-areq { margin: 16px 0 4px; padding: 14px 16px; border: 1px dashed var(--line); border-radius: 12px; display: grid; gap: 12px; }
+.fr-areq-cta { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fr-areq-cta small { margin-left: 6px; }
+.fr-areq-form { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(200px, 2fr) auto; gap: 10px; align-items: end; }
+.fr-areq-form label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.fr-areq-form .ochips { margin: 0; }
+.fr-areq-mine { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.fr-areq-mine li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.fr-areq-link { margin-left: 8px; font-size: 11px; padding: 0; min-height: 0; }
+.fr-areq-hq .fr-areq-name { text-align: left !important; }
+.fr-areq-hq .fr-areq-name small { display: block; margin-top: 2px; }
+.fr-areq-act { display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.fr-areq-act input { width: 130px; height: 36px; }
+.fr-areq-act .save, .fr-areq-act .text-btn { width: auto; min-height: 36px; padding: 0 12px; }
+.fr-areq-done { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.fr-areq-done ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+@media (max-width: 760px) { .fr-areq-form { grid-template-columns: 1fr; } }
+/* 박스 카드 정리(2026-12-11 사용자: 판매 장수 · 실물 재고가 한 칸에 세로로 길다)
+   왼쪽 = 재고(예상 잔여 + 실물 재고), 오른쪽 = 판매(판매 장수 · 0장 · 예상 매출). 두 칸 높이를 맞추고 위쪽에 붙인다. */
+.fr-mc2-body { align-items: stretch; }
+.fr-mc2-stock .fr-mc2-count { margin-top: 4px; }
+.fr-mc2-stock .fr-mc2-countbtn { margin-top: 4px; }
+.fr-mc2-input .fr-step { display: flex; gap: 6px; }
+.fr-mc2-input .fr-step input { flex: 1; min-width: 0; }
+.fr-mc2-input .fr-mc2-money { margin-top: auto; padding-top: 10px; border-top: 1px dashed var(--line); }
+.fr-mc2-input { grid-template-rows: auto auto auto 1fr; }
+.fr-mc2-count .fr-step input { width: 120px; }
+.fr-mcards2 { align-items: start; }
+.fr-mset-form label { position: relative; }
+.fr-areq-link { margin: 0; justify-self: start; font-size: 11px; color: var(--muted); }
+.fr-mfill-row { grid-template-columns: minmax(0, 220px) auto auto; justify-content: start; }
+.fr-mfill-row input { max-width: 220px; }
+.text-btn.fr-areq-link { border: 0; background: none; height: auto; min-height: 0; padding: 0 2px; font-size: 12px; color: #e4e4e7; text-decoration: underline; text-underline-offset: 3px; }
+.fr-mfill-row label { flex: 0 1 240px; }
+/* 실물 재고: 제목 왼쪽, 입력 칸 오른쪽 한 줄(2026-12-11 사용자) */
+.fr-mc2-count { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
+.fr-mc2-count > .fr-mc2-lbl { grid-column: 1; }
+.fr-mc2-count > .fr-step { grid-column: 2; grid-row: 1; }
+.fr-mc2-count .fr-step input { width: 96px; }
+.fr-mc2-count > .fr-mc2-diff { grid-column: 1 / -1; margin: 0; }
+.fr-mc2-count > .fr-mc2-diff:empty { display: none; }
+/* ---------- 기기 카드 v3(2026-12-11 요청서) ---------- */
+.fr-mc3 { gap: 16px; padding: 20px; }
+.fr-mc3-head { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+.fr-mc3-face { width: 52px; height: 52px; border-radius: 12px !important; object-fit: cover; background-color: #2a2a2e; }
+.fr-mc3-title { display: grid; gap: 3px; min-width: 0; }
+.fr-mc3-title b { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-mc3-title span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fr-mc3-acts { display: flex; align-items: center; gap: 6px; }
+.fr-mc3-acts .fr-gear.fr-gear-lbl { width: 34px; height: 34px; padding: 0; justify-content: center; }
+.fr-mc3-acts .fr-gear.fr-gear-lbl span { display: none; }
+.fr-mc3-body { display: grid; grid-template-columns: 45fr 55fr; gap: 0; }
+.fr-mc3-stock { display: grid; align-content: start; gap: 8px; padding-right: 20px; }
+.fr-mc3-sell { display: grid; align-content: start; gap: 10px; padding-left: 20px; border-left: 1px solid var(--line); }
+.fr-mc3-lbl { font-size: 13px; font-weight: 600; color: #e4e4e7; }
+.fr-mc3-left { margin: 0; display: flex; align-items: baseline; gap: 6px; line-height: 1; font-variant-numeric: tabular-nums; }
+.fr-mc3-left b { font-size: 34px; font-weight: 700; }
+.fr-mc3-left small { font-size: 14px; color: var(--muted); }
+.fr-mc3-bar { height: 6px; }
+.fr-mc3-stats { margin: 2px 0 0; display: grid; gap: 4px; }
+.fr-mc3-stats div { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+.fr-mc3-stats dt { color: var(--muted); }
+.fr-mc3-stats dd { margin: 0; color: #e4e4e7; font-variant-numeric: tabular-nums; text-align: right; }
+.fr-mc3-stats dd small { color: var(--muted); }
+.fr-mc3-sellh { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.fr-mc3-range { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fr-mc3 .fr-mc3-step { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px; justify-self: stretch; }
+.fr-mc3 .fr-mc3-step button { height: 44px; }
+.fr-mc3 .fr-mc3-step input { width: 100%; height: 44px; font-size: 20px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.fr-mc3 .fr-mc3-step input::placeholder { font-size: 14px; font-weight: 500; color: var(--muted); }
+.fr-mc3-sellf { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fr-mc3 .fr-mc2-zero { height: 30px; padding: 0 10px; font-size: 12px; }
+.fr-mc3 .fr-mc2-money { margin: 0; padding: 0; border: 0; font-size: 13px; color: var(--muted); text-align: right; }
+.fr-mc3 .fr-mc2-money b { color: #fff; font-size: 15px; font-variant-numeric: tabular-nums; }
+.fr-mc3-note { margin: 0; font-size: 12px; color: #e8b676; }
+.fr-mc3-note:empty { display: none; }
+.fr-mc3-count { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 12px 0 0; border-top: 1px solid var(--line); font-size: 12px; }
+.fr-mc3-count .fr-mc3-lbl { margin-right: 2px; }
+.fr-mc3-due { color: #e8b676; }
+.fr-mc3-ok { color: #4ade80; }
+.fr-mc3-neg { color: #ff7373; }
+.fr-mc3-pos { color: #e8b676; }
+.fr-mc3-countin { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.fr-mc3-countin input { width: 88px; height: 36px; text-align: center; font-variant-numeric: tabular-nums; }
+.fr-mc3-count .fr-mc2-diff { flex-basis: 100%; margin: 0; text-align: right; font-size: 12px; }
+.fr-mc3-count .fr-mc2-diff:empty { display: none; }
+.fr-mc3-countbtn { margin-left: auto; height: 32px; font-size: 12px; }
+.fr-mc3-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.fr-mc3-log { flex: 1; min-width: 0; }
+.fr-mc3-log > summary { display: inline-flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; font-size: 13px; font-weight: 600; color: #e4e4e7; padding: 4px 0; }
+.fr-mc3-log > summary::-webkit-details-marker { display: none; }
+.fr-mc3-chev { transition: transform .15s ease; color: var(--muted); }
+.fr-mc3-log[open] .fr-mc3-chev { transform: rotate(90deg); }
+.fr-mc3-order.text-btn { flex: none; height: 32px; padding: 0 12px; font-size: 12px; background: transparent; }
+@media (max-width: 640px) {
+  .fr-mc3 { padding: 16px; }
+  .fr-mc3-body { grid-template-columns: 1fr; gap: 16px; }
+  .fr-mc3-stock { padding-right: 0; }
+  .fr-mc3-sell { padding-left: 0; padding-top: 16px; border-left: 0; border-top: 1px solid var(--line); order: -1; }
+  .fr-mc3 .fr-mc3-step { grid-template-columns: 52px minmax(0, 1fr) 52px; }
+  .fr-mc3 .fr-mc3-step button, .fr-mc3 .fr-mc3-step input { height: 52px; }
+}
+.fr-mc3-face { display: block; background-size: cover; background-position: center; }
+@media (max-width: 640px) {
+  .fr-mc3-head { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; }
+  .fr-mc3-face { width: 44px; height: 44px; }
+  .fr-mc3-title span { white-space: normal; }
+  .fr-mc3-acts { display: contents; }
+  .fr-mc3-acts > .fr-gear { grid-column: 3; grid-row: 1; }
+  .fr-mc3-acts > .obadge, .fr-mc3-acts > [data-fr-mc2-state] { grid-row: 2; }
+  .fr-mc3-acts > .obadge { grid-column: 1 / 3; justify-self: start; }
+  .fr-mc3-acts > [data-fr-mc2-state] { grid-column: 2 / 4; justify-self: end; }
+}
+.fr-mc3-lbl small { font-weight: 400; font-size: 12px; }
