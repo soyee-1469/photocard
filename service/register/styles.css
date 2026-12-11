@@ -3310,3 +3310,120 @@ button.fr-ml-row:hover { background: rgba(255,255,255,.03); }
   .fr-mc3-acts > [data-fr-mc2-state] { grid-column: 2 / 4; justify-self: end; }
 }
 .fr-mc3-lbl small { font-weight: 400; font-size: 12px; }
+/* 대시보드 기기 현황: 요약 + 주의 기기(2026-12-11) */
+.fr-mw { display: grid; gap: 12px; }
+.fr-mw-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fr-mw-chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: #19191c; color: #e4e4e7; font-size: 13px; cursor: pointer; }
+.fr-mw-chip b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.fr-mw-chip.t-out b, .fr-mw-chip.t-urgent b { color: #ff7373; }
+.fr-mw-chip.t-soon b { color: #e8b676; }
+.fr-mw-chip.t-ok b { color: #4ade80; }
+.fr-mw-chip.is-zero b { color: var(--muted); }
+.fr-mw-chip:hover { border-color: #3a3a40; }
+.fr-mw-list { display: grid; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.fr-mw-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(120px, 1fr) 90px 72px; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); background: #19191c; }
+.fr-mw-row:first-child { border-top: 0; }
+.fr-mw-who { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.fr-mw-who > span { display: grid; min-width: 0; }
+.fr-mw-who b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-mw-who small { font-size: 12px; }
+.fr-mw-face { width: 40px; height: 40px; flex: none; border-radius: 10px; background-size: cover; background-position: center; background-color: #2a2a2e; }
+.fr-mw-stock { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 4px; font-variant-numeric: tabular-nums; }
+.fr-mw-stock b { font-size: 16px; }
+.fr-mw-stock small { color: var(--muted); font-size: 12px; }
+.fr-mw-stock .fr-mc2-bar { grid-column: 1 / -1; height: 6px; }
+.fr-mw-row > span:nth-child(3) { justify-self: center; }
+.fr-mw-order.text-btn { justify-self: end; height: 32px; padding: 0 12px; font-size: 12px; }
+.fr-mw-more { justify-self: start; font-size: 13px; }
+.fr-mw-empty { margin: 0; padding: 14px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 13px; }
+.fr-mfocus-note { margin-right: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #e8b676; }
+.fr-mview-row { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.fr-mc3.is-focus, .fr-ml-row.is-focus { box-shadow: inset 0 0 0 1px #e8b676; }
+@media (max-width: 640px) { .fr-mw-row { grid-template-columns: minmax(0, 1fr) auto; } .fr-mw-stock { grid-column: 1; } .fr-mw-row > span:nth-child(3) { grid-row: 1; grid-column: 2; } .fr-mw-order.text-btn { grid-column: 2; } }
+/* −/+ 버튼 없앰(2026-12-11 사용자): 숫자 칸만 크게 */
+.fr-mc3 .fr-mc3-step { display: block; }
+.fr-mc3 .fr-mc3-step input { width: 100%; height: 48px; font-size: 22px; }
+.fr-ml-sold .fr-step { display: block; }
+.fr-ml-sold .fr-step input { width: 96px; height: 40px; font-size: 16px; font-weight: 700; text-align: center; }
+.fr-stepper { display: block; }
+.fr-stepper input { width: 100%; height: 44px; font-size: 18px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.fr-mlist-order .fr-stepper input { width: 96px; height: 38px; font-size: 16px; }
+.fr-mlist-day .fr-ml-head, .fr-mlist-day .fr-ml-row { grid-template-columns: 56px minmax(130px, 1.3fr) minmax(110px, 1fr) 76px 150px minmax(90px, .8fr) 110px 76px; }
+.fr-mlist-order .fr-stepper { display: flex; justify-content: center; justify-self: center; width: 100%; }
+/* 추가 발주는 눈에 띄게(2026-12-11 사용자): 브랜드 레드 테두리 + 글자, 마감(꽉 찬 빨강)보다는 한 단계 아래 */
+.fr-mc3-order.text-btn, .fr-mw-order.text-btn { height: 34px; padding: 0 14px; border: 1px solid rgba(255, 90, 90, .55); background: rgba(255, 90, 90, .1); color: #ff8a8a; font-weight: 700; }
+.fr-mc3-order.text-btn:hover, .fr-mw-order.text-btn:hover { background: rgba(255, 90, 90, .18); border-color: #ff7373; color: #ffb0b0; }
+/* 가수 요청 카드(본사, 2026-12-11) */
+.fr-areq-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; }
+.fr-areq-card { display: grid; gap: 14px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: #19191c; }
+.fr-areq-ch { display: flex; align-items: center; gap: 12px; }
+.fr-areq-ch > div { display: grid; gap: 4px; min-width: 0; }
+.fr-areq-ch b { font-size: 17px; }
+.fr-areq-ch span { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.fr-areq-face { width: 44px; height: 44px; flex: none; border-radius: 12px; background-size: cover; background-position: center; background-color: #2a2a2e; display: grid; place-items: center; font-weight: 700; color: var(--muted); }
+.fr-areq-stores { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.fr-areq-stores li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 8px 12px; border-radius: 10px; background: #202024; font-size: 13px; }
+.fr-areq-stores li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #d4d4d8; }
+.fr-areq-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--line); }
+.fr-areq-price { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.fr-areq-price input { width: 110px; height: 40px; text-align: center; font-variant-numeric: tabular-nums; }
+.fr-areq-acts .save { width: auto; height: 40px; padding: 0 14px; }
+.fr-areq-nobtn.text-btn { margin-left: auto; height: 40px; padding: 0 14px; }
+.fr-areq-noform { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
+.fr-areq-noform input { height: 40px; }
+.fr-areq-noform .save, .fr-areq-noform .text-btn { width: auto; height: 40px; padding: 0 14px; }
+@media (max-width: 640px) { .fr-areq-cards { grid-template-columns: 1fr; } .fr-areq-nobtn.text-btn { margin-left: 0; } .fr-areq-noform { grid-template-columns: 1fr 1fr; } .fr-areq-noform input { grid-column: 1 / -1; } }
+.fr-areq-card { align-content: start; }
+.fr-areq-acts label.fr-areq-price { display: inline-flex !important; flex-direction: row; align-items: center; gap: 6px; margin: 0; }
+.fr-areq-acts label.fr-areq-price > span, .fr-areq-acts label.fr-areq-price > small { white-space: nowrap; }
+.fr-areq-stores li { text-align: left !important; }
+/* 요청 카드는 아래 발주 그룹 표와 같은 폭(760px)에 맞춰 한 줄에 하나(2026-12-11 사용자) */
+.fr-areq-cards { grid-template-columns: 1fr; max-width: 760px; }
+/* 사진 없는 요청 가수: 공통 사람 아이콘을 가운데에(2026-12-11 사용자) */
+.fr-areq-ch .fr-areq-face { display: grid; place-items: center; }
+.fr-areq-face.is-empty { color: #71717a; }
+/* 옆 카드와 가로행 맞춤(2026-12-11 사용자): 카드 높이를 같게 하고 실물 재고 줄·하단 줄을 카드 아래에 붙인다 */
+.fr-mcards2 { align-items: stretch; }
+.fr-mc2.fr-mc3 { display: flex; flex-direction: column; }
+.fr-mc2.fr-mc3 > .fr-mc3-body { flex: 1 1 auto; }
+.fr-mc3-counthint { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--muted); text-align: right; }
+/* 옆 카드와 줄 맞춤: 카드 4줄(머리 · 본문 · 실물 재고 · 하단)을 subgrid로 같은 높이에 둔다 */
+.fr-mcards2 { align-items: stretch; }
+.fr-mc2.fr-mc3 { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 16px; align-content: start; }
+.fr-mc3-top { display: grid; gap: 16px; }
+.fr-mc3-count { align-self: start; }
+.fr-mc3-top { align-content: start; align-self: start; }
+/* 발주 수량 칸에 이름 · 단위(2026-12-11 사용자: 처음 보는 사람은 뭘 넣는지 모른다) */
+.fr-qty-field { display: grid; gap: 6px; margin: 0; }
+.fr-qty-lbl { font-size: 12px; font-weight: 700; color: #d4d4d8; }
+.fr-qty-box { position: relative; display: block; }
+.fr-qty-box input { width: 100%; height: 44px; padding: 0 36px; font-size: 18px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.fr-qty-box input::placeholder { font-size: 14px; font-weight: 500; color: #71717a; }
+.fr-qty-box em { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 13px; color: var(--muted); pointer-events: none; }
+/* 배송지 [변경]은 제목 옆(2026-12-11 사용자) */
+.fr-ship-h { display: flex; align-items: center; gap: 10px; }
+.fr-ship-h .fr-ship-edit.text-btn { height: 30px; padding: 0 12px; font-size: 12px; }
+/* 실물 재고 입력 · 추가 발주 버튼 크기와 오른쪽 끝을 맞추고, 추가 발주는 + 아이콘 · 연두색(2026-12-11 사용자) */
+.fr-mc3 .fr-mc3-countbtn.text-btn, .fr-mc3 .fr-mc3-order.text-btn { width: 112px; height: 34px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; flex: none; }
+.fr-mc3-order.text-btn, .fr-mw-order.text-btn { border: 1px solid rgba(132, 225, 102, .55); background: rgba(132, 225, 102, .12); color: #a3e635; font-weight: 700; }
+.fr-mc3-order.text-btn:hover, .fr-mw-order.text-btn:hover { background: rgba(132, 225, 102, .2); border-color: #a3e635; color: #bef264; }
+/* 기기 설정 팝업 */
+.fr-mset-modal { width: min(620px, 100%); gap: 0; padding: 0; }
+.fr-mset-mh { display: flex; align-items: center; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--line); }
+.fr-mset-mh > div { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.fr-mset-mh b { font-size: 16px; }
+.fr-mset-mh small { font-size: 12px; }
+.fr-mset-sec { display: grid; gap: 12px; padding: 18px 20px; }
+.fr-mset-sec + .fr-mset-sec { border-top: 1px solid var(--line); }
+.fr-mset-modal .fr-mset-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fr-mset-modal .fr-mset-form label { display: grid; gap: 6px; margin: 0; font-size: 12px; }
+.fr-mset-modal .fr-mset-form input, .fr-mset-modal .fr-mset-form select { height: 42px; }
+.fr-mset-modal .hint { margin: 0; }
+.fr-mset-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.fr-mset-acts .save, .fr-mset-acts .text-btn, .fr-mset-fillrow .save, .fr-mset-fillrow .text-btn { width: auto; height: 40px; padding: 0 16px; }
+.fr-mset-fill h4 { margin: 0; font-size: 13px; }
+.fr-mset-fill h4 small { font-weight: 400; }
+.fr-mset-fillrow { display: flex; gap: 8px; }
+.fr-mset-fillrow input { flex: 1; height: 40px; text-align: center; }
+@media (max-width: 560px) { .fr-mset-modal .fr-mset-form { grid-template-columns: 1fr; } }
+.fr-qty-field + .fr-fill-btns { margin-top: 8px; }
