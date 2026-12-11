@@ -4052,7 +4052,7 @@ function frRenderMyMachines() {
   document.getElementById("main").innerHTML = `
     <div class="fr-mtop fr-mtop2">
       <label class="fr-mtop-date">마감 날짜${UI.dateRow(`<input type="date" data-fr-m-date value="${esc(date)}" max="${frDay()}" />`, day?.at ? UI.chip(`마감 ${String(day.at).slice(11, 16)}`, "done", "fr-date-state") : UI.chip("마감 전", "", "fr-date-state"))}</label>
-      ${active.length ? `<div class="fr-mprog"><span>판매량 입력 <b data-fr-mprog-n>0</b> / ${active.length}대</span><span class="fr-mprog-bar"><i data-fr-mprog-bar style="width:0%"></i></span></div>` : ""}
+      ${""/* 위쪽 '판매량 입력 n / N대' 게이지는 아래 마감 바의 '입력 완료 n / N대'와 같아서 뺐다(2026-12-11 사용자) */}
     </div>
     ${machines.length ? `<div class="fr-mview-row">${focus ? `<span class="fr-mfocus-note">${focus === "watch" ? "주의 기기" : FR_MLEVEL[focus].label} ${focused.length}대 표시 중 <button class="text-btn" type="button" data-fr-mfocus="">해제</button></span>` : ""}${frMViewSeg()}</div>` : ""}
     ${frMView() === "list" && machines.length ? `<div class="fr-mlist fr-mlist-day${frUi.mConfirmMissing ? " is-confirm" : ""}">
