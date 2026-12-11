@@ -2560,9 +2560,24 @@ function cardHomeHay(...parts) {
 // 오늘 입고 = 본사 재고 입고 기록(그룹 이름), 오늘 판매 = 앱 뽑기 결제(가수 이름). 이름으로 가수를 찾는다.
 // 서버가 붙으면 재고 변동 기록(입고·판매·수정)을 날짜별로 남겨 그날 마감 재고를 바로 읽는다.
 function artistIdByName(name) {
-  const key = String(name || "").trim().toLowerCase();
+  const key = String(name || "").trim().toLowerCase().replace(/\s+/g, "");
   if (!key) return "";
-  return categories.find((artist) => [artist.id, artist.name, artist.profileName, artist.nameEn].some((value) => String(value || "").trim().toLowerCase() === key))?.id || "";
+  // 한글 · 영문 이름, 별칭, 기본 이름표(ARTIST_I18N)까지 본다(2026-12-11: CORTIS / 코르티스처럼 표기가 달라 '가수 등록 안 됨'으로 빠졌다).
+  const norm = (value) => String(value || "").trim().toLowerCase().replace(/\s+/g, "");
+  return categories.find((artist) => {
+    const seed = artistSeed(artist.id);
+    const names = [artist.id, artist.name, artist.profileName, artist.nameEn, artist.nameKo, seed.ko, seed.en, ...String(artist.aliases || "").split(",")];
+    return names.some((value) => norm(value) && norm(value) === key);
+  })?.id || "";
+}
+// 손님 카드의 가수(2026-12-11): 이름 글자보다 확실한 순서로 찾는다 — 카드의 가수 id → 결제한 상품 → P번호가 든 행사 → 이름.
+function cardArtistIdOf(card, order) {
+  if (card?.artistId && categories.some((artist) => artist.id === card.artistId)) return card.artistId;
+  const product = order?.productId ? products.find((item) => item.id === order.productId) : null;
+  if (product?.artistId) return product.artistId;
+  const code = card ? cardPCode(card) : "";
+  if (code) { const pack = packs.find((item) => item.cards.some((c) => cardPCode(c) === code)); if (pack?.artistId) return pack.artistId; }
+  return artistIdByName(card?.artist || order?.artist);
 }
 // 본사 실물 재고 나누기(2026-12-10 사용자: 고객이 뽑은 카드는 본사에 있어도 팔면 안 된다 → 따로 빼 둔다).
 // 판매 가능 = 카드 재고(card.stock, 뽑으면 바로 줄어든다) · 고객 보관 = 뽑았지만 아직 배송 신청 안 한 카드
@@ -2579,15 +2594,15 @@ function hqStockSplit() {
   const shipped = new Set();
   const waiting = new Map();
   const held = new Map();
-  const add = (map, card) => { const id = artistIdByName(card.artist) || `?${card.artist || "가수 없음"}`; map.set(id, (map.get(id) || 0) + 1); };
+  const add = (map, card, order) => { const id = cardArtistIdOf(card, order) || `?${card.artist || order?.artist || "가수 없음"}`; map.set(id, (map.get(id) || 0) + 1); };
   orders.filter((order) => order.kind === "ship").forEach((order) => {
     (order.cards || []).forEach((card) => {
       shipped.add(card.id);
-      if (["shipping_requested", "preparing"].includes(order.status)) add(waiting, card);
+      if (["shipping_requested", "preparing"].includes(order.status)) add(waiting, card, order);
     });
   });
   orders.filter((order) => order.kind === "purchase").forEach((order) => {
-    (order.cards || []).forEach((card) => { if (!shipped.has(card.id)) add(held, { ...card, artist: card.artist || order.artist }); });
+    (order.cards || []).forEach((card) => { if (!shipped.has(card.id)) add(held, { ...card, artist: card.artist || order.artist }, order); });
   });
   const sellable = new Map();
   activePacks().forEach((item) => {
@@ -2614,7 +2629,7 @@ function cardStockSummary() {
   });
   intakeHistory().filter((entry) => String(entry.at || "").slice(0, 10) === today && entry.server)
     .forEach((entry) => Object.entries(entry.byGroup || {}).forEach(([group, qty]) => { row(artistIdByName(group) || `?${group}`).inToday += Number(qty || 0); }));
-  frAppPurchases(today).forEach((order) => { row(artistIdByName(order.artist) || `?${order.artist}`).soldToday += Number(order.count || 0); });
+  frAppPurchases(today).forEach((order) => { row(cardArtistIdOf(order.cards?.[0], order) || `?${order.artist}`).soldToday += Number(order.count || 0); });
   const split = hqStockSplit();
   [...split.held.keys(), ...split.waiting.keys()].forEach((id) => row(id));
   const list = [...rows.values()].map((r) => {
