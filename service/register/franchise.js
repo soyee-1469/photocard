@@ -76,7 +76,7 @@ const FR_TITLES = {
 const FR_I18N = {
   ko: {
     // 2026-12-11 가맹 화면 개선(요청서): 새 문구
-    m_sold_today: "오늘 판매 장수", m_sold_range: "{from}~{to} 판매 장수", m_counter: "기기 카운터 숫자", m_days_sum: "{n}일치 합계", m_zero: "판매 없음 (0장)",
+    m_sold_today: "오늘 판매 장수", m_sold_range: "{from}~{to} 판매 장수", m_counter: "오늘 팔린 장수를 적어요", m_days_sum: "{since} 마감 뒤로 {n}일 동안 팔린 장수를 한 번에 적어요", m_zero: "판매 없음 (0장)",
     m_not: "미입력", m_entered: "{n}장 입력", m_closed: "{at} 마감 완료", m_close: "{date} 마감", m_resave: "고친 내용 저장",
     o_line_sum: "{n}장 × {price} = {sum}", o_total_qty: "총 발주 수량", o_total_target: "발주 대상", o_total_amount: "총 발주 금액", o_total_note: "본사가 재고를 확인하면 입금해 주세요", o_store_fixed: "발주 매장",
     nav_dash: "대시보드", nav_g_order: "발주", nav_order: "발주", nav_ship: "배송 관리", nav_g_store: "매장", nav_stock: "재고 현황", nav_sales: "판매 입력",
@@ -2580,13 +2580,13 @@ function frRenderSupply() {
       <div class="fr-sup-form">
         <label class="fr-face-pick" aria-label="사진 바꾸기">${frFace(group.id)}<input type="file" accept="image/*" data-fr-group-image="${esc(group.id)}" /><small>사진 바꾸기</small></label>
         <label>그룹 이름<input data-fr-group-field="ko" data-id="${esc(group.id)}" value="${esc(group.ko || "")}" placeholder="그룹 이름" /></label>
-        <label>공급가 (원, 1장당)<input type="number" min="0" data-fr-group-field="unitPrice" data-id="${esc(group.id)}" value="${esc(group.unitPrice || "")}" /></label>
+        <label>공급가 (원, 1장당)${group.pendingOpen ? ` <small class="fr-sup-need">넣으면 발주를 받기 시작해요</small>` : ""}<input type="number" min="0" data-fr-group-field="unitPrice" data-id="${esc(group.id)}" value="${esc(group.unitPrice || "")}" placeholder="예: 8000" /></label>
         <div class="fr-sup-actions">
           ${used ? `<span class="dim">발주 기록이 있어 뺄 수 없어요${stores.length ? ` · 취급 ${stores.length}곳` : ""}</span>` : `<button class="text-btn danger" type="button" data-fr="remove-group" data-id="${esc(group.id)}">이 그룹 빼기</button>`}
           <button class="save" type="button" data-fr-sup-open="">닫기</button>
         </div>
       </div>
-      <p class="hint">고치면 바로 저장돼요. 단가를 바꿔도 지난 발주 금액은 그대로예요.</p>
+      <p class="hint">고치면 바로 저장돼요. 공급가를 바꾸면 <b>다음 발주부터</b> 적용되고, 이미 들어온 발주 금액은 매장이 발주한 때 공급가 그대로예요.</p>
     </td></tr>`;
   // 앱 가수 기준(2026-12-11 사용자): 앱은 스캔 입고 때 가수가 생긴다. 발주 그룹은 그 가수 목록을 그대로 보여 주고,
   // 스위치를 켜면 그 가수가 발주 그룹이 된다(이름 · 사진 공유). 앱에 없는 그룹만 아래에서 직접 추가한다.
@@ -3751,7 +3751,7 @@ function frMachineLongCard(store, machine, date) {
         <small class="dim">${esc(frForecastText(fc))}</small>
       </div>
       <div class="fr-mc2-input">
-        <span class="fr-mc2-lbl">${late ? esc(ft("m_sold_range", { from: frDayAfter(row.since).slice(5).replace("-", "/"), to: date.slice(5).replace("-", "/") })) : ft("m_sold_today")} <small class="dim">${ft("m_counter")}${late ? ` · ${esc(ft("m_days_sum", { n: frDaysBetween(row.since, date) }))}` : ""}</small></span>
+        <span class="fr-mc2-lbl">${late ? esc(ft("m_sold_range", { from: frDayAfter(row.since).slice(5).replace("-", "/"), to: date.slice(5).replace("-", "/") })) : ft("m_sold_today")} <small class="dim">${late ? esc(ft("m_days_sum", { since: row.since.slice(5).replace("-", "/"), n: frDaysBetween(row.since, date) })) : ft("m_counter")}</small></span>
         <span class="fr-step"><button type="button" data-fr-m-step="${machine.no}" data-d="-1" aria-label="1장 빼기">−</button><input type="number" min="0" step="1" inputmode="numeric" data-fr-m-sold="${machine.no}" value="${esc(soldVal)}" placeholder="${ft("m_not")}" aria-label="${esc(frMachineLabel(machine))} ${ft("m_sold_today")}" /><button type="button" data-fr-m-step="${machine.no}" data-d="1" aria-label="1장 더하기">+</button></span>
         <button type="button" class="text-btn fr-mc2-zero" data-fr-m-zero="${machine.no}">${ft("m_zero")}</button>
         <p class="fr-mc2-money" data-fr-mday-out></p>
@@ -3816,7 +3816,7 @@ function frRenderMyMachines() {
       <span>판매 <b data-fr-mbar-sold>0장</b></span>
       <span>입력 완료 <b data-fr-mbar-done>0 / ${active.length}대</b></span>
       <span>예상 매출 <b data-fr-mbar-money>${frMoney(store, 0)}</b></span>
-      ${frUi.mConfirmMissing ? `<span class="fr-mbar-warn" data-fr-mbar-warn></span><button class="text-btn" type="button" data-fr="machine-save-cancel">계속 입력</button><button class="save" type="button" data-fr="machine-save" data-force="1">그래도 마감</button>` : day?.at ? `${UI.chip(ft("m_closed", { at: String(day.at).slice(11, 16) }), "done")}<button class="text-btn" type="button" data-fr="machine-save">${ft("m_resave")}</button>` : `<button class="save" type="button" data-fr="machine-save">${esc(ft("m_close", { date: date.slice(5).replace("-", "/") }))}</button>`}
+      ${frUi.mConfirmMissing ? `<span class="fr-mbar-warn" data-fr-mbar-warn></span><button class="text-btn" type="button" data-fr="machine-save-cancel">계속 입력</button><button class="save" type="button" data-fr="machine-save" data-force="1">그래도 마감</button>` : day?.at ? `${UI.chip(ft("m_closed", { at: String(day.at).slice(11, 16) }), "done")}<button class="text-btn" type="button" data-fr="machine-save" data-resave="1">${ft("m_resave")}</button>` : `<button class="save" type="button" data-fr="machine-save">${esc(ft("m_close", { date: date.slice(5).replace("-", "/") }))}</button>`}
     </div>` : ""}
     <div class="fr-mlog-toggle"><button class="text-btn" type="button" data-fr="machine-log-toggle" aria-expanded="${Boolean(frUi.mLogOpen)}">${frUi.mLogOpen ? "기록 접기" : "기록 보기 · 기간 매출 · 엑셀 · 재고 히스토리"} ${frUi.mLogOpen ? "▴" : "▾"}</button></div>
     ${frUi.mLogOpen ? `<section class="policy-block">
@@ -4153,7 +4153,8 @@ document.addEventListener("click", (event) => {
     const store = frMe();
     if (!store) return;
     // 마감 전 확인(2026-12-10 기획서): 판매 장수를 안 적은 기기가 있으면 한 번 더 묻는다. 0장은 적은 것으로 본다.
-    if (screen === "my-machines" && !button.dataset.force) {
+    // 이미 마감한 날의 '고친 내용 저장'은 묻지 않는다(2026-12-11 사용자: 이미 그래도 마감을 골랐는데 또 빈 기기를 적으라고 나왔다).
+    if (screen === "my-machines" && !button.dataset.force && !button.dataset.resave) {
       const missing = [...document.querySelectorAll("[data-fr-m-sold]")].filter((input) => input.value === "");
       if (missing.length) { frUi.mConfirmMissing = true; render(); missing[0] && document.querySelector(`[data-fr-m-sold="${missing[0].dataset.frMSold}"]`)?.focus(); return; }
     }
@@ -4248,7 +4249,7 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (action === "add-group") {
-    fr.groups.push({ id: `g-${Date.now().toString(36)}`, ko: "", unitPrice: Number(fr.unitPrice || 0), orderable: false, checkedOn: "", appArtistId: "", image: "" });
+    fr.groups.push({ id: `g-${Date.now().toString(36)}`, ko: "", unitPrice: 0, orderable: false, checkedOn: "", appArtistId: "", image: "" });
     frRerender();
     return;
   }
@@ -4419,7 +4420,8 @@ document.addEventListener("click", (event) => {
     const kept = order.lines.filter((line) => Number(line.qty) > 0);
     if (!kept.length) { toast("수량이 모두 0이에요. 반려하세요."); return; }
     order.lines = kept;
-    order.lines.forEach((line) => { line.unitPrice = frPrice(line.artistId); });
+    // 매장이 발주한 때의 공급가로 고정(2026-12-11 사용자: 공급가 관리 2번). 공급가를 바꾸면 다음 발주부터 적용.
+    order.lines.forEach((line) => { if (!Number(line.unitPrice || 0)) line.unitPrice = frPrice(line.artistId); });
     order.total = frLinesTotal(order);
     order.status = "confirmed";
     order.confirmedOn = frDay();
@@ -4786,16 +4788,17 @@ document.addEventListener("change", (event) => {
   if (target.dataset.frSalesStore !== undefined) { frUi.salesStore = target.value; frUi.salesKey = ""; render(); return; }
   if (target.dataset.frSalesDate !== undefined) { frUi.salesDate = target.value || frDay(); render(); return; }
   if (target.dataset.frSupplyApp !== undefined) {
-    // 앱 가수를 발주 그룹으로 넣는다. 단가가 없으면 단가 칸을 열어 두고 켜지 않는다.
+    // 앱 가수를 발주 그룹으로 넣는다(2026-12-11 사용자: 공급가 관리 1번). 기본 단가를 넣지 않는다 —
+    // 공급가 칸만 열어 두고, 공급가를 넣는 순간 발주를 받기 시작한다(pendingOpen).
     const artistId = target.dataset.frSupplyApp;
     const artist = frAppArtists().find((item) => item.id === artistId);
     if (!artist) return;
     const id = frGroup(artistId) ? `g-${Date.now().toString(36)}` : artistId;
-    const price = Number(fr.unitPrice || 0);
-    fr.groups.push({ id, ko: frAppArtistName(artist), unitPrice: price, orderable: Boolean(price), checkedOn: frDay(), appArtistId: artistId, image: "" });
+    fr.groups.push({ id, ko: frAppArtistName(artist), unitPrice: 0, orderable: false, pendingOpen: true, checkedOn: frDay(), appArtistId: artistId, image: "" });
     frUi.supplyEdit = id;
-    if (!price) toast("공급가를 넣고 스위치를 켜 주세요");
+    toast("공급가를 넣으면 발주를 받기 시작해요");
     frRerender();
+    setTimeout(() => document.querySelector(`[data-fr-group-field="unitPrice"][data-id="${CSS.escape(id)}"]`)?.focus(), 0);
     return;
   }
   if (target.dataset.frSupply !== undefined) {
@@ -4813,7 +4816,14 @@ document.addEventListener("change", (event) => {
   }
   if (target.dataset.frGroupField !== undefined) {
     const field = target.dataset.frGroupField;
-    frGroup(target.dataset.id)[field] = field === "unitPrice" ? Number(target.value || 0) : target.value.trim();
+    const group = frGroup(target.dataset.id);
+    group[field] = field === "unitPrice" ? Number(target.value || 0) : target.value.trim();
+    if (field === "unitPrice") {
+      const price = Number(group.unitPrice || 0);
+      // 공급가가 없으면 발주를 받지 않는다. 새로 켠 그룹은 공급가를 넣으면 바로 열린다.
+      if (!price && group.orderable) { group.orderable = false; toast("공급가가 없어 발주 받기를 껐어요"); }
+      else if (price && group.pendingOpen) { group.orderable = true; delete group.pendingOpen; group.checkedOn = frDay(); toast(`${frGroupName(group.id)} 발주를 받기 시작해요 · 공급가 ${frNum(price)}원 (1장당)`); }
+    }
     frRerender();
     return;
   }
