@@ -3427,3 +3427,10 @@ button.fr-ml-row:hover { background: rgba(255,255,255,.03); }
 .fr-mset-fillrow input { flex: 1; height: 40px; text-align: center; }
 @media (max-width: 560px) { .fr-mset-modal .fr-mset-form { grid-template-columns: 1fr; } }
 .fr-qty-field + .fr-fill-btns { margin-top: 8px; }
+/* 발주 카드: 카드 높이가 늘어나도 안쪽 줄 간격을 벌리지 않고 위에 붙인다 → 옆 카드와 발주 수량 줄이 맞는다(2026-12-11 사용자) */
+.fr-pick-m .fr-pick-body { align-content: start; }
+.fr-pick-m .fr-fill-note { min-height: 2.6em; }
+.fr-paymemo { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #d4d4d8; }
+/* 판매 장수 날짜(2026-12-11 사용자: 오른쪽 회색 기간 표시가 헷갈림) → 제목에 날짜를 넣고, 며칠 합칠 때만 주황 안내 */
+.fr-mc3-late { margin: -4px 0 0; font-size: 12px; color: #e8b676; }
+.fr-mc3-late b { font-weight: 700; }

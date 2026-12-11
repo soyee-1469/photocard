@@ -917,7 +917,7 @@ function frRenderPoca(seg) {
         <span class="fr-pokai-item-side"><b>${frQty(order)}장</b></span></label>`).join("") || `<p class="empty">없어요.</p>`}</div>
       <div class="fr-form">
         <label>주문일<input id="fr-poca-on" type="date" value="${frDay()}" max="${frDay()}" /></label>
-        <label>포카 결제 금액 <small class="dim">선택</small><input id="fr-poca-cost" type="number" min="0" placeholder="나중에 '포카 결제' 탭에서 적어도 돼요" /></label>
+        <label>포카 결제 금액 (선택)<input id="fr-poca-cost" type="number" min="0" inputmode="numeric" placeholder="원 · 나중에 적어도 돼요" /></label>
         <label class="span-2">메모<input id="fr-poca-memo" placeholder="담당자, 도착 예정일" /></label>
       </div>
       <button class="save wide" type="button" data-fr="poca-order" ${picked.length ? "" : "disabled"}>포카에 ${frNum(total)}장 주문했어요</button>
@@ -2433,9 +2433,9 @@ function frRenderSettle(seg) {
     <p class="otodo"><b>입금 내역</b> 발주는 선결제예요. 가맹점이 따로 입금하면 본사가 확인한 날을 발주에 적어요. 본사>가맹점 택배비는 본사 부담이라 받지 않아요.</p>
     <div class="table-wrap">
       <table class="order-table fr-table">
-        <thead><tr><th>발주번호</th><th>가맹점</th><th>발주일</th><th>금액</th><th>가맹점 입금</th><th>차액</th><th>차액 처리</th><th>상태</th></tr></thead>
-        <tbody>${rows.map((order) => `<tr data-menu="fr-orders" data-fr-open-order="${esc(order.id)}"><td class="id">${esc(order.id)}</td><td>${esc(frStoreName(order.franchiseId))}</td><td>${esc(order.requestedOn)}</td><td class="num"><b>${frKrw(order.total)}</b></td><td>${order.paidOn ? `${esc(order.paidOn)}${order.paidMemo ? ` <small class="dim">${esc(order.paidMemo)}</small>` : ""}` : `<span class="fr-low">미입금</span>`}</td><td class="num ${frShortAmount(order) ? "" : "dim"}">${frShortAmount(order) ? frKrw(frShortAmount(order)) : "—"}</td><td>${frShortAmount(order) || frReceiveDiff(order) ? (frSettled(order) ? esc(frSettleText(order)) : `<span class="fr-low">처리 필요</span>`) : `<span class="dim">—</span>`}</td><td>${frBadge(order.status)}</td></tr>`).join("") || `<tr><td class="empty" colspan="8">이 달에 확인한 발주가 없어요.</td></tr>`}</tbody>
-        <tfoot><tr><td>합계</td><td></td><td></td><td class="num">입금 <b>${frKrw(paid)}</b></td><td class="${unpaid ? "fr-low" : "dim"}">미입금 ${frKrw(unpaid)}</td><td class="num">${frKrw(short)}</td><td></td></tr></tfoot>
+        <thead><tr><th>발주번호</th><th>가맹점</th><th>발주일</th><th>금액</th><th>입금일</th><th>입금 메모</th><th>차액</th><th>차액 처리</th><th>상태</th></tr></thead>
+        <tbody>${rows.map((order) => `<tr data-menu="fr-orders" data-fr-open-order="${esc(order.id)}"><td class="id">${esc(order.id)}</td><td>${esc(frStoreName(order.franchiseId))}</td><td>${esc(order.requestedOn)}</td><td class="num"><b>${frKrw(order.total)}</b></td><td>${order.paidOn ? esc(order.paidOn) : `<span class="fr-low">미입금</span>`}</td><td class="fr-paymemo">${order.paidMemo ? esc(order.paidMemo) : `<span class="dim">—</span>`}</td><td class="num ${frShortAmount(order) ? "" : "dim"}">${frShortAmount(order) ? frKrw(frShortAmount(order)) : "—"}</td><td>${frShortAmount(order) || frReceiveDiff(order) ? (frSettled(order) ? esc(frSettleText(order)) : `<span class="fr-low">처리 필요</span>`) : `<span class="dim">—</span>`}</td><td>${frBadge(order.status)}</td></tr>`).join("") || `<tr><td class="empty" colspan="8">이 달에 확인한 발주가 없어요.</td></tr>`}</tbody>
+        <tfoot><tr><td>합계</td><td></td><td></td><td class="num">입금 <b>${frKrw(paid)}</b></td><td class="${unpaid ? "fr-low" : "dim"}">미입금 ${frKrw(unpaid)}</td><td></td><td class="num">${frKrw(short)}</td><td></td></tr></tfoot>
       </table>
     </div>`;
   document.getElementById("detail").innerHTML = "";
@@ -3809,7 +3809,18 @@ function frPaintMachineDay() {
   if (bar) bar.style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
 }
 // 적던 값은 화면을 다시 그려도(톱니 열기 등) 남긴다. 저장하면 지운다.
-function frMDraftKey(kind, no) { return `${frMe()?.id}|${frUi.mDate || frDay()}|${kind}|${no}`; }
+// 판매 장수는 다음 날 오전에 전날 것을 적는다(2026-12-11 사용자). 그래서 처음 여는 마감 날짜는
+// 어제가 아직 마감 전이면 어제, 어제를 이미 마감했으면 오늘. 날짜 칸에서 언제든 바꿀 수 있다.
+function frMDefaultDate() {
+  const store = frMe();
+  if (!store) return frDay();
+  const days = fr.machineDays?.[store.id] || {};
+  const entered = (date) => frMachines(store).filter((m) => m.groupId).every((m) => frRecSet(days[date]?.m?.[m.no]?.sold));
+  // 오늘을 이미 마감했으면(전날 몫까지 합쳐 적은 경우 포함) 오늘, 어제가 다 적혀 있으면 오늘, 아니면 어제.
+  if (days[frDay()]?.at || entered(frDay(-1))) return frDay();
+  return frDay(-1);
+}
+function frMDraftKey(kind, no) { return `${frMe()?.id}|${frUi.mDate || frMDefaultDate()}|${kind}|${no}`; }
 document.addEventListener("input", (event) => {
   if (!event.target.closest?.("[data-fr-mday]")) return;
   const t = event.target;
@@ -3982,7 +3993,8 @@ function frMachineLongCard(store, machine, date) {
         <dl class="fr-mc3-stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
       </section>
       <section class="fr-mc3-sell" aria-label="판매 장수 입력">
-        <div class="fr-mc3-sellh"><span class="fr-mc3-lbl">판매 장수</span><span class="fr-mc3-range">${md(from)}${late ? `~${md(date)}` : ""} · ${nDays}일</span></div>
+        <div class="fr-mc3-sellh"><span class="fr-mc3-lbl">${late ? `${md(from)}~${md(date)}` : md(date)} 판매 장수</span></div>
+        ${late ? `<p class="fr-mc3-late">마감 안 한 날이 있어 <b>${nDays}일 치를 합쳐</b> 적어요</p>` : ""}
         <span class="fr-step fr-mc3-step"><input type="number" min="0" max="${inside}" step="1" inputmode="numeric" data-fr-m-sold="${machine.no}" value="${esc(soldVal)}" placeholder="${ft("m_not")}" aria-label="${esc(frMachineLabel(machine))} 판매 장수 (${md(from)}${late ? `~${md(date)}` : ""})" /></span>
         <div class="fr-mc3-sellf"><button type="button" class="text-btn fr-mc2-zero" data-fr-m-zero="${machine.no}">${ft("m_zero")}</button><p class="fr-mc2-money" data-fr-mday-out></p></div>
         <p class="fr-mc3-note" data-fr-mc3-note></p>
@@ -4028,7 +4040,7 @@ function frRenderMyMachines() {
   const store = frMe();
   if (!store) return;
   const owner = frIsOwnerProfile();
-  const date = frUi.mDate || frDay();
+  const date = frUi.mDate || frMDefaultDate();
   const { from, to } = frMachineRange();
   const machines = frMachines(store);
   const day = fr.machineDays?.[store.id]?.[date];
@@ -4395,7 +4407,7 @@ document.addEventListener("click", (event) => {
       if (missing.length) { frUi.mConfirmMissing = true; render(); missing[0] && document.querySelector(`[data-fr-m-sold="${missing[0].dataset.frMSold}"]`)?.focus(); return; }
     }
     frUi.mConfirmMissing = false;
-    frSaveMachineDay(store, screen === "my-machines" ? (frUi.mDate || frDay()) : frUi.salesDate);
+    frSaveMachineDay(store, screen === "my-machines" ? (frUi.mDate || frMDefaultDate()) : frUi.salesDate);
     return;
   }
   if (action === "my-store-new") { frUi.newStore = { name: "", loginId: "", phone: "", country: frOwnerStores()[0]?.country || "VN", devices: "4", error: "" }; render(); return; }
