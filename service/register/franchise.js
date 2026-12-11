@@ -694,6 +694,8 @@ const FR_COUNTRIES = [
   ["PH", "필리핀"], ["MY", "말레이시아"], ["SG", "싱가포르"],
   ["TW", "대만"], ["HK", "홍콩"], ["CN", "중국"],
 ];
+// 매장 판매가 통화(2026-12-11): 매장 정보의 국가를 따른다. 환율 변환 없이 매장이 넣은 판매가에 그 나라 단위만 붙인다.
+const FR_CURRENCY = { VN: ["₫", "VND"], KR: ["원", "KRW"], JP: ["¥", "JPY"], US: ["$", "USD"], TH: ["฿", "THB"], ID: ["Rp", "IDR"], PH: ["₱", "PHP"], MY: ["RM", "MYR"], SG: ["S$", "SGD"], TW: ["NT$", "TWD"], HK: ["HK$", "HKD"], CN: ["¥", "CNY"] };
 function frCountryName(code) {
   const row = FR_COUNTRIES.find((item) => item[0] === code);
   return row ? row[1] : (code || "");
@@ -2480,6 +2482,14 @@ function frRenderSales() {
 // 발주 설정(2026-12-09 다시 정리): 목록은 보기 전용(사진·이름·단가·발주 받기 스위치)이고, 줄을 누르면 그 그룹만 고친다.
 // 고친 값은 바로 저장된다. 새 그룹은 이름과 단가를 적고 '추가'를 눌러야 생긴다(빈 그룹이 생기지 않게).
 // '새 그룹 기본 단가'(fr.unitPrice)는 화면에서 뺐다. 값은 예전 발주 단가가 비었을 때의 대비값으로만 남는다.
+function frAppArtists() {
+  if (typeof categories === "undefined") return [];
+  return categories.filter((item) => item.id !== "holding" && frAppArtistName(item));
+}
+function frAppArtistName(artist) {
+  const name = typeof artistName === "function" ? artistName(artist.id) : "";
+  return name && name !== "미분류" ? name : (artist.nameKo || artist.name || "");
+}
 function frRenderSupply() {
   const open = frUi.supplyEdit || "";
   const editRow = (group, used, stores) => `<tr class="fr-sup-edit"><td colspan="4">
@@ -2494,7 +2504,23 @@ function frRenderSupply() {
       </div>
       <p class="hint">고치면 바로 저장돼요. 단가를 바꿔도 지난 발주 금액은 그대로예요.</p>
     </td></tr>`;
-  const rows = (fr.groups || []).map((group) => {
+  // 앱 가수 기준(2026-12-11 사용자): 앱은 스캔 입고 때 가수가 생긴다. 발주 그룹은 그 가수 목록을 그대로 보여 주고,
+  // 스위치를 켜면 그 가수가 발주 그룹이 된다(이름 · 사진 공유). 앱에 없는 그룹만 아래에서 직접 추가한다.
+  const apps = frAppArtists();
+  const linked = (id) => (fr.groups || []).find((group) => group.appArtistId === id);
+  const extra = (fr.groups || []).filter((group) => !apps.some((artist) => artist.id === group.appArtistId));
+  const appRow = (artist) => {
+    const group = linked(artist.id);
+    if (group) return rowOf(group);
+    const src = typeof profileSrc === "function" ? profileSrc(artist.id, "") : "";
+    return `<tr class="fr-sup-row is-virtual">
+      <td>${src ? `<span class="fr-face" style="background-image:url('${esc(src)}')"></span>` : `<span class="fr-face is-empty">${esc(frAppArtistName(artist).slice(0, 2))}</span>`}</td>
+      <td><b>${esc(frAppArtistName(artist))}</b></td>
+      <td class="num dim">—</td>
+      <td><label class="fr-switch"><input type="checkbox" data-fr-supply-app="${esc(artist.id)}" /><i></i><span>안 받음</span></label></td>
+    </tr>`;
+  };
+  const rowOf = (group) => {
     const stores = fr.franchises.filter((store) => store.groups.includes(group.id)).map((store) => store.name);
     const used = stores.length || fr.orders.some((order) => order.lines.some((line) => line.artistId === group.id));
     return `<tr class="fr-sup-row${open === group.id ? " on" : ""}" data-fr-sup-open="${open === group.id ? "" : esc(group.id)}">
@@ -2503,7 +2529,9 @@ function frRenderSupply() {
       <td class="num">${frKrw(group.unitPrice || 0)}</td>
       <td><label class="fr-switch"><input type="checkbox" data-fr-supply="${esc(group.id)}" ${group.orderable ? "checked" : ""} /><i></i><span>${group.orderable ? "받는 중" : "멈춤"}</span></label></td>
     </tr>${open === group.id ? editRow(group, used, stores) : ""}`;
-  }).join("");
+  };
+  const rows = apps.map(appRow).join("") || `<tr><td class="empty" colspan="4">앱에 아직 가수가 없어요. 스캔 입고를 하면 여기에 생겨요.</td></tr>`;
+  const extraRows = extra.map(rowOf).join("");
   const d = frUi.supplyDraft;
   const addBlock = d ? `
       <div class="fr-sup-form fr-sup-new">
@@ -2512,14 +2540,16 @@ function frRenderSupply() {
         <div class="fr-sup-actions"><button class="text-btn" type="button" data-fr-sup-add="cancel">취소</button><button class="save" type="button" data-fr-sup-add="ok">추가</button></div>
       </div>
       <p class="hint">추가한 뒤 줄을 눌러 사진을 넣어요. 처음엔 발주를 받지 않는 상태(멈춤)로 생겨요.</p>`
-    : `<button class="text-btn" type="button" data-fr-sup-add="open">+ 그룹 추가</button>`;
+    : `<button class="text-btn" type="button" data-fr-sup-add="open">+ 앱에 없는 그룹 추가</button>`;
   document.getElementById("main").innerHTML = `
     <section class="policy-block">
-      <h3>발주 그룹</h3>
-      <p class="hint">가맹점이 발주할 수 있는 그룹이에요. 포카에 물건이 없으면 스위치를 꺼요. 이름·단가·사진은 줄을 눌러 고쳐요.</p>
+      <h3>발주 그룹 <small class="dim">앱 가수 기준</small></h3>
+      <p class="hint">앱에서 스캔 입고로 생긴 가수가 그대로 나와요. 가맹점에 팔 가수만 스위치를 켜고 1장 단가를 넣어요. 포카에 물건이 없으면 꺼요.</p>
       <div class="table-wrap">
         <table class="zone-table fr-groups fr-sup"><thead><tr><th>사진</th><th>그룹</th><th class="num">1장 단가</th><th>발주 받기</th></tr></thead><tbody>${rows}</tbody></table>
       </div>
+      <h3 class="fr-sup-extra-h">앱에 없는 그룹 <small class="dim">${extra.length}개 · 가맹점에만 파는 그룹</small></h3>
+      ${extraRows ? `<div class="table-wrap"><table class="zone-table fr-groups fr-sup"><thead><tr><th>사진</th><th>그룹</th><th class="num">1장 단가</th><th>발주 받기</th></tr></thead><tbody>${extraRows}</tbody></table></div>` : ""}
       ${addBlock}
     </section>
     <section class="policy-block fr-sup-more">
@@ -2708,7 +2738,7 @@ function frMonthCompare(store) {
 }
 function frShortMoney(store, value) {
   const v = Number(value || 0);
-  const unit = { VN: "₫", KR: "원", JP: "¥", US: "$" }[store?.country] || "";
+  const unit = (FR_CURRENCY[store?.country] || [""])[0];
   const short = v >= 1e8 ? `${(Math.round(v / 1e7) / 10).toLocaleString("ko-KR")}억` : v >= 1e4 ? `${Math.round(v / 1e4).toLocaleString("ko-KR")}만` : frNum(v);
   return `${short}${unit ? ` ${unit}` : ""}`;
 }
@@ -3253,11 +3283,17 @@ function frMachineRow(storeId, no, date) {
   return { prev: base.prev, fill: base.fill, left: base.left, sold: base.sold, calc: base.calc, count: base.count, diff: base.diff, has: base.has, price, groupId: rec.groupId || machine?.groupId || "", money: (base.sold || 0) * price, since: base.since };
 }
 function frMoney(store, value) {
-  const unit = { VN: "₫", KR: "원", JP: "¥", US: "$" }[store?.country] || "";
+  const unit = (FR_CURRENCY[store?.country] || [""])[0];
   return `${Number(value || 0).toLocaleString("ko-KR")}${unit ? ` ${unit}` : ""}`;
 }
+// 기기에 넣을 가수(2026-12-11): 본사가 발주를 받는 그룹만 고를 수 있다. 멈춘 그룹은 '발주 멈춤'으로 아래에 보이고, 이미 넣어 둔 기기만 그대로 둔다.
 function frMachineGroupOptions(selected) {
-  return `<option value="">비어 있음</option>${frGroups().map((id) => `<option value="${esc(id)}" ${id === selected ? "selected" : ""}>${esc(frGroupName(id))}</option>`).join("")}`;
+  const on = frGroups().filter((id) => frOrderable(id));
+  const off = frGroups().filter((id) => !frOrderable(id) && (frGroup(id)?.unitPrice || id === selected));
+  const opt = (id, paused) => `<option value="${esc(id)}" ${id === selected ? "selected" : ""} ${paused && id !== selected ? "disabled" : ""}>${esc(frGroupName(id))}${paused ? " (발주 멈춤)" : ""}</option>`;
+  return `<option value="">비어 있음</option>
+    <optgroup label="발주 받는 그룹">${on.map((id) => opt(id, false)).join("")}</optgroup>
+    ${off.length ? `<optgroup label="지금 발주 멈춤">${off.map((id) => opt(id, true)).join("")}</optgroup>` : ""}`;
 }
 // 하루치 저장. owner면 입고도 저장한다. 판매를 그룹별로 모아 fr.sales와 매장 재고에 반영한다.
 function frSaveMachineDay(store, date) {
@@ -3463,7 +3499,7 @@ function frMachineSheetRows(stores, from, to) {
         if (!row.has) return;
         const start = row.since ? frDayAfter(row.since) : "처음";
         const machine = store.machines?.find((item) => String(item.no) === String(no));
-        rows.push([date, day.at || "", start === date ? date : `${start} ~ ${date}`, store.name, machine ? frMachineLabel(machine) : `${no}번`, frGroupName(row.groupId), row.prev, row.fill, row.sold, row.left, row.count ?? "", row.diff ?? "", row.price, row.money, { VN: "VND", KR: "KRW", JP: "JPY", US: "USD" }[store.country] || ""]);
+        rows.push([date, day.at || "", start === date ? date : `${start} ~ ${date}`, store.name, machine ? frMachineLabel(machine) : `${no}번`, frGroupName(row.groupId), row.prev, row.fill, row.sold, row.left, row.count ?? "", row.diff ?? "", row.price, row.money, (FR_CURRENCY[store.country] || ["", ""])[1]]);
       });
     });
   });
@@ -4569,8 +4605,22 @@ document.addEventListener("change", (event) => {
   if (target.dataset.frSalesMonth !== undefined) { frUi.salesMonth = target.value || frDay().slice(0, 7); frUi.salesKey = ""; render(); return; }
   if (target.dataset.frSalesStore !== undefined) { frUi.salesStore = target.value; frUi.salesKey = ""; render(); return; }
   if (target.dataset.frSalesDate !== undefined) { frUi.salesDate = target.value || frDay(); render(); return; }
+  if (target.dataset.frSupplyApp !== undefined) {
+    // 앱 가수를 발주 그룹으로 넣는다. 단가가 없으면 단가 칸을 열어 두고 켜지 않는다.
+    const artistId = target.dataset.frSupplyApp;
+    const artist = frAppArtists().find((item) => item.id === artistId);
+    if (!artist) return;
+    const id = frGroup(artistId) ? `g-${Date.now().toString(36)}` : artistId;
+    const price = Number(fr.unitPrice || 0);
+    fr.groups.push({ id, ko: frAppArtistName(artist), unitPrice: price, orderable: Boolean(price), checkedOn: frDay(), appArtistId: artistId, image: "" });
+    frUi.supplyEdit = id;
+    if (!price) toast("1장 단가를 넣고 스위치를 켜 주세요");
+    frRerender();
+    return;
+  }
   if (target.dataset.frSupply !== undefined) {
     const group = frGroup(target.dataset.frSupply);
+    if (target.checked && !Number(group.unitPrice || 0)) { target.checked = false; frUi.supplyEdit = group.id; toast("1장 단가를 먼저 넣어 주세요"); frRerender(); return; }
     group.orderable = target.checked;
     group.checkedOn = frDay();
     frRerender();
