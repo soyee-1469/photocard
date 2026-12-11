@@ -28,6 +28,7 @@ const TABLES = {
   drawRule: "photocard-draw-rule-v1", // 뽑기 확률 설정(등급별 가중치, 남은 장수 반영) → draw_settings(한 행)
   franchise: "photocard-franchise-v1", // 가맹점·발주·매장 재고·기기 매출 → franchise_*
   locations: "photocard-card-locations-v1", // 카드 보관 위치(P번호 → "A박스-3칸") → card_locations(2026-12-10)
+  appBuys: "photocard-app-buys-v1", // 앱 판매용 카드 매입 기록(산 한 건 = 한 줄, 카드별 금액 없음) → app_purchases(2026-12-11)
   trash: "photocard-trash-v1", // 삭제한 내역(배너·공지·가수·가맹 그룹·카드). DB에서는 각 표의 deleted_at으로 대신한다
 };
 

@@ -6,7 +6,7 @@
     <title>포토카드 관리자</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-    <link rel="stylesheet" href="./styles.css?v=271" />
+    <link rel="stylesheet" href="./styles.css?v=288" />
   </head>
   <body>
     <div class="login" id="login" hidden>
@@ -50,6 +50,7 @@
       <div class="nav-sub" data-nav-sub="setting" data-role="hq">
         <button type="button" data-menu="policy" data-kind="set">배송 정책</button>
         <button type="button" data-menu="trash" data-kind="set">삭제한 내역</button>
+        <button type="button" data-menu="hq-users" data-kind="set">본사 계정</button>
       </div>
       <!-- 메뉴 줄임(2026-12-10 사용자): 대표 = 내 매장 + 매장 메뉴 3개, 매장 = 대시보드 · 발주 · 기기 관리. 판매 입력은 기기 관리 카드 안에서(모든 매장 기기별 방식). -->
       <button type="button" data-menu="my-all" data-role="store" data-owner-only hidden>내 매장</button>
@@ -89,8 +90,8 @@
     </div>
     </div>
     <script src="../shared/stock-catalog.js?v=13"></script>
-    <script src="../shared/data.js?v=8"></script>
+    <script src="../shared/data.js?v=9"></script>
     <script src="../shared/common.js?v=12"></script>
-    <script>Data.boot(["./data.js?v=23", "./ui.js?v=2", "./franchise.js?v=189", "./insights.js?v=20", "./intake.js?v=10", "./trash.js?v=9", "./app.js?v=161", "./guard.js?v=4", "./mobile.js?v=5", "./help.js?v=10"]);</script>
+    <script>Data.boot(["./data.js?v=23", "./ui.js?v=2", "./franchise.js?v=205", "./insights.js?v=20", "./intake.js?v=13", "./trash.js?v=9", "./app.js?v=164", "./guard.js?v=4", "./mobile.js?v=7", "./help.js?v=10"]);</script>
   </body>
 </html>

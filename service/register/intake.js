@@ -400,8 +400,90 @@ function intakeThumb(file) {
   return `<img loading="lazy" src="${intakeUrls.get(file)}" alt="" />`;
 }
 
+/* ---------- 앱 판매용 매입 기록(2026-12-11 사용자) ----------
+   앱에서 팔 카드를 산 기록. 카드마다 금액을 적지 않고 '산 한 건 = 한 줄'(산 날 · 어디서 · 장수 · 낸 금액 · 메모 · 연결한 입고 폴더).
+   가맹점 발주용 포카 결제(가맹점 발주 관리 › 포카 결제)와는 따로다. 가맹 발주 여분을 앱 재고로 넣은 건 0원이라 적지 않아도 된다.
+   저장: Data "appBuys" = [{ id, on, from, qty, amount, intake, memo, at }] → 서버 app_purchases */
+let intakeTab = "in";
+function appBuys() { return Data.get("appBuys", []); }
+function appBuysSave(list) { Data.put("appBuys", list); }
+function appBuysOf(month) {
+  const list = appBuys().filter((buy) => String(buy.on || "").startsWith(month));
+  return { qty: list.reduce((n, buy) => n + Number(buy.qty || 0), 0), amount: list.reduce((n, buy) => n + Number(buy.amount || 0), 0), count: list.length };
+}
+const APP_BUY_FROM = ["포카", "기타"];
+function renderAppBuys() {
+  const list = appBuys().slice().sort((a, b) => String(b.on).localeCompare(String(a.on)) || String(b.at).localeCompare(String(a.at)));
+  const today = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const day = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  const month = day.slice(0, 7);
+  const now = appBuysOf(month);
+  const won = (n) => `${Number(n || 0).toLocaleString("ko-KR")}원`;
+  const months = [...Array(6)].map((_, i) => { const d = new Date(today.getFullYear(), today.getMonth() - i, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; });
+  const history = intakeHistory().slice().reverse();
+  return `
+    <p class="hint">앱에서 팔 카드를 <b>산 한 건마다 한 줄</b> 적어요. 카드마다 금액은 적지 않아요. 가맹점 발주용으로 포카에 낸 돈은 '가맹점 발주 관리 › 포카 결제'에 따로 적어요.</p>
+    <div class="ab-stats">
+      <div><span>이번 달 매입 금액</span><b>${won(now.amount)}</b><small class="dim">${now.count}건</small></div>
+      <div><span>이번 달 매입 장수</span><b>${now.qty.toLocaleString("ko-KR")}<small>장</small></b></div>
+      <div><span>장당 평균</span><b>${now.qty ? won(Math.round(now.amount / now.qty)) : "—"}</b><small class="dim">금액 ÷ 장수</small></div>
+    </div>
+    <section class="ab-card">
+      <h3>매입 기록 추가</h3>
+      <div class="ab-form">
+        <label>산 날<input type="date" id="ab-on" value="${day}" max="${day}" /></label>
+        <label>어디서<select id="ab-from">${APP_BUY_FROM.map((name) => `<option>${name}</option>`).join("")}</select></label>
+        <label>장수<input type="number" id="ab-qty" min="1" step="1" placeholder="0" /></label>
+        <label><span>낸 금액 <small class="dim">원</small></span><input type="number" id="ab-amount" min="0" step="1" placeholder="0" /></label>
+        <label class="is-wide"><span>연결할 입고 <small class="dim">선택 · 이 카드를 올린 입고 폴더</small></span><select id="ab-intake"><option value="">연결 안 함</option>${history.map((entry) => `<option value="${escapeAttr(entry.name)}">${escapeAttr(entry.name)} · ${escapeAttr(entry.at.slice(0, 10))}</option>`).join("")}</select></label>
+        <label class="is-wide">메모<input id="ab-memo" maxlength="100" placeholder="예: 12월 앨범 특전 묶음, 거래처 이름" /></label>
+      </div>
+      <div class="ab-actions"><button class="save" type="button" data-ab-add>기록 추가</button></div>
+    </section>
+    <section class="ab-card">
+      <h3>매입 기록</h3>
+      ${list.length ? `<div class="table-wrap"><table class="ik-table ab-table"><thead><tr><th>산 날</th><th>어디서</th><th class="num">장수</th><th class="num">낸 금액</th><th class="num">장당</th><th>입고 연결</th><th>메모</th><th></th></tr></thead><tbody>${list.map((buy) => `
+        <tr><td>${escapeAttr(buy.on)}</td><td>${escapeAttr(buy.from)}</td><td class="num">${Number(buy.qty || 0).toLocaleString("ko-KR")}장</td><td class="num"><b>${won(buy.amount)}</b></td><td class="num">${buy.qty ? won(Math.round(buy.amount / buy.qty)) : "—"}</td><td>${buy.intake ? escapeAttr(buy.intake) : `<span class="muted">—</span>`}</td><td class="ab-memo">${escapeAttr(buy.memo || "")}</td><td><button class="text-btn" type="button" data-ab-del="${escapeAttr(buy.id)}">삭제</button></td></tr>`).join("")}</tbody></table></div>`
+        : `<p class="muted">아직 적은 매입이 없어요.</p>`}
+      <h3 class="ab-sub">월별 합계 <small class="dim">최근 6개월</small></h3>
+      <div class="table-wrap"><table class="ik-table ab-table"><thead><tr><th>월</th><th class="num">건수</th><th class="num">장수</th><th class="num">금액</th></tr></thead><tbody>${months.map((m) => { const r = appBuysOf(m); return `<tr><td>${m}</td><td class="num">${r.count}</td><td class="num">${r.qty.toLocaleString("ko-KR")}장</td><td class="num">${won(r.amount)}</td></tr>`; }).join("")}</tbody></table></div>
+    </section>`;
+}
+document.addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-ik-tab]");
+  if (tab) { intakeTab = tab.dataset.ikTab; renderIntake(); return; }
+  if (event.target.closest("[data-ab-add]")) {
+    const on = document.getElementById("ab-on").value;
+    const qty = Math.floor(Number(document.getElementById("ab-qty").value || 0));
+    const amount = Math.floor(Number(document.getElementById("ab-amount").value || 0));
+    if (!on) { toast("산 날을 골라요"); return; }
+    if (!(qty > 0)) { toast("장수를 적어요"); return; }
+    if (!(amount >= 0) || document.getElementById("ab-amount").value === "") { toast("낸 금액을 적어요"); return; }
+    const list = appBuys();
+    list.push({ id: `ab-${Date.now().toString(36)}`, on, from: document.getElementById("ab-from").value, qty, amount, intake: document.getElementById("ab-intake").value, memo: document.getElementById("ab-memo").value.trim(), at: new Date().toISOString() });
+    appBuysSave(list);
+    toast("매입 기록을 추가했어요");
+    renderIntake();
+    return;
+  }
+  const del = event.target.closest("[data-ab-del]");
+  if (del) {
+    appBuysSave(appBuys().filter((buy) => buy.id !== del.dataset.abDel));
+    toast("매입 기록을 지웠어요");
+    renderIntake();
+  }
+});
+
 function renderIntake() {
   const main = document.getElementById("main");
+  const money = typeof hqCan !== "function" || hqCan("money"); // 매입 금액은 '금액 보기' 권한이 있는 본사 계정만
+  if (!money) intakeTab = "in";
+  const tabs = money ? `<div class="oseg ik-tabs" role="tablist"><button type="button" class="${intakeTab === "in" ? "on" : ""}" data-ik-tab="in">입고</button><button type="button" class="${intakeTab === "buy" ? "on" : ""}" data-ik-tab="buy">매입 기록</button></div>` : "";
+  if (intakeTab === "buy") {
+    main.innerHTML = `<div class="form-head"><h2>앱 재고 관리</h2></div>${tabs}${renderAppBuys()}`;
+    return;
+  }
   const history = intakeHistory();
   const batch = intakeBatch;
   let body = "";
@@ -450,6 +532,7 @@ function renderIntake() {
   }
   main.innerHTML = `
     <div class="form-head"><h2>앱 재고 관리</h2><div class="actions"><button class="text-btn" type="button" data-intake-template>입고표 양식 받기</button></div></div>
+    ${tabs}
     <p class="hint">스캔 도구가 만든 입고 폴더를 통째로 올려요. 수량은 재고에 더해지고, 처음 보는 카드는 새 번호가 붙어요.</p>
     ${batch ? "" : `
     <label class="ik-drop" id="intake-drop">

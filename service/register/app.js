@@ -2203,7 +2203,7 @@ function renderDash() {
     todo(newShip + prepShip, "앱 배송 대기", newShip + prepShip ? `새 요청 ${newShip} · 준비 중 ${prepShip} · 확인하고 송장을 넣어 발송해요` : "", `data-menu="orders" data-filter="${newShip ? "shipping_requested" : "preparing"}"`, false, true),
     todo(orders.filter(hasException).length, "문제 주문", "보류·지연·반송된 주문이에요", 'data-menu="orders" data-filter="exception"', true),
     ...frDashTodos(),
-  ].filter((item) => item.n || item.always);
+  ].filter((item) => item.n || item.always).filter((item) => { const menu = /data-menu="([^"]+)"/.exec(item.attrs || "")?.[1]; return !menu || typeof hqCanMenu !== "function" || hqCanMenu(menu); }); // 권한 없는 메뉴로 가는 할 일은 빼요(본사 직원)
   const busy = todos.filter((item) => item.n).length;
   // 본사(앱) 재고 경고(2026-12-09 사용자): 판매중 상품(가수별 일반·레어)의 재고가 0장일 때만.
   // 카드는 한 장짜리가 많아 카드 하나가 0장이 되는 건 흔하므로 경고하지 않는다. 앱의 '소량 재고' 표시 기준과는 따로다.
@@ -2972,7 +2972,7 @@ function paintNav() {
   document.querySelectorAll("[data-menu]").forEach((button) => {
     // 매출 달력은 메뉴에서 뺐다(2026-12-10): 대시보드 '달력으로 보기'로 들어가고, 그동안 대시보드 메뉴가 켜져 있다.
     // 메뉴를 줄이며(2026-12-10) 합친 화면은 묶인 메뉴를 켠다.
-    const parent = { "draw-rule": "bundles", "sales-cal": "dash", "my-ship": "my-order", "my-stores": "my-all", "fr-stock": "fr-stores", "fr-sales": "fr-stores", "fr-supply": "fr-orders" }[screen] || screen;
+    const parent = { "draw-rule": "bundles", "sales-cal": "dash", "my-ship": "my-order", "my-stores": "my-all", "fr-stock": "fr-stores", "fr-sales": "fr-stores", "fr-supply": "fr-orders", "fr-notice": "fr-stores", "my-notice": "my-all" }[screen] || screen;
     button.classList.toggle("on", button.dataset.menu === parent);
   });
   // 다른 화면으로 옮기면 '지금 묶음을 일부러 접음' 표시는 지운다.

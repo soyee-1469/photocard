@@ -24,7 +24,20 @@
   new MutationObserver(syncTitle).observe(nav, { attributes: true, attributeFilter: ["class"], subtree: true });
   new MutationObserver(syncTitle).observe(title, { childList: true, characterData: true, subtree: true });
   syncTitle();
+  // 메뉴를 펼쳐도 아래 화면이 밀리지 않게(2026-12-11 사용자): 열린 메뉴는 화면 위에 덮고(fixed),
+  // 메뉴가 있던 자리는 같은 높이의 빈칸으로 남겨 둔다.
+  const spacer = document.createElement("div");
+  spacer.className = "nav-spacer";
   const setOpen = (open) => {
+    if (open && mobile()) {
+      const rect = nav.getBoundingClientRect();
+      spacer.style.height = `${rect.height}px`;
+      nav.before(spacer);
+      nav.style.top = `${Math.max(0, rect.top)}px`;
+    } else {
+      spacer.remove();
+      nav.style.top = "";
+    }
     nav.classList.toggle("nav-open", open);
     bar.setAttribute("aria-expanded", String(open));
     bar.children[1].textContent = open ? "메뉴 닫기" : "전체 메뉴";
@@ -39,6 +52,8 @@
 
   document.addEventListener("click", (event) => {
     if (event.target.closest("#nav-toggle")) return setOpen(!nav.classList.contains("nav-open"));
+    // 메뉴 바깥을 누르면 닫기만 한다(뒤 화면 버튼은 눌리지 않게).
+    if (nav.classList.contains("nav-open") && !event.target.closest("#admin-nav")) { event.preventDefault(); event.stopPropagation(); return setOpen(false); }
     if (event.target.closest("#m-back")) {
       document.body.classList.remove("m-detail");
       return window.scrollTo(0, listScroll);
